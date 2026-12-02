@@ -32,8 +32,48 @@ marked `-dirty`. After activation, read back
 (`{"status":"ok","environment":"production","release":"<deployed commit>","sentryConfigured":true}`)
 and walk a real player entry (`PRODUCT.md` `[V-4]`). `sentryConfigured` stays
 `false` until an operator binds `SENTRY_DSN` with
-`wrangler secret put SENTRY_DSN --env production` (a secret change). `.github/workflows/health-monitor.yml` polls the same
-route.
+`wrangler secret put SENTRY_DSN --env production` (a secret change). See
+[Monitoring](#monitoring) for what else watches that route.
+
+## Monitoring
+
+The Worker sends no check-in to any monitoring service: `wrangler.jsonc` has
+no cron trigger, the Worker has no `scheduled` handler, and `src/telemetry.ts`
+forwards error `event` envelopes only. Background work (ending a writing game
+nobody touched for 7 days, deleting partial lines, idle-room removal, archive
+retries, the daily retention sweep) runs on each Durable Object's own alarm.
+Production is watched only from outside, through `GET /api/health`:
+
+| Monitor                                           | Fed by                                                            |
+| ------------------------------------------------- | ----------------------------------------------------------------- |
+| `.github/workflows/health-monitor.yml`            | polls `/api/health` every 5 minutes; disabled in GitHub Actions   |
+| Sentry uptime monitor "Linejam production health" | Sentry itself polls `/api/health`; nothing in the Worker feeds it |
+
+The workflow is `disabled_manually` in GitHub Actions (last run 2026-08-16);
+`gh workflow enable health-monitor.yml` turns it back on.
+
+### Retired Sentry cron monitors
+
+Before the recompile, `config/sentry-observability.json` declared three Sentry
+**cron** monitors, and code in this repository sent their check-ins. The
+recompile deleted that code and that file, but the monitors stayed live in
+Sentry. With no sender, each one opens or re-opens a "Cron failure" issue on
+every missed schedule. Nothing in the game is broken. These are operator
+actions in Sentry (organization `misty-step`, project `linejam`, Crons), not
+code changes:
+
+| Retired cron monitor        | Sentry issue | Was fed by                                                            | Schedule (UTC) | Action                                     |
+| --------------------------- | ------------ | --------------------------------------------------------------------- | -------------- | ------------------------------------------ |
+| `linejam-abandonment-sweep` | LINEJAM-1T   | Convex `runAbandonmentSweep` cron inside the old backend object       | `* * * * *`    | Delete the monitor, then resolve the issue |
+| `linejam-production-smoke`  | LINEJAM-V    | `prod-smoke.yml` workflow via `scripts/ops/report-sentry-check-in`    | `17 * * * *`   | Delete the monitor, then resolve the issue |
+| `linejam-convex-backup`     | LINEJAM-1R   | `convex-backup.yml` workflow via `scripts/ops/report-sentry-check-in` | `17 9 * * *`   | Delete the monitor, then resolve the issue |
+
+Do not silence them by adding check-ins to the Worker. There is no global
+abandonment sweep left to report on; the hourly Playwright smoke and the
+Convex export no longer exist. Production data now lives in Durable Object
+SQLite, and this repository has no scheduled backup or browser smoke of
+production. Adding either is a new decision. A new external monitor needs a
+named emitter in this repository and a row in the tables above.
 
 ## The legacy data object
 

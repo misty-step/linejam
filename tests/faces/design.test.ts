@@ -177,4 +177,40 @@ describe('[L1-5] one runtime', () => {
     expect(wrangler).toMatch(/"new_sqlite_classes": \["RoomDO", "ArchiveDO"\]/);
     expect(wrangler).not.toMatch(/open-next|convex|nodejs_compat/i);
   });
+
+  // Sentry LINEJAM-1T, LINEJAM-V and LINEJAM-1R: the recompile deleted the code
+  // that fed three Sentry cron monitors, but the monitors stayed live in Sentry
+  // and open a "Cron failure" on every missed schedule. Every external monitor
+  // needs a named emitter here, and every retired one is named for removal.
+  it('feeds no cron monitor, and names every retired one for removal', () => {
+    const retired = ['linejam-abandonment-sweep', 'linejam-production-smoke', 'linejam-convex-backup'];
+    const wrangler = read('wrangler.jsonc');
+    expect(wrangler).not.toMatch(/"triggers"\s*:|"crons"\s*:/);
+    const workerSource = readdirSync(join(root, 'src'))
+      .filter((file) => file.endsWith('.ts'))
+      .map((file) => read(`src/${file}`))
+      .join('\n');
+    expect(workerSource).not.toMatch(/\bscheduled\s*\(|ScheduledController|ScheduledEvent/);
+    // Error forwarding sends `event` envelopes only; a check-in would be one of these.
+    expect(workerSource).not.toMatch(/check_in|monitor_slug|monitor_config|\/checkins\//);
+    const workflows = readdirSync(join(root, '.github/workflows'))
+      .map((file) => read(`.github/workflows/${file}`))
+      .join('\n');
+    expect(workflows).not.toMatch(/check_in|checkins|monitor_slug|sentry-cli\s+monitors/i);
+    for (const slug of retired) {
+      expect(workerSource + workflows, slug).not.toContain(slug);
+    }
+
+    const operations = read('docs/operations.md');
+    const monitoring = operations.slice(
+      operations.indexOf('## Monitoring'),
+      operations.indexOf('## The legacy data object')
+    );
+    expect(monitoring).toContain('## Monitoring');
+    const retiredTable = monitoring.slice(monitoring.indexOf('| Retired cron monitor'));
+    for (const slug of retired) expect(retiredTable, slug).toContain(`\`${slug}\``);
+    // The one in-repo probe that is named as a monitor must exist and probe production.
+    expect(monitoring).toContain('`.github/workflows/health-monitor.yml`');
+    expect(read('.github/workflows/health-monitor.yml')).toContain('https://linejam.mistystep.io/api/health');
+  });
 });
