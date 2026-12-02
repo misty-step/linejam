@@ -22,16 +22,17 @@ export default defineConfig({
             },
           }),
         ],
-        // A full nine-round game through the real Worker and Durable Objects
-        // takes 7–9 s on a 4-vCPU runner, past vitest's 5 s default.
-        test: { name: 'worker', include: ['tests/worker/**/*.test.ts'], testTimeout: 30_000 },
+        // A full game through the real Worker and Durable Objects takes up to
+        // 16 s alone and about 4× that while every file runs in parallel on a
+        // 4-vCPU runner (61 s observed for 8 writers), past vitest's 5 s default.
+        test: { name: 'worker', include: ['tests/worker/**/*.test.ts'], testTimeout: 120_000 },
       },
       {
         test: {
           name: 'faces',
           include: ['tests/faces/**/*.test.ts'],
           globalSetup: ['tests/faces/server.ts'],
-          testTimeout: 60_000,
+          testTimeout: 120_000,
           hookTimeout: 120_000,
         },
       },
