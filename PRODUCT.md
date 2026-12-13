@@ -95,7 +95,7 @@ rankings.
   link (native share with a copy fallback), and a scannable high-contrast QR
   code with a proper quiet zone. The join link prefills the code, never the
   pen name. An invited player can join by pressing Enter after their name.
-  Only home offers room creation. Copy or share failure offers retry.
+  Only home offers room creation. Copy or share failure offers retry and never claims success.
 - **[L1-2.8]** Each screen has exactly one invitation area. An invitation admits
   people to the room; it never publishes a poem.
 - **[L1-2.9]** Room capacity is 8. Unknown, closed or full rooms return a visible
@@ -290,7 +290,9 @@ rankings.
 - **[L1-7.8]** Light, Dark and System color modes are available; System follows the
   OS and the explicit choice persists.
 - **[L1-7.9]** Optional Cuelume / WebAudio cues play only after a trusted user
-  gesture, on deliberate actions and confirmed results. A muted preference
+  gesture, on deliberate actions and confirmed results. Only the writer's
+  device sounds a newly accepted line. Its pitch follows the word count.
+  Repeated receipts stay silent. A muted preference
   persists. Sound never replaces visible feedback, and unavailable audio never
   blocks play.
 

@@ -186,7 +186,9 @@
 - **[D1-6.1]** One token set, from `tokens.json`:
   - `--ease-out: cubic-bezier(0.22, 1, 0.36, 1)`;
   - `90ms` tap: pressed controls scale to `scale(0.975)`;
-  - `160ms` micro feedback: emblem selection, word tally tick, heart settle;
+  - `160ms` micro feedback: emblem selection, word tally tick, heart settle.
+    The nine cadence marks rise and fall with the word counts. Only the new
+    round settles into place, once. The page stays still while people read.
   - `220ms` screen transitions, and a horizontal error / over-count nudge of
     `<= 4px`.
 - **[D1-6.2]** Only `transform`, `opacity` and color animate. Motion never
