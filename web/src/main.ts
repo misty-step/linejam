@@ -385,11 +385,10 @@ const SHARE_TIMEOUT_MS = 30_000;
 /** Hand `url` to the native share sheet, or copy it. Resolves only when that really completed. */
 async function deliver(url: string, title: string): Promise<'shared' | 'copied'> {
   const run = async (): Promise<'shared' | 'copied'> => {
-    if (
-      typeof navigator.share === 'function' &&
-      navigator.canShare?.({ title, url }) &&
-      matchMedia('(pointer: coarse)').matches
-    ) {
+    // A touchscreen alone does not mean a desktop has a working share sheet.
+    const { userAgentData } = navigator as Navigator & { userAgentData?: { mobile: boolean } };
+    const mobile = userAgentData?.mobile ?? matchMedia('(pointer: coarse)').matches;
+    if (mobile && typeof navigator.share === 'function' && navigator.canShare?.({ title, url })) {
       await navigator.share({ title, url });
       return 'shared';
     }

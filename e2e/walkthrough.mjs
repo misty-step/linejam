@@ -110,10 +110,6 @@ function watch(context, label, ledger, origin) {
     });
   });
   return context.addInitScript(() => {
-    // Chrome on Linux has no native share sheet, and calling navigator.share
-    // under Xvfb crashes the renderer. Touch contexts therefore exercise the
-    // documented copy fallback of "native share with a copy fallback".
-    Object.defineProperty(Navigator.prototype, 'share', { value: undefined, configurable: true });
     window.__csp = [];
     document.addEventListener('securitypolicyviolation', (event) =>
       window.__csp.push(`${event.violatedDirective} ${event.blockedURI}`)
@@ -633,6 +629,13 @@ async function runConfig(browser, origin, viewportName, modeName) {
       );
       check(gap >= 0 && gap <= 40, `${config}: ${Math.round(gap)}px gap above Start game`);
       ledger.startGapPx = Math.round(gap);
+    } else {
+      const visible = await start.evaluate((button) => {
+        const { top, bottom } = button.getBoundingClientRect();
+        const rosterTop = document.querySelector('.roster').getBoundingClientRect().top;
+        return top >= 0 && bottom <= Math.min(innerHeight, rosterTop);
+      });
+      check(visible, `${config}: Start game is below the screen or the growing roster`);
     }
     await audit(host, 'lobby', viewportName, ledger);
     await auditLargeText(host, 'lobby', ledger);

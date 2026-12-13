@@ -1205,6 +1205,26 @@ label {
 
 /* ── 320px: the top bar keeps one line ────────────────────── */
 
+@media (width < 860px) {
+  .invite {
+    padding: 12px;
+    gap: 8px;
+  }
+
+  .qr-plate {
+    width: clamp(140px, 25svh, 216px);
+  }
+
+  .players {
+    padding: 12px 16px;
+    gap: 12px;
+  }
+
+  .players .roster {
+    order: 1;
+  }
+}
+
 @media (max-width: 360px) {
   .topbar {
     gap: 4px;
