@@ -593,9 +593,11 @@ async function runConfig(browser, origin, viewportName, modeName) {
     await guest.locator('#room-code').waitFor();
     check((await guest.locator('#room-code').inputValue()) === code, `${config}: join link did not prefill the code`);
     check((await guest.locator('#pen-name').inputValue()) === '', `${config}: join link prefilled a pen name`);
+    check(!(await guest.locator('[data-action="create"]').count()), 'An invite offered a different room');
     await type(guest, '#pen-name', 'Ines', slow);
     await guest.locator('[data-emblem="vesper"]').click();
-    await guest.locator('[data-form="join"] button[type="submit"]').click();
+    if (modeName === 'dark') await guest.locator('#pen-name').press('Enter');
+    else await guest.locator('[data-form="join"] button[type="submit"]').click();
     await guest.waitForURL(new RegExp(`/room/${code}$`));
     await guest.locator('.roster .member:not(.is-open)').nth(1).waitFor();
     await host.locator('.roster .member:not(.is-open)').nth(1).waitFor();
@@ -992,10 +994,16 @@ async function runConfig(browser, origin, viewportName, modeName) {
     );
     check((await host.locator('[data-share-link]').count()) === 0, `${config}: a link exists before sharing`);
     await audit(host, 'reveal', viewportName, ledger);
-    // Phones scroll; the whole stacked folio (rail, poem, heart, share, next) is one image.
-    // Captured from the next reader's screen, so `Next poem` is in the picture with the rail, poem, heart and share.
+    // Check the first screen before Playwright can scroll to any control.
     const nextReaderPage = (await host.locator('[data-action="reveal"]').count()) === 1 ? host : guest;
     await nextReaderPage.locator('[data-action="share"]').waitFor();
+    if (viewportName !== 'desktop') {
+      const visible = await nextReaderPage.evaluate(() => {
+        const bottom = (s) => document.querySelector(s).getBoundingClientRect().bottom;
+        return bottom('[data-action="reveal"]') <= innerHeight && bottom('.verse') < bottom('.rail');
+      });
+      check(visible, config + ': the reading order buried the poem or the handoff');
+    }
     await audit(nextReaderPage, 'reveal', viewportName, ledger);
     await auditLargeText(nextReaderPage, 'reveal', ledger);
     await shot(nextReaderPage, config, 'reveal', ledger.screenshots, { fullPage: viewportName !== 'desktop' });
@@ -1114,6 +1122,29 @@ async function runConfig(browser, origin, viewportName, modeName) {
     );
     await audit(host, 'recap', viewportName, ledger);
     if (viewportName !== 'small' && modeName !== 'reduced') await shot(host, config, 'recap', ledger.screenshots);
+
+    if (config === 'small-light') {
+      // Interrupt just the initial read, outside the clean-session network ledger.
+      const probe = await browser.newPage({ viewport, storageState: await guestContext.storageState() });
+      try {
+        const key = await host.locator('[data-share^="recap:"]').first().getAttribute('data-share');
+        for (const [kind, id, count] of [
+          ['poem', poemId, 9],
+          ['recap', key.slice(6), 18],
+        ]) {
+          await probe.route(origin + '/api/' + kind + 's/' + id, (route) => route.abort(), { times: 1 });
+          await probe.goto(origin + '/' + kind + '/' + id);
+          await probe.getByRole('button', { name: 'Retry' }).click({ timeout: 3000 });
+          await probe
+            .locator('.verse')
+            .nth(count - 1)
+            .waitFor();
+        }
+        step('interrupted poem and recap reads recover on Retry');
+      } finally {
+        await probe.close();
+      }
+    }
 
     // The private archive holds both poems, the hearted one first.
     const archive = await host.evaluate(async () => (await fetch('/api/poems')).json());
@@ -1458,6 +1489,7 @@ async function recoveryScenario(browser, origin) {
  * round-2 line must be sent at once, not dropped.
  */
 async function rapidSubmitScenario(browser, origin) {
+  const release = Promise.withResolvers();
   const report = { result: 'fail', heldReads: 0, inFlightAtEnter: 0, round2SentMs: null, errors: [] };
   const hostContext = await browser.newContext({ viewport: VIEWPORTS.desktop });
   const guestContext = await browser.newContext({ viewport: VIEWPORTS.desktop });
@@ -1486,20 +1518,18 @@ async function rapidSubmitScenario(browser, origin) {
     await host.locator('.tucked:has-text("Line tucked")').waitFor();
 
     // Hold back the guest's room-state reads: the round-1 submit cannot settle.
-    let hold = false;
     let inFlight = 0;
     await guest.route(
       (url) => url.pathname === `/api/rooms/${code}`,
       async (route) => {
-        if (!hold || route.request().method() !== 'GET') return route.continue();
+        if (route.request().method() !== 'GET') return route.continue();
         report.heldReads++;
         inFlight++;
-        await new Promise((resolve) => setTimeout(resolve, 4000));
+        await release.promise;
         inFlight--;
         await route.continue().catch(() => undefined);
       }
     );
-    hold = true;
     await guest.locator('#line-input').fill('Moss');
     await guest.locator('#line-input').press('Enter');
     // The round advances over the socket while the round-1 submit is still settling.
@@ -1520,6 +1550,7 @@ async function rapidSubmitScenario(browser, origin) {
       throw new Failure('rapid-submit: Enter on the round-2 line was dropped while round 1 was settling');
     });
     report.round2SentMs = Date.now() - enterAt;
+    release.resolve();
     await guest.locator('.tucked:has-text("Line tucked")').waitFor({ timeout: 10_000 });
     const assignment = await guest.evaluate(
       async (c) => (await (await fetch(`/api/rooms/${c}/assignment`)).json()).assignment,
@@ -1535,6 +1566,8 @@ async function rapidSubmitScenario(browser, origin) {
     report.error = error.message;
     await host.screenshot({ path: join(out, 'rapid-submit-failure-host.png') }).catch(() => undefined);
     await guest.screenshot({ path: join(out, 'rapid-submit-failure-guest.png') }).catch(() => undefined);
+  } finally {
+    release.resolve();
   }
   await hostContext.close();
   await guestContext.close();
@@ -1663,6 +1696,7 @@ check(
 );
 console.log(`walkthrough: headed Chrome against ${origin} (wrangler dev, workerd + SQLite Durable Objects)`);
 
+const { release } = await (await fetch(origin + '/api/health')).json();
 const configs = [];
 for (const viewportName of Object.keys(VIEWPORTS))
   for (const modeName of Object.keys(MODES)) configs.push([viewportName, modeName]);
@@ -1720,10 +1754,9 @@ const sum = (key) => reports.reduce((n, r) => n + r[key].length, 0);
 const summary = {
   target: 'local wrangler dev (workerd + SQLite Durable Objects)',
   browser: `Google Chrome ${version} (headed)`,
-  commit: execFileSync('git', ['-C', root, 'rev-parse', 'HEAD']).toString().trim(),
-  dirty:
-    execFileSync('git', ['-C', root, 'status', '--porcelain', '--', '.', ':(exclude)evidence']).toString().trim() !==
-    '',
+  release,
+  commit: process.env.LINEJAM_RELEASE ? null : execFileSync('git', ['-C', root, 'rev-parse', 'HEAD']).toString().trim(),
+  dirty: process.env.LINEJAM_RELEASE ? null : release.endsWith('-dirty'),
   ranAt: new Date().toISOString(),
   runs: reports.length,
   passed: reports.length - failed.length,

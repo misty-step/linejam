@@ -10,11 +10,11 @@ import {
   normalizePenName,
   type Emblem,
 } from '../../shared/rules.ts';
-import type { ArchiveEntry, PoemView, RecapView, RoomView, ShareAttempt } from '../../shared/types.ts';
+import type { ArchiveEntry, PoemView, RecapView, RoomView, ShareAttempt, SubmitResult } from '../../shared/types.ts';
 import { morph } from './morph.ts';
 import { ApiError, NetworkError, RoomLink, api } from './net.ts';
-import { cue, isMuted, setMuted } from './sound.ts';
-import { lineBusyKey, type Route, type State, type Theme } from './state.ts';
+import { play } from './sound.ts';
+import { lineBusyKey, shownPoem, type Route, type State, type Theme } from './state.ts';
 import { view } from './views.ts';
 
 const root = document.getElementById('app')!;
@@ -70,7 +70,7 @@ const state: State = {
   route: parseRoute(),
   guest: { status: 'checking', guestId: null },
   theme: savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'system',
-  muted: isMuted(),
+  muted: read(localStorage, 'linejam:muted') === '1',
   menuOpen: false,
   penName: read(localStorage, 'linejam:penName') ?? '',
   // A random supported emblem is preselected; the player can change it.
@@ -84,11 +84,10 @@ const state: State = {
   draft: '',
   tally: 0,
   lineError: null,
-  selectedPoem: null,
+  replay: null,
   shares: {},
   archive: { status: 'loading', entries: [] },
-  poem: { status: 'loading', view: null },
-  recap: { status: 'loading', view: null },
+  page: { status: 'loading' },
   busy: {},
   flash: {},
   nudge: null,
@@ -96,7 +95,10 @@ const state: State = {
 
 let link: RoomLink | null = null;
 let composeKey = '';
-let readingPoem: string | null = null;
+
+function cue(action: Parameters<typeof play>[0]): void {
+  if (!state.muted) play(action);
+}
 
 function render(): void {
   syncCompose();
@@ -170,22 +172,11 @@ function syncCompose(): void {
   }
 }
 
-/** A newly revealed poem becomes the poem on screen; share status loads once per poem. */
 function syncReading(): void {
-  const game = state.route.name === 'room' ? state.room?.game : null;
+  const game = state.room?.game;
   const circle = game?.circle;
-  if (!game || !circle) {
-    readingPoem = null;
-    return;
-  }
-  const reading = circle.poems.find((p) => p.state === 'reading')?.id ?? null;
-  if (reading !== readingPoem) {
-    readingPoem = reading;
-    state.selectedPoem = reading;
-  }
-  if (game.role !== 'writer') return;
-  const shown =
-    circle.poems.find((p) => p.id === state.selectedPoem && p.lines) ?? circle.poems.find((p) => p.id === reading);
+  if (!circle || game.role !== 'writer') return;
+  const shown = shownPoem(circle, state.replay);
   if (shown) void loadShare(shown.id, `/api/poems/${shown.id}`);
   if (!circle.nextPoemId) void loadShare(`recap:${game.id}`, `/api/recaps/${game.id}`);
 }
@@ -241,22 +232,27 @@ async function enter(): Promise<void> {
   state.roomError = null;
   state.roomGone = null;
   state.shares = {};
-  state.selectedPoem = null;
+  state.replay = null;
+  state.page = { status: 'loading' };
   render();
   window.scrollTo(0, 0);
   const route = state.route;
   if (route.name === 'room') await enterRoom(route.code);
   else if (route.name === 'poems') await loadArchive();
-  else if (route.name === 'poem') await loadPoem();
-  else if (route.name === 'recap') await loadRecap();
+  else if (route.name === 'poem' || route.name === 'recap') await loadPage();
 }
 
 function accept(room: RoomView): void {
-  if (link) link.accept(room);
-  else {
-    state.room = room;
-    render();
-  }
+  if (state.route.name === 'room' && state.route.code === room.code) link?.accept(room);
+}
+
+function showRoom(room: RoomView): void {
+  const next = room.game?.circle?.nextPoemId;
+  const changed = next !== state.room?.game?.circle?.nextPoemId;
+  if (changed) state.replay = null;
+  state.room = room;
+  render();
+  if (changed) window.scrollTo(0, 0);
 }
 
 async function enterRoom(code: string): Promise<void> {
@@ -266,13 +262,8 @@ async function enterRoom(code: string): Promise<void> {
   try {
     const room = await api<RoomView>('GET', `/api/rooms/${code}`);
     if (state.route.name !== 'room' || state.route.code !== code) return;
-    state.room = room;
-    render();
     link = new RoomLink(code, {
-      state(next) {
-        state.room = next;
-        render();
-      },
+      state: showRoom,
       link(status) {
         state.link = status;
         render();
@@ -318,47 +309,28 @@ async function loadArchive(): Promise<void> {
   render();
 }
 
-async function loadPoem(): Promise<void> {
+async function loadPage(): Promise<void> {
   const route = state.route;
-  if (route.name !== 'poem') return;
-  // The server already decided an inactive share link is a not-found page.
+  if (route.name !== 'poem' && route.name !== 'recap') return;
   if (servedNotFound()) {
-    state.poem = { status: 'missing', view: null };
+    state.page = { status: 'missing' };
     return render();
   }
-  state.poem = { status: 'loading', view: null };
+  state.page = { status: 'loading' };
   render();
-  if (state.guest.status === 'checking') await loadGuest();
+  const query = route.share === null ? '' : `?share=${encodeURIComponent(route.share)}`;
+  const path = `/api/${route.name}s/${encodeURIComponent(route.id)}${query}`;
+  let page: State['page'];
   try {
-    const query = route.share !== null ? `?share=${encodeURIComponent(route.share)}` : '';
-    state.poem = {
-      status: 'ready',
-      view: await api<PoemView>('GET', `/api/poems/${encodeURIComponent(route.id)}${query}`),
-    };
+    page =
+      route.name === 'poem'
+        ? { status: 'poem', view: await api<PoemView>('GET', path) }
+        : { status: 'recap', view: await api<RecapView>('GET', path) };
   } catch (error) {
-    state.poem = { status: error instanceof ApiError && error.status === 404 ? 'missing' : 'error', view: null };
+    page = { status: error instanceof ApiError && error.status === 404 ? 'missing' : 'error' };
   }
-  render();
-}
-
-async function loadRecap(): Promise<void> {
-  const route = state.route;
-  if (route.name !== 'recap') return;
-  if (servedNotFound()) {
-    state.recap = { status: 'missing', view: null };
-    return render();
-  }
-  state.recap = { status: 'loading', view: null };
-  render();
-  try {
-    const query = route.share !== null ? `?share=${encodeURIComponent(route.share)}` : '';
-    state.recap = {
-      status: 'ready',
-      view: await api<RecapView>('GET', `/api/recaps/${encodeURIComponent(route.id)}${query}`),
-    };
-  } catch (error) {
-    state.recap = { status: error instanceof ApiError && error.status === 404 ? 'missing' : 'error', view: null };
-  }
+  if (route !== state.route) return;
+  state.page = page;
   render();
 }
 
@@ -436,7 +408,7 @@ function shareApi(key: string): string {
 
 function setShare(key: string, share: { active: boolean; path: string | null }): void {
   state.shares[key] = share;
-  if (state.poem.view?.id === key) state.poem.view.share = share;
+  if (state.page.status === 'poem' && state.page.view.id === key) state.page.view.share = share;
 }
 
 /**
@@ -596,18 +568,6 @@ async function saveImage(poem: PoemView): Promise<void> {
   window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-function currentPoemId(): string | null {
-  if (state.route.name === 'poem') return state.poem.view?.id ?? null;
-  const circle = state.room?.game?.circle;
-  if (!circle) return null;
-  return (
-    (
-      circle.poems.find((p) => p.id === state.selectedPoem && p.lines) ??
-      circle.poems.find((p) => p.state === 'reading')
-    )?.id ?? null
-  );
-}
-
 const THEMES: Theme[] = ['system', 'light', 'dark'];
 
 const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
@@ -620,7 +580,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
   },
   sound() {
     state.muted = !state.muted;
-    setMuted(state.muted);
+    write(localStorage, 'linejam:muted', state.muted ? '1' : '0');
     render();
     cue('tap');
   },
@@ -717,16 +677,19 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     if (poemId && (await roomAction('reveal', 'reveal', { poemId }, 'circle'))) cue('reveal');
   },
   'open-poem'(el) {
-    state.selectedPoem = el.dataset.poem ?? null;
+    state.replay = el.dataset.poem ?? null;
     render();
+    const sheet = root.querySelector<HTMLElement>('.poem-sheet');
+    sheet?.focus({ preventScroll: true });
+    if (sheet && sheet.getBoundingClientRect().top < 0) window.scrollTo(0, 0);
   },
   async heart() {
-    const poemId = currentPoemId();
+    const onPage = state.page.status === 'poem' ? state.page.view : null;
+    const circle = state.room?.game?.circle;
+    const shown = circle && shownPoem(circle, state.replay);
+    const poemId = onPage?.id ?? shown?.id;
     if (!poemId) return;
-    const onPage = state.route.name === 'poem' ? state.poem.view : null;
-    const hearted = onPage
-      ? onPage.favorited
-      : (state.room?.game?.circle?.poems.find((p) => p.id === poemId)?.hearted ?? false);
+    const hearted = onPage?.favorited ?? shown?.hearted;
     await busy('heart', async () => {
       try {
         const shareToken = state.route.name === 'poem' ? state.route.share : null;
@@ -759,7 +722,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
   share: (el) => share(el.dataset.share!),
   async 'copy-share'(el) {
     const key = el.dataset.share!;
-    const path = state.shares[key]?.path ?? state.poem.view?.share.path;
+    const path = state.page.status === 'poem' ? state.page.view.share.path : state.shares[key]?.path;
     if (path) await copy(location.origin + path, `share-${key}`, 'Link copied');
   },
   async 'revoke-share'(el) {
@@ -774,18 +737,20 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
       }
     });
   },
-  'copy-text': () => copy(poemText(state.poem.view!.lines), 'export', 'Text copied'),
+  'copy-text'() {
+    if (state.page.status === 'poem') return copy(poemText(state.page.view.lines), 'export', 'Text copied');
+  },
   async 'save-image'() {
+    if (state.page.status !== 'poem') return;
     try {
-      await saveImage(state.poem.view!);
+      await saveImage(state.page.view);
       flash('export', 'Image saved');
     } catch {
       flash('export', 'Not saved. Try again', 'error');
     }
   },
   'load-archive': () => loadArchive(),
-  'load-poem': () => loadPoem(),
-  'load-recap': () => loadRecap(),
+  'load-page': loadPage,
 };
 
 /** True while the assignment on screen is still `busyKey`'s. */
@@ -814,13 +779,13 @@ async function submitLine(): Promise<void> {
   // Pending feedback at once; the acknowledgement only after the server accepts.
   await busy(busyKey, async () => {
     try {
-      await api('POST', `/api/rooms/${room.code}/lines`, {
+      const receipt = await api<SubmitResult>('POST', `/api/rooms/${room.code}/lines`, {
         poemId: assignment.poemId,
         lineIndex: assignment.lineIndex,
         text: input.value,
       });
       if (key) write(sessionStorage, key, null);
-      cue('tucked');
+      if (receipt.created) cue(assignment.words);
       accept(await api<RoomView>('GET', `/api/rooms/${room.code}`));
     } catch (error) {
       // The draft stays exactly as typed. A retry of an accepted line is harmless.
@@ -938,7 +903,7 @@ window.addEventListener('popstate', () => void enter());
 // A mute change in another tab applies here too.
 window.addEventListener('storage', (event) => {
   if (event.key === 'linejam:muted') {
-    state.muted = isMuted();
+    state.muted = event.newValue === '1';
     render();
   }
 });

@@ -1,5 +1,5 @@
 import type { Emblem } from '../../shared/rules.ts';
-import type { ArchiveEntry, PoemView, RecapView, RoomView } from '../../shared/types.ts';
+import type { ArchiveEntry, CircleView, PoemView, RecapView, RoomView } from '../../shared/types.ts';
 import type { Link } from './net.ts';
 
 export type Route =
@@ -12,7 +12,16 @@ export type Route =
   | { name: 'notfound' };
 
 export type Theme = 'system' | 'light' | 'dark';
-type Loaded<T> = { status: 'loading' | 'ready' | 'missing' | 'error'; view: T | null };
+type ReadingPage =
+  | { status: 'loading' | 'missing' | 'error' }
+  | { status: 'poem'; view: PoemView }
+  | { status: 'recap'; view: RecapView };
+
+export function shownPoem(circle: CircleView, replay: string | null) {
+  return (
+    circle.poems.find((p) => p.id === replay && p.lines) ?? circle.poems.find((p) => p.state === 'reading') ?? null
+  );
+}
 
 export interface State {
   route: Route;
@@ -33,13 +42,12 @@ export interface State {
   draft: string;
   tally: number;
   lineError: string | null;
-  selectedPoem: string | null;
+  replay: string | null;
   /** Share status per poem id, or `recap:<gameId>`. Undefined until loaded. */
   shares: Record<string, { active: boolean; path: string | null } | undefined>;
 
   archive: { status: 'loading' | 'ready' | 'error'; entries: ArchiveEntry[] };
-  poem: Loaded<PoemView>;
-  recap: Loaded<RecapView>;
+  page: ReadingPage;
 
   busy: Record<string, boolean>;
   flash: Record<string, { text: string; kind: 'ok' | 'error' } | undefined>;

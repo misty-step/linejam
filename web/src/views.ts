@@ -1,9 +1,9 @@
 import { EMBLEMS, ROUNDS, ROUND_WORDS, emblemName } from '../../shared/rules.ts';
-import type { CirclePoemView, PoemLine, RoomView } from '../../shared/types.ts';
+import type { CirclePoemView, PoemLine, PoemView, RecapView, RoomView } from '../../shared/types.ts';
 import { emblem, icons, mark } from './icons.ts';
 import { esc } from './morph.ts';
 import { qrSvg } from './qr.ts';
-import { lineBusyKey, type State } from './state.ts';
+import { lineBusyKey, shownPoem, type State } from './state.ts';
 
 export const DISCLOSURE = 'Anyone with this link can read this poem';
 export const RECAP_DISCLOSURE = 'Anyone with this link can read every poem';
@@ -60,7 +60,6 @@ function topbar(state: State): string {
 // ───────────────────────── landing ─────────────────────────
 
 function landing(state: State): string {
-  const joining = state.route.name === 'landing' && state.route.code !== '';
   const code = state.route.name === 'landing' ? state.route.code : '';
   const guestBlocked = state.guest.status === 'invalid' || state.guest.status === 'offline';
   const disabled = state.entryBusy !== null || guestBlocked || state.guest.status === 'checking';
@@ -80,7 +79,7 @@ function landing(state: State): string {
         <h1 class="display">Linejam</h1>
         <div class="field${nudge(state, 'penName')}">
           <label for="pen-name">Pen name</label>
-          <input id="pen-name" class="input" type="text" name="penName" value="${esc(state.penName)}" maxlength="40" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" data-input="pen-name" aria-invalid="${Boolean(state.errors.penName)}" aria-describedby="pen-name-error" />
+          <input id="pen-name" class="input" type="text" name="penName" value="${esc(state.penName)}" maxlength="40" autocomplete="nickname" autocapitalize="words" spellcheck="false" ${code ? 'form="join" enterkeyhint="go"' : 'enterkeyhint="done"'} data-input="pen-name" aria-invalid="${Boolean(state.errors.penName)}" aria-describedby="pen-name-error" />
           <p class="field-error" id="pen-name-error" role="alert">${esc(state.errors.penName ?? '')}</p>
         </div>
         <div class="field">
@@ -90,16 +89,20 @@ function landing(state: State): string {
       </section>
       <section class="sheet col-actions" aria-label="Rooms">
         ${recovery}
-        <button class="btn ${joining ? 'btn-secondary' : 'btn-primary'}" data-action="create" ${disabled ? 'disabled' : ''}>${state.entryBusy === 'create' ? 'Opening…' : 'New room'}</button>
+        ${
+          code
+            ? ''
+            : `<button class="btn btn-primary" data-action="create" ${disabled ? 'disabled' : ''}>${state.entryBusy === 'create' ? 'Opening…' : 'New room'}</button>
         ${flash(state, 'create')}
-        <hr class="rule" />
-        <form class="join" data-form="join" novalidate>
+        <hr class="rule" />`
+        }
+        <form id="join" class="join" data-form="join" novalidate>
           <div class="field${nudge(state, 'code')}">
             <label for="room-code">Room code</label>
             <input id="room-code" class="input code-input" type="text" name="code" value="${esc(code)}" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" data-input="code" aria-invalid="${Boolean(state.errors.code)}" aria-describedby="room-code-error" />
             <p class="field-error" id="room-code-error" role="alert">${esc(state.errors.code ?? '')}</p>
           </div>
-          <button class="btn ${joining ? 'btn-primary' : 'btn-secondary'}" type="submit" ${disabled ? 'disabled' : ''}>${state.entryBusy === 'join' ? 'Joining…' : 'Join'}</button>
+          <button class="btn ${code ? 'btn-primary' : 'btn-secondary'}" type="submit" ${disabled ? 'disabled' : ''}>${state.entryBusy === 'join' ? 'Joining…' : 'Join'}</button>
         </form>
       </section>
     </div>
@@ -164,7 +167,7 @@ function lobby(state: State, room: RoomView): string {
 function cadence(round: number): string {
   return `<ol class="cadence" aria-label="Words per round">${ROUND_WORDS.map(
     (words, i) =>
-      `<li class="cadence-step${i < round ? ' is-done' : i === round ? ' is-current' : ''}"${i === round ? ' aria-current="step"' : ''}>${words}</li>`
+      `<li data-words="${words}" class="cadence-step${i < round ? ' is-done' : i === round ? ' is-current' : ''}"${i === round ? ' aria-current="step"' : ''}>${words}</li>`
   ).join('')}</ol>`;
 }
 
@@ -289,10 +292,10 @@ function reveal(state: State, room: RoomView): string {
   const game = room.game!;
   const circle = game.circle!;
   const writer = game.role === 'writer';
-  const selected =
-    circle.poems.find((p) => p.id === state.selectedPoem && p.lines) ??
-    circle.poems.find((p) => p.state === 'reading') ??
-    null;
+  const selected = shownPoem(circle, state.replay);
+  const current = selected
+    ? `<p class="reader-now"><span class="label">${selected.state === 'read' ? 'Replay' : 'Reading now'}</span><span class="reader-name">${esc(selected.readerName)}</span></p>`
+    : '';
 
   const actions: string[] = [];
   if (circle.nextPoemId) {
@@ -316,7 +319,7 @@ function reveal(state: State, room: RoomView): string {
       : '<p class="note">Waiting for host</p>';
 
   const sheet = selected
-    ? `<article class="sheet poem-sheet" aria-label="Poem ${selected.ord + 1}" data-key="poem-${selected.id}">
+    ? `<article class="sheet poem-sheet" tabindex="-1" aria-label="Poem ${selected.ord + 1}" data-key="poem-${selected.id}">
         ${poemBody(selected.lines!)}
         ${
           writer
@@ -327,7 +330,7 @@ function reveal(state: State, room: RoomView): string {
             : ''
         }
       </article>`
-    : `<article class="sheet poem-sheet is-empty" aria-label="Poem" data-key="poem-none"></article>`;
+    : '';
 
   const recapShare =
     writer && !circle.nextPoemId
@@ -339,14 +342,13 @@ function reveal(state: State, room: RoomView): string {
 
   return `<main class="screen reveal" data-key="reveal">
     <div class="spread spread-reveal">
-      ${rail(room, selected)}
-      ${sheet}
-      <div class="circle-actions">
-        ${note}
-        ${actions.join('')}
-        ${flash(state, 'circle')}
-        ${recapShare}
+      <div class="handoff">
+        ${current}
+        ${circle.nextPoemId ? note + actions.join('') + flash(state, 'circle') : ''}
       </div>
+      ${sheet}
+      ${circle.nextPoemId ? '' : `<div class="circle-actions">${note}${actions.join('')}${flash(state, 'circle')}${recapShare}</div>`}
+      ${rail(room, selected)}
     </div>
   </main>`;
 }
@@ -390,13 +392,28 @@ function archive(state: State): string {
   </div></main>`;
 }
 
-function poemPage(state: State): string {
-  const p = state.poem;
-  if (p.status === 'loading') return message('Loading…');
-  if (p.status === 'missing' || !p.view) return message('Poem not found', '', HOME);
-  if (p.status === 'error')
-    return message('Poem did not load', '', `<button class="btn btn-secondary" data-action="load-poem">Retry</button>`);
-  const view = p.view;
+function readingPage(state: State, name: 'poem' | 'recap'): string {
+  const title = name === 'poem' ? 'Poem' : 'Recap';
+  const page = state.page;
+  switch (page.status) {
+    case 'loading':
+      return message('Loading…');
+    case 'missing':
+      return message(title + ' not found', '', HOME);
+    case 'error':
+      return message(
+        title + ' did not load',
+        '',
+        `<button class="btn btn-secondary" data-action="load-page">Retry</button>`
+      );
+    case 'poem':
+      return poemPage(state, page.view);
+    case 'recap':
+      return recapPage(page.view);
+  }
+}
+
+function poemPage(state: State, view: PoemView): string {
   const canHeart = state.guest.status === 'ready';
   // [L1-3.11] No available action, no footer: a signed-out reader sees the poem and bylines only.
   const actions =
@@ -421,17 +438,7 @@ function poemPage(state: State): string {
   </div></main>`;
 }
 
-function recapPage(state: State): string {
-  const r = state.recap;
-  if (r.status === 'loading') return message('Loading…');
-  if (r.status === 'missing' || !r.view) return message('Recap not found', '', HOME);
-  if (r.status === 'error')
-    return message(
-      'Recap did not load',
-      '',
-      `<button class="btn btn-secondary" data-action="load-recap">Retry</button>`
-    );
-  const view = r.view;
+function recapPage(view: RecapView): string {
   return `<main class="screen recap-page" data-key="recap-page"><div class="column">
     <h1 class="title">${esc(view.writers.join(', '))}</h1>
     <p class="note">${day.format(view.completedAt)}</p>
@@ -468,15 +475,13 @@ export function view(state: State): string {
           : message('No poems yet', '', HOME);
       break;
     case 'poem':
-      screen = poemPage(state);
-      break;
     case 'recap':
-      screen = recapPage(state);
+      screen = readingPage(state, state.route.name);
       break;
     case 'account':
       screen = message('Account', 'Accounts are not connected', HOME);
       break;
-    default:
+    case 'notfound':
       screen = message('Page not found', '', HOME);
   }
   const offline =

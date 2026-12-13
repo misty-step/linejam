@@ -1,58 +1,35 @@
-// Optional WebAudio cues: only after a trusted gesture, only on deliberate
-// actions and confirmed results, never in place of visible feedback. If audio
-// is unavailable, nothing happens and play continues.
+// One plucked note per new line. The five word counts form a major pentatonic scale.
+const NOTES = [293.66, 329.63, 369.99, 440, 493.88];
+const CUES = { tap: [220], heart: [440, 587.33], reveal: [293.66, 440, 587.33] };
+let context: AudioContext | undefined;
 
-const KEY = 'linejam:muted';
-let context: AudioContext | null = null;
-
-export function isMuted(): boolean {
+export function play(action: keyof typeof CUES | number): void {
+  if (!navigator.userActivation?.hasBeenActive) return;
   try {
-    return localStorage.getItem(KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function setMuted(muted: boolean): void {
-  try {
-    localStorage.setItem(KEY, muted ? '1' : '0');
-  } catch {
-    // Preference not persisted; the toggle still applies to this page.
-  }
-}
-
-const CUES = {
-  tap: [[392, 0, 0.05]],
-  tucked: [
-    [523.25, 0, 0.09],
-    [659.25, 0.08, 0.14],
-  ],
-  reveal: [
-    [392, 0, 0.1],
-    [523.25, 0.09, 0.1],
-    [659.25, 0.18, 0.2],
-  ],
-  heart: [[587.33, 0, 0.12]],
-} as const satisfies Record<string, readonly (readonly [number, number, number])[]>;
-
-export function cue(name: keyof typeof CUES): void {
-  if (isMuted() || !navigator.userActivation?.hasBeenActive) return;
-  try {
-    context ??= new AudioContext();
-    const start = context.currentTime;
-    for (const [frequency, offset, length] of CUES[name]) {
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = 'sine';
-      oscillator.frequency.value = frequency;
-      gain.gain.setValueAtTime(0, start + offset);
-      gain.gain.linearRampToValueAtTime(0.06, start + offset + 0.012);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + offset + length);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.start(start + offset);
-      oscillator.stop(start + offset + length + 0.02);
+    const audio = (context ??= new AudioContext());
+    if (audio.state === 'suspended') void audio.resume().catch(() => {});
+    const notes = typeof action === 'number' ? [NOTES[action - 1]!] : CUES[action];
+    const start = audio.currentTime;
+    for (const [i, frequency] of notes.entries()) {
+      const at = start + i * 0.055;
+      const duration = action === 'tap' ? 0.06 : 0.24;
+      // A short upper partial gives the attack a wooden click, then leaves the note alone.
+      for (const [ratio, level, decay] of [
+        [1, 0.055, duration],
+        [2.76, 0.014, 0.045],
+      ] as const) {
+        const tone = audio.createOscillator();
+        const volume = audio.createGain();
+        tone.frequency.value = frequency * ratio;
+        volume.gain.setValueAtTime(0, at);
+        volume.gain.linearRampToValueAtTime(level, at + 0.005);
+        volume.gain.exponentialRampToValueAtTime(0.0001, at + decay);
+        tone.connect(volume).connect(audio.destination);
+        tone.start(at);
+        tone.stop(at + decay);
+      }
     }
   } catch {
-    // Unavailable audio never blocks play.
+    // The visual acknowledgement stands on its own when audio is unavailable.
   }
 }

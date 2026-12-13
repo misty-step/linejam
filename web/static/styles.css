@@ -704,16 +704,15 @@ label {
 .cadence {
   display: grid;
   grid-template-columns: repeat(9, 1fr);
-  gap: 2px;
-  padding: 3px;
-  background: var(--surface-subtle);
-  border-radius: var(--radius-control);
+  align-items: end;
+  gap: 4px;
 }
 
 .cadence-step {
   display: grid;
   place-items: center;
-  min-height: 30px;
+  min-height: calc(24px + 6px * attr(data-words type(<number>), 1));
+  background: var(--surface-subtle);
   border-radius: var(--radius-tag);
   color: var(--ink-secondary);
   font-size: 0.9375rem;
@@ -723,10 +722,12 @@ label {
 }
 
 .cadence-step.is-done {
-  color: var(--ink-muted);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .cadence-step.is-current {
+  animation: tick var(--micro) var(--ease-out);
   background: var(--accent);
   color: var(--accent-ink);
   font-weight: 500;
@@ -878,7 +879,7 @@ label {
 
 .order-state {
   margin-left: auto;
-  flex: none;
+  overflow-wrap: anywhere;
   color: var(--ink-muted);
   font-size: 0.875rem;
 }
@@ -902,11 +903,32 @@ label {
   gap: 12px;
 }
 
+.handoff {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.handoff > * {
+  min-width: 0;
+}
+.handoff .action-status {
+  flex-basis: 100%;
+}
+
+.reader-now + .up-next:has(+ button) {
+  display: none;
+}
+
+.reader-now,
 .up-next {
   display: grid;
   gap: 2px;
 }
 
+.reader-name,
 .up-next-name {
   color: var(--ink);
   font-family: var(--font-serif);
@@ -921,13 +943,21 @@ label {
   animation: rise var(--screen) var(--ease-out);
 }
 
-.poem-sheet.is-empty {
-  display: none;
-}
-
 .poem {
   display: grid;
-  gap: 14px;
+  gap: 12px;
+}
+
+.poem-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: 12px;
+}
+
+.poem-line > * {
+  min-width: 0;
 }
 
 .verse {
@@ -1279,8 +1309,19 @@ label {
     grid-area: poem;
   }
 
-  .spread-reveal .circle-actions {
+  .spread-reveal .reader-now,
+  .handoff:has(.reader-now:only-child) {
+    display: none;
+  }
+  .spread-reveal .up-next {
+    display: grid;
+  }
+  .spread-reveal .circle-actions,
+  .spread-reveal .handoff {
     grid-area: actions;
+    flex-direction: column;
+    align-items: stretch;
+    align-self: start;
   }
 
   .poem-sheet {
@@ -1289,10 +1330,7 @@ label {
 
   /* Desktop: the verse runs down the left edge; each byline sits on its line, at the right. */
   .poem-line {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: baseline;
-    gap: 24px;
+    column-gap: 24px;
   }
 
   .verse {
@@ -1335,6 +1373,7 @@ label {
   .tucked,
   .round-now,
   .tally-now,
+  .cadence-step.is-current,
   .heart-count,
   .nudge {
     animation: none;
