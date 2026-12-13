@@ -44,8 +44,10 @@ rankings.
   generated writers.
 - **[L1-1.2]** A game freezes its writers at start and creates exactly one poem
   per writer. Each round assigns each writer one line on one poem, and the
-  assignments pass poems around the room between rounds. Players never choose
-  whose poem they write on.
+  room deals the poems. Everyone writes on every poem and follows every
+  other writer before the reading circle. Across the eight passes, the number
+  of replies to any two other writers differs by at most one. Nobody follows
+  their own line. A game keeps its assignments through refresh or an update.
 - **[L1-1.3]** Round 1 shows no preceding line. Rounds 2–9 show only the
   immediately preceding line of the assigned poem — never earlier lines,
   never the unfinished poem.
