@@ -1,7 +1,20 @@
+import { runInDurableObject } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { CODE_ALPHABET, ROUND_WORDS } from '../../shared/rules.ts';
 import type { RoomView } from '../../shared/types.ts';
-import { call, guest, line, lineTag, party, playGame, playRound, revealAll, start, state } from './helpers.ts';
+import {
+  bindings,
+  call,
+  guest,
+  line,
+  lineTag,
+  party,
+  playGame,
+  playRound,
+  revealAll,
+  start,
+  state,
+} from './helpers.ts';
 
 describe('[L1-2.6] room codes', () => {
   it('issues 4-character codes from the Parlor alphabet only', async () => {
@@ -82,26 +95,57 @@ describe('[L1-1] nine-round pass-the-poem loop', () => {
     for (const poems of seen) for (let r = 1; r < poems.length; r++) expect(poems[r]).not.toBe(poems[r - 1]);
   });
 
-  it.each([2, 3, 5, 8])(
-    'assigns every round as a permutation for %i writers and puts every writer on every poem',
-    async (count) => {
-      const { code, players } = await party(count);
-      await start(code, players[0]!);
-      const byPoem = new Map<string, Set<string>>();
-      for (let round = 0; round < ROUND_WORDS.length; round++) {
-        const poems = new Set<string>();
-        for (const player of players) {
-          const assignment = (await state(code, player)).body.game!.assignment!;
-          poems.add(assignment.poemId);
-          byPoem.set(assignment.poemId, (byPoem.get(assignment.poemId) ?? new Set()).add(player.name));
+  it.each([2, 3, 4, 5, 6, 7, 8])('deals every poem and every other voice evenly to %i writers', async (count) => {
+    const { code, players } = await party(count);
+    await start(code, players[0]!);
+    const byPoem = new Map<string, string[]>();
+    const replies = new Map(players.map((p) => [p.name, [] as string[]]));
+    for (let round = 0; round < ROUND_WORDS.length; round++) {
+      for (const player of players) {
+        const { poemId, previous } = (await state(code, player)).body.game!.assignment!;
+        const authors = byPoem.get(poemId) ?? [];
+        expect(authors).toHaveLength(round); // Each poem is assigned exactly once this round.
+        if (round > 0) {
+          const last = authors[round - 1]!;
+          expect(last).not.toBe(player.name);
+          expect(previous).toBe(line(`${last}r${round}`, ROUND_WORDS[round - 1]!));
+          replies.get(player.name)!.push(last);
         }
-        expect(poems.size).toBe(count);
-        await playRound(code, players, round);
+        authors.push(player.name);
+        byPoem.set(poemId, authors);
       }
-      expect(byPoem.size).toBe(count);
-      for (const writers of byPoem.values()) expect(writers.size).toBe(count);
+      await playRound(code, players, round);
     }
-  );
+    expect(byPoem.size).toBe(count);
+    function expectBalanced(names: string[], distinct: number) {
+      const counts = [...new Set(names)].map((name) => names.filter((author) => author === name).length);
+      expect(counts).toHaveLength(distinct);
+      expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
+    }
+    for (const authors of byPoem.values()) expectBalanced(authors, count);
+    for (const voices of replies.values()) expectBalanced(voices, count - 1);
+  });
+
+  it('keeps an in-progress g_ game on its original rotation after an update', async () => {
+    const { code, players } = await party(4);
+    const game = (await start(code, players[0]!)).body.game!;
+    await playRound(code, players, 0);
+    await playRound(code, players, 1);
+    // Both deals start alike. Recreate the original ID in the three tables that store it.
+    const room = bindings.ROOM.get(bindings.ROOM.idFromName(code));
+    await runInDurableObject(room, (_instance, ctx) => {
+      ctx.storage.sql.exec("UPDATE games SET id = 'g_previous'");
+      ctx.storage.sql.exec("UPDATE writers SET game_id = 'g_previous'");
+      ctx.storage.sql.exec("UPDATE poems SET game_id = 'g_previous'");
+    });
+    for (const [seat, writer] of game.writers.entries()) {
+      const player = players.find((p) => p.name === writer.penName)!;
+      const last = game.writers[(seat + players.length - 1) % players.length]!;
+      expect((await state(code, player)).body.game!.assignment!.previous).toBe(line(`${last.penName}r2`, 2));
+    }
+    await playRound(code, players, 2);
+    expect((await state(code, players[0]!)).body.game!.round).toBe(3);
+  });
 
   it('counts words by whitespace, keeps punctuation attached and collapses pasted whitespace', async () => {
     const { code, players } = await party(2);

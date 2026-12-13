@@ -471,7 +471,7 @@ export class RoomDO extends DurableObject<Env> {
 
   /** The one place a writer's limited view is built: the target, and only the immediately preceding line. */
   private assignmentFor(game: GameRow, me: WriterRow, writerCount: number, poems: PoemRow[]): AssignmentView {
-    const poem = poems[poemForSeat(me.seat, game.round, writerCount)]!;
+    const poem = poems[poemForSeat(me.seat, game, writerCount)]!;
     const previous =
       game.round === 0
         ? null
@@ -710,7 +710,7 @@ export class RoomDO extends DurableObject<Env> {
       }
       const writers = shuffle(members.filter((m) => presence.get(m.guest_id) !== 'away'));
       const cycle = (this.latestGame()?.cycle ?? 0) + 1;
-      const gameId = randomId('g');
+      const gameId = randomId('g2');
       this.ctx.storage.transactionSync(() => {
         this.sql.exec('DELETE FROM members WHERE left_at IS NOT NULL');
         this.sql.exec(
@@ -803,7 +803,7 @@ export class RoomDO extends DurableObject<Env> {
         throw new Reject(409, 'not_writing', 'Nothing to write right now');
       }
       if (lineIndex > game.round) throw new Reject(409, 'future_round', 'That round has not started');
-      if (lineIndex < game.round || poem.ord !== poemForSeat(me.seat, game.round, writers.length)) {
+      if (lineIndex < game.round || poem.ord !== poemForSeat(me.seat, game, writers.length)) {
         throw new Reject(403, 'not_your_assignment', 'Not your line to write');
       }
       const problem = checkLine(text, game.round);

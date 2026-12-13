@@ -10,7 +10,6 @@ import {
   normalizeLine,
   poemForSeat,
   readerSeat,
-  writerSeat,
 } from '../../shared/rules.ts';
 import { root } from './helpers.ts';
 
@@ -40,24 +39,18 @@ describe('[L1-1] shared rules', () => {
     for (const bad of ['AB0C', 'AB1C', 'ABOC', 'ABIC', 'ABC', 'ABCDE']) expect(isRoomCode(bad)).toBe(false);
   });
 
-  it('builds the 9-round pass-the-poem matrix for 2 to 8 writers', () => {
+  it('deals one poem per writer and preserves the rotation for older games', () => {
     expect([...ROUND_WORDS]).toEqual([1, 2, 3, 4, 5, 4, 3, 2, 1]);
     for (let writers = 2; writers <= 8; writers++) {
-      for (let round = 0; round < 9; round++) {
-        // Every round is a permutation: each writer on exactly one poem.
-        const seats = Array.from({ length: writers }, (_, poem) => writerSeat(poem, round, writers));
-        expect(new Set(seats).size).toBe(writers);
-        for (let seat = 0; seat < writers; seat++)
-          expect(writerSeat(poemForSeat(seat, round, writers), round, writers)).toBe(seat);
-      }
-      for (let poem = 0; poem < writers; poem++) {
-        const authors = Array.from({ length: 9 }, (_, round) => writerSeat(poem, round, writers));
-        // A poem passes on every round: no writer writes two consecutive lines of it.
-        for (let round = 1; round < 9; round++) expect(authors[round]).not.toBe(authors[round - 1]);
-        // Everyone writes on every poem.
-        expect(new Set(authors).size).toBe(writers);
-        // The reader did not start the poem.
-        expect(readerSeat(poem, writers)).not.toBe(writerSeat(poem, 0, writers));
+      const seats = Array.from({ length: writers }, (_, seat) => seat);
+      for (const round of ROUND_WORDS.keys()) {
+        const poems = seats.map((seat) => poemForSeat(seat, { id: 'g2_current', round }, writers));
+        expect(new Set(poems)).toEqual(new Set(seats));
+        for (const seat of seats) {
+          const old = poemForSeat(seat, { id: 'g_previous', round }, writers);
+          expect((old + round) % writers).toBe(seat);
+          if (round === 0) expect(readerSeat(poems[seat]!, writers)).not.toBe(seat);
+        }
       }
     }
   });

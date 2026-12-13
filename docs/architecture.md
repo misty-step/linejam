@@ -40,10 +40,12 @@ version, and send each connected socket its own view.
   see. A writer's assignment carries the target word count and only the
   immediately preceding line. Poem text enters a view only after reveal.
   Guest ids never appear in a view.
-- **Assignment.** In round `r`, poem `p` is written by seat `(p + r) mod n`,
-  after a random seating at game start. Each round is a permutation, no writer
-  writes two consecutive lines of a poem, and with 2–8 writers everyone writes
-  on every poem. The reader of a poem is the seat after the one that started it.
+- **Assignment.** Seats are shuffled once. For each room size, `shared/rules.ts`
+  lists the nine writers of poem zero by seat. Each subsequent poem shifts that
+  list by one seat. The eight passes give every writer a line from every other
+  writer, as evenly as possible. Views and submissions both use `poemForSeat`.
+  New game IDs start with `g2_`. Existing `g_` games keep passing one seat per
+  round. The reader sits after the writer who started the poem.
 - **Idempotent lines.** `lines` has primary key `(poem_id, idx)`. A retry of an
   accepted assignment returns the stored text; nothing is replaced or appended.
 - **Presence.** A member with an open socket is `present`. An HTTP-only player
