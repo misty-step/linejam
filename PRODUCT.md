@@ -94,7 +94,8 @@ rankings.
 - **[L1-2.7]** The invitation offers tap-to-copy on the code, a shareable join
   link (native share with a copy fallback), and a scannable high-contrast QR
   code with a proper quiet zone. The join link prefills the code, never the
-  pen name. Copy or share failure offers retry and never claims success.
+  pen name. An invited player can join by pressing Enter after their name.
+  Only home offers room creation. Copy or share failure offers retry.
 - **[L1-2.8]** Each screen has exactly one invitation area. An invitation admits
   people to the room; it never publishes a poem.
 - **[L1-2.9]** Room capacity is 8. Unknown, closed or full rooms return a visible
@@ -148,7 +149,8 @@ rankings.
 
 - **[L1-3.5]** Completion opens a reading circle with an assigned reader and a
   reading order. Each entry is marked `reading now`, `up next` or `read`, and
-  the room announces the next reader.
+  the room announces the next reader. On a phone the current reader, the
+  next turn and the poem take priority over the full reading order.
 - **[L1-3.6]** Opening a poem shows the whole nine-line poem together, cleanly,
   with write-time bylines on every line. There is no forced line-by-line
   trickle or entrance flourish that withholds lines; any opening transition
@@ -176,6 +178,8 @@ rankings.
 - **[L1-4.2]** The archive lists completed poems the current person wrote on, with
   loading, empty and recovery states, favorites first and then newest. Ended or
   abandoned games never appear in the archive, recaps or any share surface.
+  A temporary load failure offers retry. Only an unavailable poem or recap
+  gets a not-found page.
 - **[L1-4.3]** Saving a favorite, copying text and exporting an image are private
   actions that never change public visibility.
 - **[L1-4.4]** Publishing a share link is a separate, explicit action available

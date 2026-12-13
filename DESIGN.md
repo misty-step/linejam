@@ -48,21 +48,8 @@
   Never redraw, retrace, re-path, simplify or "optimize" these files from prose
   or screenshots. Inline SVG in the app reproduces the file's element geometry
   and attributes exactly; color comes only from `currentColor`.
-- **[D1-2.2]** The locked files and their SHA-256 hashes:
-
-| File                               | Role                                            | SHA-256                                                            |
-| ---------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------ |
-| `folio/assets/mark.svg`            | Brand mark: diamond frame with centered ink dot | `9f52ab4eb3564126efed7d988f3e6e162d6fec700d105fbdb1910b90db5266b2` |
-| `folio/assets/emblem-loom.svg`     | Cast emblem: Loom                               | `42e0cb8f5d00096e3f052e5e8bc931a62026f3a74f2f96c0e1442241f107884b` |
-| `folio/assets/emblem-vesper.svg`   | Cast emblem: Vesper                             | `8f35f756c60ebdfe3e4089c775ab1f155fbc0cd9ca1564ebc68ab0ae74f2166d` |
-| `folio/assets/emblem-prism.svg`    | Cast emblem: Prism                              | `94963e98654c48bcc9f41c09b61b257831eea4e6c2d998b504aa199c72015e16` |
-| `folio/assets/emblem-clover.svg`   | Cast emblem: Clover                             | `5fbefe904cb35bab8a7d4f6b534908c8547ab7a32007ca4a20cf79ed6d99aefe` |
-| `folio/assets/emblem-orrery.svg`   | Cast emblem: Orrery                             | `0ae0ba0f15d2e0785ef4ebdd5da8fd721da3c7ed55dfc74b5743f6369cc7780b` |
-| `folio/assets/emblem-arch.svg`     | Cast emblem: Arch                               | `b0e24220d049bd3a724f4741f9722ffabc428f119279748579bc3652dd1f52e7` |
-| `folio/assets/emblem-pinwheel.svg` | Cast emblem: Pinwheel                           | `93d733347d10756e10a7e072b587987c36cfcdac2e73e9db9b092011014c8321` |
-| `folio/assets/emblem-lattice.svg`  | Cast emblem: Lattice                            | `c5f3ad8236302cace0d19b1ef50bddae09e8f88b53cfa393b0eec7297145ed83` |
-| `folio/assets/tokens.json`         | Design tokens (type, radii, motion, colors)     | `303f930f243ebcdd211dc22702f0495a62e3d2d121d2e394c8ee889027e9d7ef` |
-| `folio/assets/checksums.json`      | SHA-256 manifest of every file above            | (the manifest itself)                                              |
+- **[D1-2.2]** [The manifest](folio/assets/checksums.json) pins the mark,
+  eight cast emblems and design tokens by SHA-256.
 
 - **[D1-2.3]** Brand mark. `mark.svg` (`viewBox="0 0 20 20"`, `1.5` stroke) sits
   beside the `Linejam` wordmark in the top bar and is the only source for every
@@ -84,8 +71,8 @@
   motion and both color modes. Application tokens are generated from or
   checked against it; no color, radius, easing or duration outside it appears
   in the UI.
-- **[D1-2.6]** Any change to a canonical file changes `checksums.json` and this
-  table in the same Folio change. The implementation's verification recomputes
+- **[D1-2.6]** Any change to a canonical file updates its hash in the same Folio
+  change. The implementation's verification recomputes
   SHA-256 for every file and fails on any mismatch.
 
 ## [D1-3] Color system and color modes
@@ -162,8 +149,8 @@
 - **[D1-4.4]** Desktop (`1440×900`) uses balanced two-column salon spreads,
   centered on the `--bg-desk` band:
   - **Landing** (`~920px` max width): left — `Linejam` wordmark, `Pen name`
-    input and the 8-emblem `Emblem` picker; right — a crisp action sheet with
-    `New room`, then `Room code` input and `Join`.
+    input and the 8-emblem `Emblem` picker; right — `Room code` and `Join`.
+    Only home offers `New room` above them.
   - **Lobby** (`~960px`): left — room code, the dynamic QR (`~216px`, see
     `[D1-7.2]`) and `Share invite`; right — the live roster and the primary
     `Start game`.
@@ -174,9 +161,10 @@
     left-aligned 9-line poem in `Newsreader` at `24–26px` with write-time
     bylines, the heart toggle, the share control with its disclosure,
     `Next poem` and `Play again`.
-- **[D1-4.5]** On phones the same content stacks in the order listed above
-  (left column first). Poem verse on phones is `Newsreader` `>= 20px`. Poems are
-  always left-aligned, never centered.
+- **[D1-4.5]** On phones stack the left column first except during reading.
+  Lead with the reader and handoff, then the poem, then the full reading order.
+  Set verse left-aligned in `Newsreader` at `>= 20px`. Keep bylines beside short
+  lines and wrap them below longer lines. Never shrink the poem to fit.
 
 ## [D1-5] Zero narrator copy
 
