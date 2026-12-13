@@ -162,7 +162,8 @@
     bylines, the heart toggle, the share control with its disclosure,
     `Next poem` and `Play again`.
 - **[D1-4.5]** On phones stack the left column first except during reading.
-  Lead with the reader and handoff, then the poem, then the full reading order.
+  Keep Start game above the growing roster. In the reading circle lead with
+  the reader and handoff, then the poem, then the full reading order.
   Set verse left-aligned in `Newsreader` at `>= 20px`. Keep bylines beside short
   lines and wrap them below longer lines. Never shrink the poem to fit.
 

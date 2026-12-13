@@ -94,10 +94,13 @@ rankings.
   `23456789ABCDEFGHJKLMNPQRSTUVWXYZ` (no `0`, `1`, `O` or `I`). Typed codes are
   uppercased and stripped of separators.
 - **[L1-2.7]** The invitation offers tap-to-copy on the code, a shareable join
-  link (native share with a copy fallback), and a scannable high-contrast QR
+  link, and a scannable high-contrast QR
   code with a proper quiet zone. The join link prefills the code, never the
   pen name. An invited player can join by pressing Enter after their name.
-  Only home offers room creation. Copy or share failure offers retry and never claims success.
+  Only home offers room creation. On phones, a growing roster never pushes
+  Start game down. Mobile browsers use native sharing when available.
+  Desktop browsers, including touch devices, copy the link. Copy or share
+  failure offers retry and never claims success.
 - **[L1-2.8]** Each screen has exactly one invitation area. An invitation admits
   people to the room; it never publishes a poem.
 - **[L1-2.9]** Room capacity is 8. Unknown, closed or full rooms return a visible
