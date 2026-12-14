@@ -33,7 +33,7 @@ const MODES = {
   reduced: { colorScheme: 'light', reducedMotion: 'reduce' },
 };
 const RECORD = new Set(['desktop-light', 'phone-light']);
-const SPREADS = { landing: 920, lobby: 960, writing: 920, reveal: 1040 };
+const SPREADS = { landing: 1040, lobby: 960, writing: 1040, reveal: 1040 };
 
 const tokens = JSON.parse(readFileSync(join(root, 'folio/assets/tokens.json'), 'utf8'));
 const checksums = JSON.parse(readFileSync(join(root, 'folio/assets/checksums.json'), 'utf8'));
@@ -186,7 +186,7 @@ async function audit(page, name, viewportName, ledger) {
     facts.inputs.every((size) => size >= 16),
     `${where}: input text below 16px: ${facts.inputs}`
   );
-  const allowed = ['Newsreader', 'Plus Jakarta Sans', 'IBM Plex Mono'];
+  const allowed = ['Fraunces', 'DM Sans', 'Lilita One'];
   check(
     facts.families.every((f) => allowed.includes(f)),
     `${where}: fonts outside the three families: ${facts.families}`
@@ -561,7 +561,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
       `${config}: QR quiet zone is not 4 modules: ${JSON.stringify(qr)}`
     );
     check(
-      qr.plate === 'rgb(255, 255, 255)' && qr.ink === 'rgb(27, 25, 22)',
+      qr.plate === 'rgb(255, 255, 255)' && qr.ink === 'rgb(23, 57, 172)',
       `${config}: QR colors ${qr.plate} / ${qr.ink}`
     );
     if (viewportName === 'desktop')
@@ -673,7 +673,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
         );
         check(
           (await page.locator('label[for="line-input"]').innerText()).toLowerCase() ===
-            `${words} ${words === 1 ? 'word' : 'words'}`,
+            `write ${words} ${words === 1 ? 'word' : 'words'}`,
           `${config}: composer does not state the target`
         );
         // Round 1 has no preceding line. Later rounds show exactly the line before — the other player's.
@@ -742,7 +742,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
         await audit(host, 'writing', viewportName, ledger);
         // One sheet is the composer: the textarea inside has no border or box of its own.
         const compose = await host.evaluate(() => {
-          const sheet = getComputedStyle(document.querySelector('.compose'));
+          const sheet = getComputedStyle(document.querySelector('.slip'));
           const area = getComputedStyle(document.querySelector('#line-input'));
           return {
             sheetBorder: sheet.borderTopWidth,
@@ -754,23 +754,40 @@ async function runConfig(browser, origin, viewportName, modeName) {
           };
         });
         check(
-          compose.sheetBorder === '1px' &&
+          compose.sheetBorder === '2px' &&
             compose.areaBorder === '0px' &&
             compose.areaBackground === 'rgba(0, 0, 0, 0)',
           `${config}: nested composer boxes: ${JSON.stringify(compose)}`
         );
-        check(compose.inside, `${config}: tally and Tuck line are not inside the compose sheet`);
+        check(compose.inside, `${config}: tally and Pass it on are not inside the compose sheet`);
         await auditLargeText(host, 'writing', ledger);
         await shot(host, config, 'writing', ledger.screenshots);
       }
-      // Keyboard: on desktop the line is tucked with Enter; on phones with the button.
-      if (viewportName === 'desktop') await host.locator('#line-input').press('Enter');
+      if (round === 0 && config === 'phone-dark') {
+        await host.bringToFront();
+        const pass = host.locator('[data-pass].is-ready');
+        await pass.scrollIntoViewIfNeeded();
+        const box = await pass.boundingBox();
+        const arrow = await pass.locator('.pass-arrow').boundingBox();
+        const x = arrow.x + arrow.width / 2;
+        const y = arrow.y + arrow.height / 2;
+        for (const distance of [0.15, 0.6]) {
+          await host.mouse.move(x, y);
+          await host.mouse.down();
+          await host.mouse.move(x + distance * box.width, y, { steps: 6 });
+          await host.mouse.up();
+          if (distance < 0.3) {
+            check(await pass.isEnabled(), `${config}: short drag submitted the line`);
+            check((await host.locator('#line-input').inputValue()) === LINES.host[round], `${config}: lost the draft`);
+          }
+        }
+      } else if (viewportName === 'desktop') await host.locator('#line-input').press('Enter');
       else await host.locator('[data-form="line"] button[type="submit"]').click();
-      await host.locator('.tucked:has-text("Line tucked")').waitFor();
+      await host.locator('.tucked:has-text("Line passed")').waitFor();
       const waiting = await host.locator('.compose').innerText();
       check(waiting.includes(LINES.host[round]), `${config}: acknowledgement does not show the stored line`);
       check(
-        /Ines\s*Writing/.test(waiting) && /Marlowe\s*Tucked/.test(waiting),
+        /Ines\s*Writing/.test(waiting) && /Marlowe\s*Passed/.test(waiting),
         `${config}: waiting does not show who has submitted: ${waiting}`
       );
       // Calm waiting: no countdown, no clock, nothing that hurries.
@@ -958,7 +975,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
         };
       });
     check(
-      verse.family === 'Newsreader' && (verse.align === 'left' || verse.align === 'start'),
+      verse.family === 'Fraunces' && (verse.align === 'left' || verse.align === 'start'),
       `${config}: verse is ${verse.family}, ${verse.align}`
     );
     if (viewportName === 'desktop')
@@ -968,6 +985,18 @@ async function runConfig(browser, origin, viewportName, modeName) {
     step(
       `reading circle: ${firstReader} revealed poem 1 — nine lines together with bylines; rail shows reading now / up next`
     );
+
+    if (config === 'desktop-dark') {
+      await host.bringToFront();
+      const music = host.locator('[data-action="play-poem"]');
+      await music.focus();
+      await host.keyboard.down('Enter');
+      await host.keyboard.down('Enter');
+      await host.keyboard.up('Enter');
+      check((await music.getAttribute('aria-pressed')) === 'true', `${config}: held Enter interrupted playback`);
+      await music.press('Enter');
+      check((await music.getAttribute('aria-pressed')) === 'false', `${config}: could not stop playback`);
+    }
 
     // ── Heart (a private save) ──
     await host.locator('[data-action="share"]').waitFor();
@@ -1037,7 +1066,9 @@ async function runConfig(browser, origin, viewportName, modeName) {
     );
     check(
       (await reader
-        .locator('[data-action="share"], [data-action="revoke-share"], [data-action="copy-text"]')
+        .locator(
+          '[data-action="share"], [data-action="revoke-share"], [data-action="copy-text"], [data-action="play-poem"], [data-action="save-image"]'
+        )
         .count()) === 0,
       `${config}: a link reader has owner controls`
     );
@@ -1049,10 +1080,11 @@ async function runConfig(browser, origin, viewportName, modeName) {
         footers: document.querySelectorAll('.poem-actions').length,
         trailing: Math.round(sheet.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom),
         padding: parseFloat(getComputedStyle(sheet).paddingBottom),
+        edge: parseFloat(getComputedStyle(sheet).borderBottomWidth),
       };
     });
     check(
-      readerFooter.footers === 0 && readerFooter.trailing <= readerFooter.padding + 1,
+      readerFooter.footers === 0 && readerFooter.trailing === readerFooter.padding + readerFooter.edge,
       `${config}: a signed-out reader sees an empty action footer: ${JSON.stringify(readerFooter)}`
     );
     await audit(reader, 'shared', viewportName, readerLedger);
@@ -1430,7 +1462,7 @@ async function fallbackScenario(browser, origin) {
     await guest.locator('#line-input').waitFor({ timeout: 15_000 });
     await guest.locator('#line-input').fill('Morning');
     await guest.locator('[data-form="line"] button[type="submit"]').click();
-    await guest.locator('.tucked:has-text("Line tucked")').waitFor();
+    await guest.locator('.tucked:has-text("Line passed")').waitFor();
     await host.locator('.progress, #line-input').first().waitFor();
     check(report.guestSockets >= 2, `fallback: expected the guest's sockets to be refused, saw ${report.guestSockets}`);
     check(report.polls >= 2, `fallback: expected HTTP polling, saw ${report.polls} polls`);
@@ -1518,7 +1550,7 @@ async function rapidSubmitScenario(browser, origin) {
 
     await host.locator('#line-input').fill('Dawn');
     await host.locator('#line-input').press('Enter');
-    await host.locator('.tucked:has-text("Line tucked")').waitFor();
+    await host.locator('.tucked:has-text("Line passed")').waitFor();
 
     // Hold back the guest's room-state reads: the round-1 submit cannot settle.
     let inFlight = 0;
@@ -1554,7 +1586,7 @@ async function rapidSubmitScenario(browser, origin) {
     });
     report.round2SentMs = Date.now() - enterAt;
     release.resolve();
-    await guest.locator('.tucked:has-text("Line tucked")').waitFor({ timeout: 10_000 });
+    await guest.locator('.tucked:has-text("Line passed")').waitFor({ timeout: 10_000 });
     const assignment = await guest.evaluate(
       async (c) => (await (await fetch(`/api/rooms/${c}/assignment`)).json()).assignment,
       code

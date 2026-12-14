@@ -28,6 +28,7 @@ export interface State {
   guest: { status: 'checking' | 'ready' | 'none' | 'invalid' | 'offline'; guestId: string | null };
   theme: Theme;
   muted: boolean;
+  playing: { id: string; line: number } | null;
   menuOpen: boolean;
 
   penName: string;

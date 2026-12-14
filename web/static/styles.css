@@ -1,4 +1,4 @@
-/* Linejam — Contemporary Warm Salon / Tactile Stationery.
+/* Linejam — Paper Parade.
    Every color, radius, easing and duration is a token from folio/assets/tokens.json
    (generated into tokens.css). Only transform, opacity and color ever animate. */
 
@@ -70,7 +70,7 @@ button {
 .cadence,
 .order-n,
 .heart-count {
-  font-family: var(--font-mono);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -144,11 +144,113 @@ button {
   color: var(--accent);
 }
 
+.wordmark,
+.display {
+  display: inline-block;
+  font-family: var(--font-display);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.055em;
+  transform: rotate(-5deg);
+}
+.wordmark span,
+.display span {
+  color: var(--print);
+}
 .wordmark {
-  font-family: var(--font-serif);
-  font-size: 1.3125rem;
-  font-weight: 500;
-  letter-spacing: -0.01em;
+  font-size: 1.65rem;
+}
+.brand {
+  min-width: 44px;
+}
+#app:has(.poster) .wordmark {
+  display: none;
+}
+#app:has(.poster) .mark svg {
+  width: 28px;
+  height: 28px;
+}
+
+.display {
+  font-size: clamp(70px, 8vw, 104px);
+}
+.poster {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 20px;
+}
+.courier {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+.poster .courier {
+  transform: rotate(-5deg);
+}
+.art-write svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.art-write .pp-trail {
+  stroke: var(--ink);
+}
+
+.dispatch {
+  position: fixed;
+  pointer-events: none;
+  z-index: 4;
+  width: 112px;
+  height: 66px;
+  margin: -33px 0 0 -56px;
+  background: url('/folio/paper-pass.svg') center / contain no-repeat;
+  animation: dispatch calc(2 * var(--screen)) var(--ease-out) both;
+}
+@keyframes dispatch {
+  from {
+    transform: perspective(180px) rotateX(80deg) scale(1.3);
+    opacity: 0;
+  }
+  38% {
+    transform: translateY(-24px) rotate(-6deg);
+    opacity: 1;
+  }
+  to {
+    transform: translate(95px, -86px) rotate(14deg) scale(0.65);
+    opacity: 0;
+  }
+}
+.art-pass {
+  animation: deliver var(--screen) var(--ease-out);
+}
+.rail .courier {
+  max-width: 210px;
+  justify-self: center;
+}
+.postmark {
+  position: relative;
+  width: 100%;
+}
+.postmark .label {
+  font-size: min(0.8125rem, 4vw);
+  margin: auto;
+}
+.postmark .courier {
+  position: absolute;
+  width: 90px;
+  right: calc(50% + min(3.8rem, 14vw));
+  top: -10px;
+}
+@keyframes deliver {
+  from {
+    opacity: 0;
+    transform: translateX(-18px) rotate(-9deg);
+  }
 }
 
 .code-badge {
@@ -283,16 +385,32 @@ button {
   display: grid;
   gap: 16px;
   align-content: start;
-  padding: 20px;
+  padding: 30px 20px 20px;
   background: var(--surface);
-  border: 1px solid var(--hairline);
+  border: 2px solid var(--ink);
   border-radius: var(--radius-sheet);
+  box-shadow: 4px 4px 0 var(--ink);
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.col {
-  display: grid;
-  gap: 20px;
-  align-content: start;
+.sheet::before {
+  content: '';
+  position: absolute;
+  inset: 6px 9px auto;
+  height: 8px;
+  background: repeating-linear-gradient(
+    125deg,
+    var(--ink) 0 11px,
+    transparent 11px 23px,
+    var(--print) 23px 34px,
+    transparent 34px 46px
+  );
+}
+
+.screen {
+  background-image: radial-gradient(var(--dots) 0.8px, transparent 0.95px);
+  background-size: 5px 5px;
 }
 
 .rule {
@@ -300,7 +418,7 @@ button {
   height: 0;
   margin: 0;
   border: 0;
-  border-top: 1px solid var(--hairline);
+  border-top: 2px dashed var(--ink);
 }
 
 .label,
@@ -321,15 +439,6 @@ label {
   line-height: 1.15;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
-}
-
-.display {
-  font-family: var(--font-serif);
-  /* The vw ceiling keeps the wordmark inside a 320px screen at 200% text. */
-  font-size: min(clamp(3rem, 16vw, 4.5rem), 22vw);
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.025em;
 }
 
 .note {
@@ -381,7 +490,12 @@ label {
   transform: scale(0.975);
 }
 
+.btn-primary:not(:disabled, .pass),
+.pass.is-ready:not(:disabled) {
+  box-shadow: 0 4px 0 var(--print);
+}
 .btn-primary {
+  font-weight: 800;
   background: var(--accent);
   color: var(--accent-ink);
 }
@@ -482,25 +596,28 @@ label {
 /* ── landing ──────────────────────────────────────────────── */
 
 .spread-landing {
-  max-width: 920px;
-  gap: 24px;
+  max-width: 1040px;
+  gap: 18px;
 }
 
 .emblems {
   display: grid;
-  grid-template-columns: repeat(4, minmax(44px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(4, 44px);
+  justify-content: space-between;
+  gap: 6px;
+  max-width: 288px;
 }
 
 .emblem-option {
   display: grid;
   place-items: center;
   min-width: 44px;
-  min-height: 48px;
+  height: 44px;
+  width: 44px;
   padding: 0;
   background: transparent;
   border: 1px solid var(--ink-muted);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-stamp);
   cursor: pointer;
   transition:
     transform var(--micro) var(--ease-out),
@@ -517,19 +634,61 @@ label {
 
 .emblem-option[aria-checked='true'] {
   border: 2px solid var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .emblem-option[aria-checked='true'] .emblem {
   color: var(--accent);
 }
 
-.col-actions {
-  gap: 14px;
+.welcome h1 {
+  overflow-wrap: anywhere;
+  font: 400 clamp(2.25rem, 4vw, 3.5rem)/1 var(--font-display);
+  letter-spacing: -0.035em;
 }
-
+.welcome p {
+  font-weight: 520;
+  margin-top: 7px;
+  max-width: 36ch;
+}
+.col-actions {
+  gap: 16px;
+}
+.col-actions .input::placeholder {
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+.col-actions .input {
+  padding: 0 4px;
+  font-size: 1.25rem;
+  font-weight: 640;
+  min-height: 44px;
+  min-width: 0;
+  border: 0;
+  border-bottom: 2px solid var(--ink);
+  border-radius: var(--radius-tag);
+  background: transparent;
+}
 .join {
-  display: grid;
-  gap: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+.join .field {
+  flex: 1 1 7.5em;
+}
+.join .btn {
+  flex: 1 0 auto;
+  min-width: 108px;
+}
+.join .input {
+  font-size: 1.35rem;
+}
+.emblem-option:focus-visible {
+  outline: 3px dashed var(--heart);
+  outline-offset: 3px;
 }
 
 .recovery {
@@ -679,132 +838,159 @@ label {
 /* ── writing ──────────────────────────────────────────────── */
 
 .spread-writing {
-  max-width: 920px;
+  max-width: 1040px;
 }
-
+.col-round,
+.compose,
+.compose form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
 .round {
   display: flex;
   align-items: baseline;
-  font-size: 3rem;
-  font-weight: 500;
-  line-height: 1;
+  gap: 5px;
+  font-weight: 850;
+  letter-spacing: 0.1em;
 }
-
 .round-now {
   display: inline-block;
-  color: var(--accent);
   animation: rise var(--micro) var(--ease-out);
 }
-
-.round-of {
-  color: var(--ink-muted);
-  font-size: 1.5rem;
-}
-
 .cadence {
   display: grid;
-  grid-template-columns: repeat(9, 1fr);
-  align-items: end;
-  gap: 4px;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  align-items: center;
+  gap: 3px;
+  padding-block: 4px;
 }
-
 .cadence-step {
   display: grid;
   place-items: center;
-  min-height: calc(24px + 6px * attr(data-words type(<number>), 1));
-  background: var(--surface-subtle);
+  min-height: calc(22px + 3px * attr(data-words type(<number>), 1));
+  border: 1.5px solid var(--ink);
+  background: var(--bg);
   border-radius: var(--radius-tag);
-  color: var(--ink-secondary);
-  font-size: 0.9375rem;
+  font-size: clamp(0.75rem, 3.4vw, 0.95rem);
+  font-weight: 800;
+  transform: rotate(-4deg);
   transition:
     background-color var(--micro) var(--ease-out),
     color var(--micro) var(--ease-out);
 }
-
-.cadence-step.is-done {
-  background: var(--accent-soft);
-  color: var(--accent);
+.cadence-step:nth-child(even) {
+  transform: rotate(4deg);
 }
-
+.cadence-step.is-done {
+  background: var(--heart);
+  color: var(--surface);
+  border-color: transparent;
+}
 .cadence-step.is-current {
-  animation: tick var(--micro) var(--ease-out);
   background: var(--accent);
   color: var(--accent-ink);
-  font-weight: 500;
+  animation: tick var(--micro) var(--ease-out);
 }
-
-.previous {
+.previous,
+.opening {
   display: grid;
-  gap: 8px;
-  padding-top: 16px;
-  border-top: 1px solid var(--hairline);
+  gap: 6px;
+  padding: 10px 0;
   animation: rise var(--screen) var(--ease-out);
 }
-
 .previous-line,
 .my-line {
-  font-family: var(--font-serif);
-  font-size: 1.625rem;
-  line-height: 1.25;
+  font: 610 clamp(1.6rem, 3.1vw, 2.35rem)/1.16 var(--font-serif);
+  letter-spacing: -0.04em;
   overflow-wrap: anywhere;
 }
-
-/* One sheet is the whole composer. Its boundary is the input boundary;
-   the textarea inside has no box of its own. */
 .compose {
-  border-color: var(--ink-muted);
+  padding-top: 14px;
+  border-top: 2px dashed var(--ink);
 }
-
-.compose:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.compose-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
 }
-
-.compose form {
-  display: grid;
-  gap: 12px;
-}
-
 .line-input {
   display: block;
   width: 100%;
-  min-height: 132px;
-  padding: 0;
+  min-width: 0;
+  min-height: 112px;
+  padding: 3px 0;
   border: 0;
   background: transparent;
   font-family: var(--font-serif);
+  font-weight: 520;
   font-size: 1.625rem;
-  line-height: 1.25;
-  resize: none;
+  line-height: 1.22;
+  resize: vertical;
 }
-
+.line-input::placeholder {
+  color: var(--ink-muted);
+}
 .line-input:focus-visible {
-  outline: none;
+  outline-offset: 4px;
 }
-
 .compose-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
   gap: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--hairline);
+  padding-top: 16px;
+  border-top: 2px dashed var(--ink);
 }
-
 .tally {
-  color: var(--ink-secondary);
-  font-size: 1.125rem;
-  font-weight: 500;
-  transition: color var(--micro) var(--ease-out);
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 800;
 }
-
 .tally-now {
   display: inline-block;
   animation: tick var(--micro) var(--ease-out);
 }
-
 .tally.is-over {
   color: var(--danger);
+}
+.pass {
+  position: relative;
+  padding: 6px 48px;
+  min-height: 56px;
+  width: 100%;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+.pass:not(.is-ready):not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--ink-secondary);
+}
+.pass-arrow {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  left: 6px;
+  width: 40px;
+  height: 40px;
+  font-size: 1.3rem;
+  color: var(--ink);
+  background: var(--bg);
+  border-radius: var(--radius-tag);
+  transform: translateX(var(--travel, 0px)) rotate(-5deg);
+  transition: transform var(--micro) var(--ease-out);
+}
+.is-dragging .pass-arrow {
+  transition: none;
+}
+.is-dragging span + span {
+  opacity: 0;
+}
+.hint {
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--ink-secondary);
+  font-weight: 600;
 }
 
 .tucked {
@@ -938,8 +1124,8 @@ label {
 }
 
 .poem-sheet {
-  gap: 24px;
-  padding: 24px 20px;
+  gap: 18px;
+  padding: 30px 20px 20px;
   animation: rise var(--screen) var(--ease-out);
 }
 
@@ -956,6 +1142,47 @@ label {
   column-gap: 12px;
 }
 
+.poem-actions .icon-btn {
+  border: 1px solid var(--ink-muted);
+  margin-left: auto;
+}
+.poem-actions .share:not(.is-active) {
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+}
+.poem-actions .share:not(.is-active) .disclosure {
+  flex: 1 1 128px;
+  line-height: 1.25;
+}
+.poem-actions .share .btn {
+  padding-inline: 12px;
+}
+.poem-line.sounding {
+  color: var(--heart);
+  background: var(--heart-soft);
+}
+.poem-line.sounding .byline {
+  color: inherit;
+}
+.song {
+  border: 1px solid var(--ink);
+  padding-inline: 12px;
+  gap: 8px;
+}
+.song::before {
+  content: '';
+  width: 0;
+  height: 0;
+  border-block: 6px solid transparent;
+  border-left: 10px solid currentColor;
+}
+.song[aria-pressed='true']::before {
+  width: 10px;
+  height: 10px;
+  border: 0;
+  background: currentColor;
+}
 .poem-line > * {
   min-width: 0;
 }
@@ -963,6 +1190,7 @@ label {
 .verse {
   font-family: var(--font-serif);
   font-size: 1.3125rem;
+  font-weight: 520;
   line-height: 1.25;
   text-align: left;
   overflow-wrap: anywhere;
@@ -978,10 +1206,10 @@ label {
 .poem-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 12px;
+  align-items: center;
+  gap: 8px;
   padding-top: 16px;
-  border-top: 1px solid var(--hairline);
+  border-top: 2px dashed var(--ink);
 }
 
 .heart {
@@ -1027,7 +1255,7 @@ label {
 
 .share {
   display: flex;
-  flex: 1 1 220px;
+  flex: 1 1 100%;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
@@ -1092,6 +1320,7 @@ label {
 .poem-first {
   font-family: var(--font-serif);
   font-size: 1.3125rem;
+  font-weight: 520;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
@@ -1106,7 +1335,7 @@ label {
   border-color: transparent;
 }
 
-/* ── dialogs: the only shadowed layer besides the menu ────── */
+/* ── dialogs: floating paper ────── */
 
 .dialog {
   width: min(420px, calc(100vw - 32px));
@@ -1206,8 +1435,58 @@ label {
 /* ── 320px: the top bar keeps one line ────────────────────── */
 
 @media (width < 860px) {
+  .spread {
+    max-width: 530px;
+  }
+  .landing,
+  .writing {
+    justify-content: safe center;
+  }
+  .poster {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0;
+  }
+  .display {
+    font-size: clamp(40px, 12.8vw, 64px);
+  }
+  .poster .courier {
+    width: 51%;
+    max-height: 155px;
+  }
+  .writing .poster .courier {
+    width: 36%;
+    max-height: 85px;
+  }
+  .writing .poster .art-write svg {
+    max-height: 78px;
+  }
+  .writing .display {
+    font-size: 36px;
+  }
+  .rail .courier {
+    width: 76px;
+    position: absolute;
+    top: 16px;
+    right: 16px;
+  }
+  .rail .label {
+    padding-right: 76px;
+    overflow-wrap: anywhere;
+  }
+  .rail {
+    gap: 16px;
+    padding-top: 32px;
+  }
+  .col-actions {
+    gap: 13px;
+  }
+  .welcome p {
+    font-size: 0.93rem;
+  }
   .invite {
-    padding: 12px;
+    padding: 24px 12px 8px;
     gap: 8px;
   }
 
@@ -1216,7 +1495,7 @@ label {
   }
 
   .players {
-    padding: 12px 16px;
+    padding: 24px 16px 12px;
     gap: 12px;
   }
 
@@ -1235,6 +1514,44 @@ label {
     gap: 6px;
   }
 
+  .poster .courier {
+    max-height: 82px;
+  }
+  .col-actions,
+  .slip,
+  .poem-sheet {
+    padding-inline: 14px;
+  }
+  .col-actions {
+    gap: 12px;
+  }
+  .line-input {
+    min-height: 75px;
+  }
+  .writing .poster {
+    display: none;
+  }
+  #app:has(.writing) .wordmark {
+    display: inline-block;
+  }
+  .song {
+    font-size: 0.9rem;
+    padding-inline: 8px;
+  }
+  .heart {
+    padding-inline: 6px;
+  }
+  .poem-actions {
+    gap: 6px;
+  }
+  .postmark .courier {
+    width: 68px;
+    top: -6px;
+  }
+  .welcome h1 {
+    overflow-wrap: anywhere;
+    font-size: 2rem;
+  }
   .wordmark {
     font-size: 1.1875rem;
   }
@@ -1246,6 +1563,50 @@ label {
   }
 }
 
+@media (min-width: 860px) and (max-width: 1040px) {
+  .spread-landing .emblems {
+    grid-template-columns: repeat(4, 44px);
+    max-width: 260px;
+  }
+}
+@media (max-height: 700px) and (width < 860px) {
+  .invite {
+    gap: 5px;
+  }
+  .players {
+    gap: 8px;
+  }
+  .code-copy {
+    padding-block: 1px;
+  }
+  .screen {
+    padding-block: 12px 22px;
+  }
+  .poster .courier {
+    max-height: 76px;
+  }
+  .col-actions {
+    gap: 10px;
+  }
+  .col-actions .field {
+    gap: 4px;
+  }
+  .spread-landing {
+    gap: 12px;
+  }
+  .slip,
+  .compose form,
+  .col-round {
+    gap: 11px;
+  }
+  .previous,
+  .opening {
+    padding-block: 4px;
+  }
+  .line-input {
+    min-height: 76px;
+  }
+}
 /* ── desktop: balanced two-column spreads on the desk band ── */
 
 @media (min-width: 860px) {
@@ -1256,7 +1617,7 @@ label {
   .screen {
     justify-content: center;
     padding: 32px 32px 48px;
-    background: var(--bg-desk);
+    background-color: var(--bg-desk);
   }
 
   .spread {
@@ -1266,7 +1627,7 @@ label {
   }
 
   .sheet {
-    padding: 28px;
+    padding: 36px 28px 28px;
   }
 
   .spread-landing {
@@ -1291,20 +1652,24 @@ label {
     grid-auto-rows: minmax(48px, 1fr);
   }
 
-  .display {
-    font-size: 5rem;
-  }
-
   .emblems {
-    grid-template-columns: repeat(8, minmax(44px, 1fr));
+    grid-template-columns: repeat(8, 44px);
+    max-width: none;
   }
-
   .spread-writing {
-    gap: 56px;
+    align-items: center;
   }
-
-  .round {
-    font-size: 3.5rem;
+  .slip {
+    gap: 24px;
+  }
+  .col-round {
+    gap: 20px;
+  }
+  .poster .art-write {
+    max-width: 88%;
+  }
+  .sheet:not(.invite):not(.players) {
+    box-shadow: 6px 6px 0 var(--ink);
   }
 
   .line-input {
@@ -1390,6 +1755,9 @@ label {
   }
 
   .action-status,
+  .dispatch,
+  .art-pass,
+  .opening,
   .tucked,
   .round-now,
   .tally-now,

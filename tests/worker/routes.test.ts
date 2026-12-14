@@ -50,7 +50,7 @@ describe('[L1-5.2] the Worker serves the UI directly', () => {
 describe('[D1-2] canonical assets are served byte-exact', () => {
   it('matches every SHA-256 in folio/assets/checksums.json', async () => {
     const manifest = (await (await raw('/folio/checksums.json')).json()) as Record<string, string>;
-    expect(Object.keys(manifest)).toHaveLength(10);
+    expect(Object.keys(manifest)).toHaveLength(14);
     for (const [name, expected] of Object.entries(manifest)) {
       const response = await raw(`/folio/${name}`);
       expect(response.status).toBe(200);
@@ -77,8 +77,7 @@ describe('[D1-2] canonical assets are served byte-exact', () => {
 
   it('self-hosts the three OFL families as woff2 with font-display: swap', async () => {
     const css = await (await raw('/fonts.css')).text();
-    for (const family of ['Newsreader', 'Plus Jakarta Sans', 'IBM Plex Mono'])
-      expect(css).toContain(`font-family: '${family}'`);
+    for (const family of ['Fraunces', 'DM Sans', 'Lilita One']) expect(css).toContain(`font-family: '${family}'`);
     expect(css).not.toMatch(/https?:\/\//);
     expect(css).not.toMatch(/Inter|DynaPuff|Nunito/);
     expect(css.match(/font-display: swap/g)!.length).toBe(css.match(/@font-face/g)!.length);

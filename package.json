@@ -28,9 +28,9 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.9.2",
     "@cloudflare/workers-types": "^5.20261127.1",
-    "@fontsource-variable/newsreader": "^5.3.0",
-    "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
-    "@fontsource/ibm-plex-mono": "^5.3.0",
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource-variable/fraunces": "^5.3.2",
+    "@fontsource/lilita-one": "^5.3.1",
     "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
     "jsqr": "^1.4.0",

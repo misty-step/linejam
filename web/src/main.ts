@@ -13,7 +13,9 @@ import {
 import type { ArchiveEntry, PoemView, RecapView, RoomView, ShareAttempt, SubmitResult } from '../../shared/types.ts';
 import { morph } from './morph.ts';
 import { ApiError, NetworkError, RoomLink, api } from './net.ts';
-import { play } from './sound.ts';
+import { play, playPoem, stopSound } from './sound.ts';
+import { saveImage } from './print.ts';
+import { acknowledgePass, installFlick } from './flick.ts';
 import { lineBusyKey, shownPoem, type Route, type State, type Theme } from './state.ts';
 import { view } from './views.ts';
 
@@ -70,6 +72,7 @@ const state: State = {
   route: parseRoute(),
   guest: { status: 'checking', guestId: null },
   theme: savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'system',
+  playing: null,
   muted: read(localStorage, 'linejam:muted') === '1',
   menuOpen: false,
   penName: read(localStorage, 'linejam:penName') ?? '',
@@ -96,13 +99,14 @@ const state: State = {
 let link: RoomLink | null = null;
 let composeKey = '';
 
-function cue(action: Parameters<typeof play>[0]): void {
-  if (!state.muted) play(action);
+function cue(action: Parameters<typeof play>[0], round?: number): void {
+  if (!state.muted) play(action, round);
 }
 
 function render(): void {
   syncCompose();
   syncReading();
+  if (state.playing && (state.muted || currentPrint()?.id !== state.playing.id)) stopPoem();
   morph(root, view(state));
   document.title =
     state.route.name === 'room' && state.room && state.room.phase !== 'closed'
@@ -522,49 +526,45 @@ function poemText(lines: { text: string }[]): string {
   return lines.map((l) => l.text).join('\n');
 }
 
-async function saveImage(poem: PoemView): Promise<void> {
-  const css = getComputedStyle(document.documentElement);
-  const token = (name: string) => css.getPropertyValue(name).trim();
-  await document.fonts.load('40px Newsreader');
-  const width = 1080;
-  const pad = 96;
-  const lineHeight = 78;
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d')!;
-  const wrap = (text: string): string[] => {
-    ctx.font = '44px Newsreader, Georgia, serif';
-    const out: string[] = [];
-    let current = '';
-    for (const word of text.split(' ')) {
-      const next = current ? `${current} ${word}` : word;
-      if (current && ctx.measureText(next).width > width - pad * 2) {
-        out.push(current);
-        current = word;
-      } else current = next;
-    }
-    if (current) out.push(current);
-    return out;
-  };
-  const rows = poem.lines.flatMap((l) => wrap(l.text));
-  canvas.width = width;
-  canvas.height = pad * 2 + rows.length * lineHeight + 96;
-  ctx.fillStyle = token('--bg');
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = token('--ink');
-  ctx.textBaseline = 'top';
-  ctx.font = '44px Newsreader, Georgia, serif';
-  rows.forEach((row, i) => ctx.fillText(row, pad, pad + i * lineHeight));
-  ctx.fillStyle = token('--ink-muted');
-  ctx.font = '28px Newsreader, Georgia, serif';
-  ctx.fillText('Linejam', pad, canvas.height - pad - 12);
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-  if (!blob) throw new Error('no image');
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = 'linejam-poem.png';
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+// The host can advance the room while another writer listens. Keep playback
+// scoped to the revealed poem on screen, including during a replay.
+function currentPrint() {
+  if (state.route.name === 'poem' && state.page.status === 'poem' && state.page.view.participant)
+    return state.page.view;
+  const game = state.room?.game;
+  if (state.route.name !== 'room' || game?.role !== 'writer' || !game.circle) return;
+  const poem = shownPoem(game.circle, state.replay);
+  if (poem?.lines) return { id: poem.id, lines: poem.lines };
+}
+
+let beats: number[] = [];
+function stopPoem(): void {
+  beats.forEach(clearTimeout);
+  beats = [];
+  state.playing = null;
+  stopSound();
+}
+
+function togglePoem(): void {
+  if (state.playing) {
+    stopPoem();
+    return render();
+  }
+  const poem = currentPrint();
+  if (!poem) return;
+  if (state.muted) return flash('music', 'Turn sound on to play the poem');
+  const times = playPoem(poem.lines);
+  if (!times.length) return flash('music', 'Audio unavailable', 'error');
+  state.flash.music = undefined;
+  state.playing = { id: poem.id, line: -1 };
+  beats = times.map((ms, line) =>
+    window.setTimeout(() => {
+      if (line === poem.lines.length) stopPoem();
+      else state.playing = { id: poem.id, line };
+      render();
+    }, ms)
+  );
+  render();
 }
 
 const THEMES: Theme[] = ['system', 'light', 'dark'];
@@ -579,6 +579,8 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
   },
   sound() {
     state.muted = !state.muted;
+    if (state.muted) stopPoem();
+    state.flash.music = undefined;
     write(localStorage, 'linejam:muted', state.muted ? '1' : '0');
     render();
     cue('tap');
@@ -739,10 +741,12 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
   'copy-text'() {
     if (state.page.status === 'poem') return copy(poemText(state.page.view.lines), 'export', 'Text copied');
   },
+  'play-poem': togglePoem,
   async 'save-image'() {
-    if (state.page.status !== 'poem') return;
+    const poem = currentPrint();
+    if (!poem) return;
     try {
-      await saveImage(state.page.view);
+      await saveImage(poem);
       flash('export', 'Image saved');
     } catch {
       flash('export', 'Not saved. Try again', 'error');
@@ -775,6 +779,7 @@ async function submitLine(): Promise<void> {
   }
   state.lineError = null;
   const key = draftKey();
+  const origin = input.form?.querySelector('[data-pass]')?.getBoundingClientRect();
   // Pending feedback at once; the acknowledgement only after the server accepts.
   await busy(busyKey, async () => {
     try {
@@ -784,7 +789,10 @@ async function submitLine(): Promise<void> {
         text: input.value,
       });
       if (key) write(sessionStorage, key, null);
-      if (receipt.created) cue(assignment.words);
+      if (receipt.created && state.room?.game?.id === game.id) {
+        cue(assignment.words, assignment.lineIndex);
+        if (origin) acknowledgePass(origin);
+      }
       accept(await api<RoomView>('GET', `/api/rooms/${room.code}`));
     } catch (error) {
       // The draft stays exactly as typed. A retry of an accepted line is harmless.
@@ -804,6 +812,14 @@ function closeMenu(refocus: boolean): void {
 }
 
 // ───────────────────────── events ─────────────────────────
+
+installFlick(root);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    stopPoem();
+    render();
+  }
+});
 
 root.addEventListener('click', (event) => {
   const target = event.target as HTMLElement;
@@ -870,7 +886,11 @@ root.addEventListener('keydown', (event) => {
     closeMenu(true);
     return;
   }
-  // Enter tucks the line; Shift+Enter is not needed — a line has no line breaks.
+  if (event.repeat && event.key === 'Enter' && !event.isComposing && target.matches('button, #line-input')) {
+    event.preventDefault();
+    return;
+  }
+  // Enter passes the line; Shift+Enter is not needed — a line has no line breaks.
   if (event.key === 'Enter' && target.id === 'line-input' && !event.isComposing) {
     event.preventDefault();
     void submitLine();
@@ -903,6 +923,7 @@ window.addEventListener('popstate', () => void enter());
 window.addEventListener('storage', (event) => {
   if (event.key === 'linejam:muted') {
     state.muted = event.newValue === '1';
+    if (state.muted) stopPoem();
     render();
   }
 });

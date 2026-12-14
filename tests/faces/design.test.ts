@@ -64,9 +64,9 @@ describe('[D1-1] [D1-2.5] [D1-6] the stylesheet uses tokens only', () => {
 
   it('uses only the token radii, type stacks and motion durations', () => {
     for (const value of css.match(/border-radius:\s*[^;]+;/g) ?? [])
-      expect(value).toMatch(/var\(--radius-(sheet|control|tag)\)/);
+      expect(value).toMatch(/var\(--radius-(sheet|control|tag|stamp)\)/);
     for (const value of css.match(/font-family:\s*[^;]+;/g) ?? [])
-      expect(value).toMatch(/var\(--font-(serif|sans|mono)\)|inherit/);
+      expect(value).toMatch(/var\(--font-(serif|sans|display)\)|inherit/);
     // 120ms is the reduced-motion crossfade ceiling in DESIGN.md [D1-6.3]; everything else is a token.
     const durations = (css.match(/\b\d+(\.\d+)?m?s\b/g) ?? []).filter((d) => d !== '120ms');
     expect(durations).toEqual([]);
@@ -88,15 +88,16 @@ describe('[D1-1] [D1-2.5] [D1-6] the stylesheet uses tokens only', () => {
     }
   });
 
-  it('has none of the banned devices', () => {
-    expect(css).not.toMatch(/backdrop-filter|999px|9999px|text-shadow|gradient\(|filter:/);
-    expect(css).not.toMatch(/Inter|DynaPuff|Nunito/);
-    // One soft shadow, on floating layers only: the menu and the dialog.
+  it('keeps two-color printing on stationery and soft shadows on floating layers', () => {
+    expect(css).not.toMatch(/backdrop-filter|999px|9999px|text-shadow|filter:|Inter|DynaPuff|Nunito/);
+    expect(css).toContain('radial-gradient(var(--dots)');
+    expect(css).toContain('repeating-linear-gradient(');
     const shadows = css.match(/[^{}]+\{[^{}]*box-shadow:[^;]+;/g) ?? [];
-    expect(shadows).toHaveLength(2);
-    for (const rule of shadows) {
-      expect(rule).toMatch(/^\s*\.(menu|dialog)\s*\{/);
-      expect(rule).toContain('box-shadow: var(--shadow-float)');
+    const floating = shadows.filter((rule) => rule.includes('var(--shadow-float)'));
+    expect(floating).toHaveLength(2);
+    for (const rule of floating) expect(rule).toMatch(/^\s*\.(menu|dialog)\s*\{/);
+    for (const rule of shadows.filter((s) => !floating.includes(s))) {
+      expect(rule).toMatch(/box-shadow: (?:-?\d+px|0) -?\d+px 0 var\(--(ink|print)\);/);
     }
   });
 
@@ -119,9 +120,9 @@ describe('[L1-7.2] [D1-5] zero narrator copy', () => {
       'Join',
       'Share invite',
       'Start game',
-      'Previous',
-      'Tuck line',
-      'Line tucked',
+      'Passed to you',
+      'Pass it on',
+      'Line passed',
       'Next poem',
       'Play again',
     ]) {

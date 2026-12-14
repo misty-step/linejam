@@ -34,5 +34,6 @@ export const icons = {
   soundOff: glyph('<path d="M4.5 9.5v5h3l4 3.5v-12l-4 3.5Z"/><path d="m15.5 9.5 5 5M20.5 9.5l-5 5"/>'),
   menu: glyph('<path d="M5 7.5h14M5 12h14M5 16.5h14"/>'),
   heart: glyph('<path d="M12 19.5s-7-4.3-7-9.6A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 2.3c0 5.3-7 9.6-7 9.6Z"/>'),
+  save: glyph('<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>'),
   check: glyph('<path d="m5.5 12.5 4 4 9-9.5"/>'),
 };

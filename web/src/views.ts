@@ -1,5 +1,6 @@
 import { EMBLEMS, ROUNDS, ROUND_WORDS, emblemName } from '../../shared/rules.ts';
 import type { CirclePoemView, PoemLine, PoemView, RecapView, RoomView } from '../../shared/types.ts';
+import { FOLIO_SVG } from './generated/folio.ts';
 import { emblem, icons, mark } from './icons.ts';
 import { esc } from './morph.ts';
 import { qrSvg } from './qr.ts';
@@ -41,10 +42,17 @@ function menu(state: State): string {
   return `<div class="menu" role="menu" aria-label="Room options">${items.join('')}</div>`;
 }
 
+const wordmark = 'Line<span>jam!</span>';
+
+function illustration(stage: 'cover' | 'write' | 'pass' | 'reveal'): string {
+  if (stage === 'write') return `<span class="courier art-write" aria-hidden="true">${FOLIO_SVG['paper-write']}</span>`;
+  return `<img src="/folio/paper-${stage}.svg" width="540" height="320" alt="" class="courier art-${stage}" data-key="${stage}" />`;
+}
+
 function topbar(state: State): string {
   const room = state.route.name === 'room' && state.room && state.room.phase !== 'closed' ? state.room : null;
   return `<header class="topbar">
-    <a class="brand" href="/" data-link aria-label="Linejam home">${mark()}<span class="wordmark">Linejam</span></a>
+    <a class="brand" href="/" data-link aria-label="Linejam home">${mark()}<span class="wordmark">${wordmark}</span></a>
     ${room ? `<span class="code-badge" aria-label="Room code ${esc(room.code)}">${esc(room.code)}</span>` : ''}
     <div class="topbar-actions">
       <button class="icon-btn" data-action="theme" aria-label="Theme: ${THEME_NAME[state.theme]}" title="Theme: ${THEME_NAME[state.theme]}">${THEME_ICON[state.theme]}</button>
@@ -75,19 +83,24 @@ function landing(state: State): string {
   ).join('');
   return `<main class="screen landing" data-key="landing">
     <div class="spread spread-landing">
-      <section class="col col-identity" aria-label="You">
-        <h1 class="display">Linejam</h1>
+      <div class="poster" aria-hidden="true">
+        <div class="display">${wordmark}</div>
+        ${illustration('cover')}
+      </div>
+      <section class="sheet col-actions" aria-label="Rooms">
+        <div class="welcome">
+          <h1>Pass the poem!</h1>
+          <p>Write a line, fold it away, pass it on. After nine turns, read the poems aloud.</p>
+        </div>
         <div class="field${nudge(state, 'penName')}">
           <label for="pen-name">Pen name</label>
-          <input id="pen-name" class="input" type="text" name="penName" value="${esc(state.penName)}" maxlength="40" autocomplete="nickname" autocapitalize="words" spellcheck="false" ${code ? 'form="join" enterkeyhint="go"' : 'enterkeyhint="done"'} data-input="pen-name" aria-invalid="${Boolean(state.errors.penName)}" aria-describedby="pen-name-error" />
+          <input id="pen-name" class="input" type="text" name="penName" placeholder="Your name" value="${esc(state.penName)}" maxlength="40" autocomplete="nickname" autocapitalize="words" spellcheck="false" ${code ? 'form="join" enterkeyhint="go"' : 'enterkeyhint="done"'} data-input="pen-name" aria-invalid="${Boolean(state.errors.penName)}" aria-describedby="pen-name-error" />
           <p class="field-error" id="pen-name-error" role="alert">${esc(state.errors.penName ?? '')}</p>
         </div>
         <div class="field">
           <span class="label" id="emblem-label">Emblem</span>
           <div class="emblems" role="radiogroup" aria-labelledby="emblem-label">${picker}</div>
         </div>
-      </section>
-      <section class="sheet col-actions" aria-label="Rooms">
         ${recovery}
         ${
           code
@@ -99,7 +112,7 @@ function landing(state: State): string {
         <form id="join" class="join" data-form="join" novalidate>
           <div class="field${nudge(state, 'code')}">
             <label for="room-code">Room code</label>
-            <input id="room-code" class="input code-input" type="text" name="code" value="${esc(code)}" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" data-input="code" aria-invalid="${Boolean(state.errors.code)}" aria-describedby="room-code-error" />
+            <input id="room-code" class="input code-input" type="text" name="code" placeholder="ABCD" value="${esc(code)}" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" data-input="code" aria-invalid="${Boolean(state.errors.code)}" aria-describedby="room-code-error" />
             <p class="field-error" id="room-code-error" role="alert">${esc(state.errors.code ?? '')}</p>
           </div>
           <button class="btn ${code ? 'btn-primary' : 'btn-secondary'}" type="submit" ${disabled ? 'disabled' : ''}>${state.entryBusy === 'join' ? 'Joining…' : 'Join'}</button>
@@ -140,7 +153,7 @@ function lobby(state: State, room: RoomView): string {
   return `<main class="screen lobby" data-key="lobby">
     <div class="spread spread-lobby">
       <section class="sheet invite" aria-label="Invitation">
-        <h1 class="label">Room code</h1>
+        <div class="postmark">${illustration('pass')}<h1 class="label">Room code</h1></div>
         <button class="code-copy" data-action="copy-code" aria-label="Copy room code ${esc(room.code)}">
           <span class="code-big">${esc(room.code)}</span>
           <span class="code-hint${state.flash['copy-code']?.kind === 'error' ? ' is-error' : ''}" role="status" data-flash="copy-code">${esc(state.flash['copy-code']?.text ?? 'Copy')}</span>
@@ -174,7 +187,7 @@ function cadence(round: number): string {
 function progress(room: RoomView): string {
   return `<ul class="progress" aria-label="Writers">${room
     .game!.writers.map((w) => {
-      const status = w.submitted ? 'Tucked' : w.presence === 'present' ? 'Writing' : PRESENCE_LABEL[w.presence];
+      const status = w.submitted ? 'Passed' : w.presence === 'present' ? 'Writing' : PRESENCE_LABEL[w.presence];
       return `<li class="member" data-key="w${w.seat}">${emblem(w.emblem, { you: w.isYou })}<span class="member-name">${esc(w.penName)}</span><span class="presence${w.submitted ? ' is-done' : ''}">${status}</span></li>`;
     })
     .join('')}</ul>`;
@@ -186,14 +199,14 @@ function writing(state: State, room: RoomView): string {
   const round = game.round;
   let right: string;
   if (!assignment) {
-    right = `<section class="sheet compose" aria-label="Writers" data-key="watch">
+    right = `<section class="compose" aria-label="Writers" data-key="watch">
       <h2 class="label">Spectating</h2>
       <p class="note">You write next game</p>
       ${progress(room)}
     </section>`;
   } else if (assignment.submitted !== null) {
-    right = `<section class="sheet compose is-tucked" aria-label="Your line" data-key="tucked-${game.id}-${round}">
-      <p class="tucked" role="status">${icons.check}<span>Line tucked</span></p>
+    right = `<section class="compose is-tucked" aria-label="Your line" data-key="tucked-${game.id}-${round}">
+      <p class="tucked" role="status">${icons.check}<span>Line passed</span></p>
       <p class="my-line">${esc(assignment.submitted)}</p>
       <hr class="rule" />
       ${progress(room)}
@@ -201,30 +214,41 @@ function writing(state: State, room: RoomView): string {
   } else {
     const over = state.tally > assignment.words;
     const tucking = Boolean(state.busy[lineBusyKey(game.id, assignment.lineIndex)]);
-    right = `<section class="sheet compose${nudge(state, 'compose')}" aria-label="Your line" data-key="compose-${game.id}-${round}">
+    right = `<section class="compose${nudge(state, 'compose')}" aria-label="Your line" data-key="compose-${game.id}-${round}">
       <form data-form="line" novalidate>
-        <label class="label" for="line-input"><span class="mono">${assignment.words}</span> ${assignment.words === 1 ? 'word' : 'words'}</label>
-        <textarea id="line-input" class="line-input" name="line" rows="3" maxlength="600" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" data-input="line" aria-describedby="tally line-error" aria-invalid="${Boolean(state.lineError)}">${esc(state.draft)}</textarea>
+        <div class="compose-head">
+          <label class="label" for="line-input">Write ${assignment.words} ${assignment.words === 1 ? 'word' : 'words'}</label>
+          <span class="tally${over ? ' is-over' : ''}" id="tally" aria-label="${state.tally} of ${assignment.words} words"><span class="tally-now" data-key="t${state.tally}">${state.tally}</span>/${assignment.words}</span>
+        </div>
+        <textarea id="line-input" class="line-input" name="line" rows="2" placeholder="Your line…" maxlength="600" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" data-input="line" aria-describedby="tally line-error" aria-invalid="${Boolean(state.lineError)}">${esc(state.draft)}</textarea>
         <p class="field-error" id="line-error" role="alert">${esc(state.lineError ?? '')}</p>
         <div class="compose-foot">
-          <span class="tally${over ? ' is-over' : ''}" id="tally" aria-label="${state.tally} of ${assignment.words} words"><span class="tally-now" data-key="t${state.tally}">${state.tally}</span>/${assignment.words}</span>
-          <button class="btn btn-primary" type="submit" ${tucking ? 'disabled' : ''}>${tucking ? 'Tucking…' : 'Tuck line'}</button>
+          <button class="btn btn-primary pass${state.tally === assignment.words ? ' is-ready' : ''}" data-pass type="submit" ${tucking ? 'disabled' : ''}><span class="pass-arrow" aria-hidden="true">→</span><span>${tucking ? 'Passing…' : 'Pass it on'}</span></button>
+          <p class="hint">Tap or flick the arrow</p>
         </div>
       </form>
     </section>`;
   }
   return `<main class="screen writing" data-key="writing">
     <div class="spread spread-writing">
-      <section class="col col-round" aria-label="Round">
-        <h1 class="round" aria-label="Round ${round + 1} of ${ROUNDS}"><span class="round-now" data-key="r${round}">${round + 1}</span><span class="round-of">/${ROUNDS}</span></h1>
-        ${cadence(round)}
-        ${
-          assignment?.previous != null
-            ? `<div class="previous" data-key="prev-${round}"><h2 class="label">Previous</h2><p class="previous-line">${esc(assignment.previous)}</p></div>`
-            : ''
-        }
-      </section>
-      ${right}
+      <div class="poster" aria-hidden="true">
+        <div class="display">${wordmark}</div>
+        ${illustration(assignment?.submitted != null ? 'pass' : 'write')}
+      </div>
+      <div class="sheet slip">
+        <div class="col-round">
+          <h1 class="round label" aria-label="Round ${round + 1} of ${ROUNDS}">Round <span class="round-now" data-key="r${round}">${round + 1}</span> / ${ROUNDS}</h1>
+          ${cadence(round)}
+          ${
+            assignment?.previous != null
+              ? `<div class="previous" data-key="prev-${round}"><h2 class="label">Passed to you</h2><p class="previous-line">${esc(assignment.previous)}</p></div>`
+              : assignment && assignment.submitted === null
+                ? '<div class="opening"><h2 class="label">Opening line</h2><p class="previous-line">Anything goes.</p></div>'
+                : ''
+          }
+        </div>
+        ${right}
+      </div>
     </div>
   </main>`;
 }
@@ -233,8 +257,14 @@ function writing(state: State, room: RoomView): string {
 
 const READING_LABEL = { reading: 'reading now', next: 'up next', read: 'read', waiting: '' };
 
-export function poemBody(lines: PoemLine[]): string {
-  return `<ol class="poem">${lines.map((l) => `<li class="poem-line"><p class="verse">${esc(l.text)}</p><p class="byline">${esc(l.by)}</p></li>`).join('')}</ol>`;
+function printControls(state: State): string {
+  return `<button class="btn btn-quiet song" data-action="play-poem" aria-pressed="${Boolean(state.playing)}">${state.playing ? 'Stop music' : 'Play the poem'}</button>
+    <button class="icon-btn" data-action="save-image" aria-label="Save image" title="Save image">${icons.save}</button>
+    ${flash(state, 'music')}${flash(state, 'export')}`;
+}
+
+export function poemBody(lines: PoemLine[], beat?: number): string {
+  return `<ol class="poem">${lines.map((l, i) => `<li class="poem-line${i === beat ? ' sounding' : ''}"><p class="verse">${esc(l.text)}</p><p class="byline">${esc(l.by)}</p></li>`).join('')}</ol>`;
 }
 
 function heartButton(hearted: boolean, hearts: number, busy: boolean): string {
@@ -282,7 +312,7 @@ function rail(room: RoomView, selected: CirclePoemView | null): string {
     })
     .join('');
   return `<nav class="sheet rail" aria-label="Reading order">
-    <h1 class="label">Reading circle</h1>
+    ${illustration('reveal')}<h1 class="label">Reading circle</h1>
     <ol class="order">${items}</ol>
     <p class="sr-only" role="status" aria-live="polite">${circle.nextReaderName ? `Up next: ${esc(circle.nextReaderName)}` : 'All poems read'}</p>
   </nav>`;
@@ -320,11 +350,12 @@ function reveal(state: State, room: RoomView): string {
 
   const sheet = selected
     ? `<article class="sheet poem-sheet" tabindex="-1" aria-label="Poem ${selected.ord + 1}" data-key="poem-${selected.id}">
-        ${poemBody(selected.lines!)}
+        ${poemBody(selected.lines!, state.playing?.line)}
         ${
           writer
             ? `<div class="poem-actions">
                 ${heartButton(selected.hearted, selected.hearts, Boolean(state.busy.heart))}
+                ${printControls(state)}
                 ${shareControl(state, selected.id, state.shares[selected.id], { share: 'Share poem', disclosure: DISCLOSURE })}
               </div>`
             : ''
@@ -423,8 +454,7 @@ function poemPage(state: State, view: PoemView): string {
         ${
           view.participant
             ? `<button class="btn btn-quiet" data-action="copy-text">Copy text</button>
-               <button class="btn btn-quiet" data-action="save-image">Save image</button>
-               ${flash(state, 'export')}
+               ${printControls(state)}
                ${view.revealed ? shareControl(state, view.id, view.share, { share: 'Share poem', disclosure: DISCLOSURE }) : ''}`
             : ''
         }
@@ -432,7 +462,7 @@ function poemPage(state: State, view: PoemView): string {
       : '';
   return `<main class="screen poem-page" data-key="poem-page"><div class="column">
     <article class="sheet poem-sheet" aria-label="Poem">
-      ${poemBody(view.lines)}
+      ${poemBody(view.lines, state.playing?.line)}
       ${actions}
     </article>
   </div></main>`;
