@@ -38,7 +38,8 @@ version, and send each connected socket its own view.
 
 - **Views, not state dumps.** `RoomDO.view(guestId)` builds what one person may
   see. A writer's assignment carries the target word count and only the
-  immediately preceding line. Poem text enters a view only after reveal.
+  immediately preceding line. During the circle only the active reader gets
+  their nine lines. After the last reading only writers get the recap.
   Guest ids never appear in a view.
 - **Assignment.** Seats are shuffled once. For each room size, `shared/rules.ts`
   lists the nine writers of poem zero by seat. Each subsequent poem shifts that
@@ -63,9 +64,15 @@ version, and send each connected socket its own view.
 
 ## Archive
 
-When the last line of a game is accepted, the room hands the completed game to
-`ArchiveDO` (idempotent; retried by retry and by alarm). From then on the
-archive is the authority for completed poems.
+The last line starts a reading circle. `RoomDO` keeps one open poem ID under
+`reading`. Opening or taking over a turn records the reader and poem together.
+Only that reader can finish the turn. `revealed_at` marks a finished reading
+or a poem already broadcast by the previous release.
+
+The last Done reading hands the game to `ArchiveDO`. An alarm retries pending
+games even after a rematch. The `readable_games` view keeps partially read
+games archived by older builds inaccessible until the circle finishes.
+Historical imports have no live room and keep their original access.
 
 - **Access.** A poem is readable by the writers of its game, or by anyone
   holding an _active_ share token for that poem. Everything else answers

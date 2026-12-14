@@ -90,7 +90,7 @@ function landing(state: State): string {
       <section class="sheet col-actions" aria-label="Rooms">
         <div class="welcome">
           <h1>Pass the poem!</h1>
-          <p>Write a line, fold it away, pass it on. After nine turns, read the poems aloud.</p>
+          <p>Write a line, fold it away, pass it on. After nine rounds, take turns reading aloud.</p>
         </div>
         <div class="field${nudge(state, 'penName')}">
           <label for="pen-name">Pen name</label>
@@ -258,13 +258,12 @@ function writing(state: State, room: RoomView): string {
 const READING_LABEL = { reading: 'reading now', next: 'up next', read: 'read', waiting: '' };
 
 function printControls(state: State): string {
-  return `<button class="btn btn-quiet song" data-action="play-poem" aria-pressed="${Boolean(state.playing)}">${state.playing ? 'Stop music' : 'Play the poem'}</button>
-    <button class="icon-btn" data-action="save-image" aria-label="Save image" title="Save image">${icons.save}</button>
-    ${flash(state, 'music')}${flash(state, 'export')}`;
+  return `<button class="icon-btn" data-action="save-image" aria-label="Save image" title="Save image">${icons.save}</button>
+    ${flash(state, 'export')}`;
 }
 
-export function poemBody(lines: PoemLine[], beat?: number): string {
-  return `<ol class="poem">${lines.map((l, i) => `<li class="poem-line${i === beat ? ' sounding' : ''}"><p class="verse">${esc(l.text)}</p><p class="byline">${esc(l.by)}</p></li>`).join('')}</ol>`;
+export function poemBody(lines: PoemLine[]): string {
+  return `<ol class="poem">${lines.map((l) => `<li class="poem-line"><p class="verse">${esc(l.text)}</p><p class="byline">${esc(l.by)}</p></li>`).join('')}</ol>`;
 }
 
 function heartButton(hearted: boolean, hearts: number, busy: boolean): string {
@@ -297,9 +296,15 @@ export function shareControl(
 
 function rail(room: RoomView, selected: CirclePoemView | null): string {
   const circle = room.game!.circle!;
+  const reader = circle.poems.find((p) => p.state === 'reading');
+  const announcement = reader
+    ? `Reading now: ${reader.readerName}`
+    : circle.nextReaderName
+      ? `Up next: ${circle.nextReaderName}`
+      : 'All poems read';
   const items = circle.poems
     .map((p) => {
-      const revealed = p.lines !== null;
+      const revealed = room.phase === 'complete' && p.lines !== null;
       const label = READING_LABEL[p.state];
       return `<li class="order-item is-${p.state}" data-key="o${p.id}">
         <button class="order-button" data-action="open-poem" data-poem="${p.id}" ${revealed ? '' : 'disabled'} ${selected?.id === p.id ? 'aria-current="true"' : ''}>
@@ -312,73 +317,78 @@ function rail(room: RoomView, selected: CirclePoemView | null): string {
     })
     .join('');
   return `<nav class="sheet rail" aria-label="Reading order">
-    ${illustration('reveal')}<h1 class="label">Reading circle</h1>
+    ${illustration('reveal')}<h1 class="label">${room.phase === 'complete' ? 'Poems' : 'Reading circle'}</h1>
     <ol class="order">${items}</ol>
-    <p class="sr-only" role="status" aria-live="polite">${circle.nextReaderName ? `Up next: ${esc(circle.nextReaderName)}` : 'All poems read'}</p>
+    <p class="sr-only" role="status" aria-live="polite">${esc(announcement)}</p>
   </nav>`;
 }
 
-function reveal(state: State, room: RoomView): string {
+function reading(state: State, room: RoomView): string {
+  const circle = room.game!.circle!;
+  if (state.link === 'reconnecting') return message('Reading paused', 'Your place is saved.');
+  const active = circle.poems.find((p) => p.state === 'reading');
+  const turn = active ?? circle.poems.find((p) => p.state === 'next')!;
+  const position = `Poem ${turn.ord + 1} of ${circle.poems.length}`;
+  const takingOver = circle.canReveal && !turn.readerIsYou;
+  const sheet =
+    active?.readerIsYou && active.lines
+      ? `<article class="sheet poem-sheet" aria-label="${position}" data-key="reading-${active.id}">
+        <h2 class="label">${position} · Read aloud</h2>
+        ${poemBody(active.lines)}
+        <button class="btn btn-primary" data-action="finish-reading" data-poem="${active.id}" ${state.busy.finish ? 'disabled' : ''}>Done reading</button>
+        ${flash(state, 'circle')}
+      </article>`
+      : `<div class="handoff" data-key="turn-${turn.id}">
+        <p class="label">${position}</p>
+        <p class="turn-name">${circle.canReveal && !takingOver ? 'Your turn' : active ? `Listen to <span>${esc(turn.readerName)}</span>` : `<span class="up-next-name">${esc(turn.readerName)}</span> is up next`}</p>
+        ${
+          circle.canReveal
+            ? `<p class="note">${takingOver ? 'The reader is away. You can read in their place.' : 'Only you will see the words. Read them aloud.'}</p>
+            <button class="btn btn-primary" data-action="reveal" data-poem="${turn.id}" ${state.busy.reveal ? 'disabled' : ''}>${takingOver ? 'Take over' : 'Open my poem'}</button>`
+            : active
+              ? `<p class="note">${circle.poems.some((p) => p.state === 'next' && p.readerIsYou) ? 'You’re next.' : 'You can set your phone down.'}</p>`
+              : ''
+        }
+        ${flash(state, 'circle')}
+      </div>`;
+  return `<main class="screen reveal" data-key="reading">
+    <div class="spread spread-reveal">
+      ${sheet}
+      ${rail(room, active ?? null)}
+    </div>
+  </main>`;
+}
+
+function recap(state: State, room: RoomView): string {
   const game = room.game!;
   const circle = game.circle!;
-  const writer = game.role === 'writer';
   const selected = shownPoem(circle, state.replay);
-  const current = selected
-    ? `<p class="reader-now"><span class="label">${selected.state === 'read' ? 'Replay' : 'Reading now'}</span><span class="reader-name">${esc(selected.readerName)}</span></p>`
-    : '';
-
-  const actions: string[] = [];
-  if (circle.nextPoemId) {
-    if (circle.canReveal) {
-      actions.push(
-        `<button class="btn btn-primary" data-action="reveal" ${state.busy.reveal ? 'disabled' : ''}>Next poem</button>`
-      );
-    }
-  } else if (room.you.isHost) {
-    actions.push(
-      `<button class="btn btn-primary" data-action="play-again" ${room.startBlocker || state.busy.start ? 'disabled' : ''}>Play again</button>`,
-      `<button class="btn btn-secondary" data-action="to-lobby">Back to lobby</button>`
-    );
-  }
-  const note = circle.nextPoemId
-    ? `<p class="note up-next" data-key="next-${circle.nextPoemId}"><span class="label">Up next</span><span class="up-next-name">${esc(circle.nextReaderName ?? '')}</span></p>`
-    : room.you.isHost
-      ? room.startBlocker === 'need_players'
-        ? '<p class="note">Need 2 players</p>'
-        : ''
-      : '<p class="note">Waiting for host</p>';
-
-  const sheet = selected
+  const sheet = selected?.lines
     ? `<article class="sheet poem-sheet" tabindex="-1" aria-label="Poem ${selected.ord + 1}" data-key="poem-${selected.id}">
-        ${poemBody(selected.lines!, state.playing?.line)}
-        ${
-          writer
-            ? `<div class="poem-actions">
-                ${heartButton(selected.hearted, selected.hearts, Boolean(state.busy.heart))}
-                ${printControls(state)}
-                ${shareControl(state, selected.id, state.shares[selected.id], { share: 'Share poem', disclosure: DISCLOSURE })}
-              </div>`
-            : ''
-        }
+        ${poemBody(selected.lines)}
+        <div class="poem-actions">
+          ${heartButton(selected.hearted, selected.hearts, Boolean(state.busy.heart))}
+          ${printControls(state)}
+          ${shareControl(state, selected.id, state.shares[selected.id], { share: 'Share poem', disclosure: DISCLOSURE })}
+        </div>
       </article>`
     : '';
-
-  const recapShare =
-    writer && !circle.nextPoemId
+  const host = room.you.isHost
+    ? `${room.startBlocker === 'need_players' ? '<p class="note">Need 2 players</p>' : ''}
+       <button class="btn btn-primary" data-action="play-again" ${room.startBlocker || state.busy.start ? 'disabled' : ''}>Play again</button>
+       <button class="btn btn-secondary" data-action="to-lobby">Back to lobby</button>`
+    : '<p class="note">Waiting for host</p>';
+  const share =
+    game.role === 'writer'
       ? shareControl(state, `recap:${game.id}`, state.shares[`recap:${game.id}`], {
           share: 'Share recap',
           disclosure: RECAP_DISCLOSURE,
         })
       : '';
-
-  return `<main class="screen reveal" data-key="reveal">
+  return `<main class="screen reveal" data-key="recap">
     <div class="spread spread-reveal">
-      <div class="handoff">
-        ${current}
-        ${circle.nextPoemId ? note + actions.join('') + flash(state, 'circle') : ''}
-      </div>
       ${sheet}
-      ${circle.nextPoemId ? '' : `<div class="circle-actions">${note}${actions.join('')}${flash(state, 'circle')}${recapShare}</div>`}
+      <div class="circle-actions">${host}${flash(state, 'circle')}${share}</div>
       ${rail(room, selected)}
     </div>
   </main>`;
@@ -462,7 +472,7 @@ function poemPage(state: State, view: PoemView): string {
       : '';
   return `<main class="screen poem-page" data-key="poem-page"><div class="column">
     <article class="sheet poem-sheet" aria-label="Poem">
-      ${poemBody(view.lines, state.playing?.line)}
+      ${poemBody(view.lines)}
       ${actions}
     </article>
   </div></main>`;
@@ -486,7 +496,7 @@ function roomScreen(state: State): string {
   }
   if (room.phase === 'lobby') return lobby(state, room);
   if (room.phase === 'writing') return writing(state, room);
-  return reveal(state, room);
+  return room.phase === 'reading' ? reading(state, room) : recap(state, room);
 }
 
 export function view(state: State): string {

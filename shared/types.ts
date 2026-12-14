@@ -46,7 +46,7 @@ export interface CirclePoemView {
   readerName: string;
   readerIsYou: boolean;
   state: ReadingState;
-  /** Present only after reveal. */
+  /** During a reading, only the active reader gets lines. At recap, only writers do. */
   lines: PoemLine[] | null;
   hearts: number;
   hearted: boolean;
@@ -56,7 +56,7 @@ export interface CircleView {
   poems: CirclePoemView[];
   nextPoemId: string | null;
   nextReaderName: string | null;
-  /** Whether the viewer may reveal the next poem right now. */
+  /** Open the next poem, or take over the active poem if its reader is away. */
   canReveal: boolean;
   /** Most-hearted revealed poem once the game is complete; ties by poem order; null with no hearts. */
   mostHeartedPoemId: string | null;

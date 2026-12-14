@@ -123,11 +123,14 @@ describe('[L1-7.2] [D1-5] zero narrator copy', () => {
       'Passed to you',
       'Pass it on',
       'Line passed',
-      'Next poem',
+      'Open my poem',
+      'Read aloud',
+      'Done reading',
       'Play again',
     ]) {
       expect(clientSource, label).toContain(label);
     }
+    expect(clientSource).not.toMatch(/play-poem|playPoem|Play the poem|Stop music/);
     expect(clientSource).toContain('Anyone with this link can read this poem');
   });
 

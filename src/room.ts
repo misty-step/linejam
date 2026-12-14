@@ -85,6 +85,7 @@ interface PoemRow extends Row {
   game_id: string;
   ord: number;
   reader_seat: number;
+  /** The reading has finished. Previously broadcast poems also count as read. */
   revealed_at: number | null;
 }
 
@@ -212,7 +213,7 @@ export class RoomDO extends DurableObject<Env> {
   }
 
   private member(guestId: string): MemberRow {
-    const row = this.one<MemberRow>('SELECT * FROM members WHERE guest_id = ?', guestId);
+    const row = this.one<MemberRow>('SELECT * FROM members WHERE guest_id = ? AND left_at IS NULL', guestId);
     if (!row) throw new Reject(403, 'not_a_member', 'Join this room first');
     return row;
   }
@@ -327,7 +328,7 @@ export class RoomDO extends DurableObject<Env> {
       if (away > now) times.push(away);
     }
     const game = this.latestGame();
-    if (game && game.archived_at === null && (game.status === 'reading' || game.status === 'complete')) {
+    if (this.pendingArchives().length) {
       times.push(now + ARCHIVE_RETRY_MS);
     }
     for (const g of this.all<GameRow>("SELECT * FROM games WHERE status = 'ended'")) {
@@ -498,7 +499,7 @@ export class RoomDO extends DurableObject<Env> {
     if (reader.guest_id === me.guest_id) return true;
     // The assigned reader has authority while present. If they are not, any
     // participant who is here (the host included) can step in.
-    return presence.get(reader.guest_id) !== 'present';
+    return presence.get(reader.guest_id) === 'away';
   }
 
   private circleView(
@@ -510,9 +511,11 @@ export class RoomDO extends DurableObject<Env> {
     poems: PoemRow[],
     presence: Map<string, Presence>
   ): CircleView {
-    const next = poems.find((p) => p.revealed_at === null) ?? null;
-    const revealed = poems.filter((p) => p.revealed_at !== null);
-    const current = revealed[revealed.length - 1] ?? null;
+    const open = this.ctx.storage.kv.get<string>('reading');
+    const current = poems.find((p) => p.id === open) ?? null;
+    const next = poems.find((p) => p.revealed_at === null && p.id !== open) ?? null;
+    const target = current ?? next;
+    const recap = game.status === 'complete' && me !== null;
     const writerIds = new Set(writers.map((w) => w.guest_id));
     const hearts = new Map<string, string[]>();
     for (const row of this.all<{ poem_id: string; guest_id: string }>(
@@ -525,23 +528,24 @@ export class RoomDO extends DurableObject<Env> {
 
     const views = poems.map((p) => {
       const reader = writers[p.reader_seat]!;
-      const isRevealed = p.revealed_at !== null;
+      const isReading = p.id === open;
+      const readerIsYou = reader.guest_id === guestId;
       return {
         id: p.id,
         ord: p.ord,
         readerName: reader.pen_name,
-        readerIsYou: reader.guest_id === guestId,
-        state: (p.id === current?.id ? 'reading' : isRevealed ? 'read' : p.id === next?.id ? 'next' : 'waiting') as
+        readerIsYou,
+        state: (isReading ? 'reading' : p.revealed_at !== null ? 'read' : p.id === next?.id ? 'next' : 'waiting') as
           'read' | 'reading' | 'next' | 'waiting',
-        // Hidden text never leaves this object: lines exist in a view only after reveal.
-        lines: isRevealed
-          ? this.all<LineRow>('SELECT * FROM lines WHERE poem_id = ? ORDER BY idx', p.id).map((l) => ({
-              text: l.text,
-              by: l.author_name,
-            }))
-          : null,
-        hearts: isRevealed ? (hearts.get(p.id)?.length ?? 0) : 0,
-        hearted: isRevealed && me !== null && (hearts.get(p.id)?.includes(guestId) ?? false),
+        lines:
+          recap || (isReading && readerIsYou)
+            ? this.all<LineRow>('SELECT * FROM lines WHERE poem_id = ? ORDER BY idx', p.id).map((l) => ({
+                text: l.text,
+                by: l.author_name,
+              }))
+            : null,
+        hearts: recap ? (hearts.get(p.id)?.length ?? 0) : 0,
+        hearted: recap && (hearts.get(p.id)?.includes(guestId) ?? false),
       };
     });
 
@@ -560,7 +564,10 @@ export class RoomDO extends DurableObject<Env> {
       poems: views,
       nextPoemId: next?.id ?? null,
       nextReaderName: next ? writers[next.reader_seat]!.pen_name : null,
-      canReveal: next !== null && this.mayReveal(next, me, writers, presence),
+      canReveal:
+        target !== null &&
+        !(current && current.reader_seat === me?.seat) &&
+        this.mayReveal(target, me, writers, presence),
       mostHeartedPoemId,
     };
   }
@@ -761,13 +768,8 @@ export class RoomDO extends DurableObject<Env> {
     });
   }
 
-  async submit(input: {
-    guestId: string;
-    poemId: unknown;
-    lineIndex: unknown;
-    text: unknown;
-  }): Promise<Result<SubmitResult>> {
-    return attemptAsync(async () => {
+  submit(input: { guestId: string; poemId: unknown; lineIndex: unknown; text: unknown }): Result<SubmitResult> {
+    return attempt(() => {
       this.openRoom();
       this.member(input.guestId);
       const { poemId, lineIndex, text } = input;
@@ -794,7 +796,6 @@ export class RoomDO extends DurableObject<Env> {
       const stored = this.one<LineRow>('SELECT * FROM lines WHERE poem_id = ? AND idx = ?', poemId, lineIndex);
       if (stored) {
         if (stored.author_id !== input.guestId) throw new Reject(403, 'not_your_assignment', 'Not your line to write');
-        await this.archivePending();
         this.settlePresence(now);
         return { poemId, lineIndex, text: stored.text, created: false };
       }
@@ -837,74 +838,110 @@ export class RoomDO extends DurableObject<Env> {
         }
       });
       measure('line_submitted', { round: game.round + 1 });
-      if (completed) {
-        measure('game_completed', { writers: writers.length });
-        await this.archivePending();
-      }
+      if (completed) measure('game_completed', { writers: writers.length });
       this.commit(now);
       return { poemId, lineIndex, text: normalizeLine(text), created: true };
     });
   }
 
-  /** Hand a completed game to the archive. Idempotent on both sides; retried by retry and by alarm. */
-  private async archivePending(): Promise<void> {
-    const game = this.latestGame();
-    if (!game || game.archived_at !== null || (game.status !== 'reading' && game.status !== 'complete')) return;
-    const room = this.room();
-    const writers = this.writersOf(game.id);
-    const poems = this.poemsOf(game.id).map((p) => ({
-      id: p.id,
-      ord: p.ord,
-      readerName: writers[p.reader_seat]!.pen_name,
-      revealedAt: p.revealed_at,
-      lines: this.all<LineRow>('SELECT * FROM lines WHERE poem_id = ? ORDER BY idx', p.id).map((l) => ({
-        idx: l.idx,
-        text: l.text,
-        authorName: l.author_name,
-      })),
-    }));
-    await this.env.ARCHIVE.get(this.env.ARCHIVE.idFromName('archive')).archiveGame({
-      gameId: game.id,
-      roomCode: room.code,
-      completedAt: game.completed_at ?? Date.now(),
-      participants: writers.map((w) => w.guest_id),
-      writers: writers.map((w) => w.pen_name),
-      poems,
-    });
-    this.sql.exec('UPDATE games SET archived_at = ? WHERE id = ?', Date.now(), game.id);
+  // A rematch may have started before an earlier handoff succeeds.
+  private pendingArchives(): GameRow[] {
+    return this.all<GameRow>("SELECT * FROM games WHERE status = 'complete' AND archived_at IS NULL ORDER BY cycle");
   }
 
-  async reveal(input: { guestId: string; poemId: unknown }): Promise<Result<RoomView>> {
-    return attemptAsync(async () => {
-      this.openRoom();
-      this.member(input.guestId);
-      const now = Date.now();
-      this.touch(input.guestId, now);
-      const game = this.currentGame();
-      if (!game || game.status === 'writing') throw new Reject(409, 'not_reading', 'Nothing to reveal yet');
-      const poems = this.poemsOf(game.id);
-      const poem = poems.find((p) => p.id === input.poemId);
-      if (!poem) throw new Reject(404, 'poem_not_found', 'Poem not found');
+  private async archivePending(): Promise<void> {
+    for (const game of this.pendingArchives()) {
+      const room = this.room();
       const writers = this.writersOf(game.id);
-      const me = writers.find((w) => w.guest_id === input.guestId) ?? null;
-      if (!me) throw new Reject(403, 'not_a_writer', 'Spectators cannot reveal');
-      // Repeating a reveal is harmless.
-      if (poem.revealed_at === null) {
-        const next = poems.find((p) => p.revealed_at === null)!;
-        if (next.id !== poem.id) throw new Reject(409, 'not_next', 'Another poem is up next');
-        const presence = new Map(this.members().map((m) => [m.guest_id, this.presenceOf(m, now)]));
-        if (!this.mayReveal(poem, me, writers, presence)) {
-          throw new Reject(403, 'reader_present', `${writers[poem.reader_seat]!.pen_name} is reading`);
-        }
-        await this.archivePending();
-        await this.env.ARCHIVE.get(this.env.ARCHIVE.idFromName('archive')).markRevealed({ poemId: poem.id, at: now });
-        this.sql.exec('UPDATE poems SET revealed_at = ? WHERE id = ?', now, poem.id);
-        if (poems.every((p) => p.id === poem.id || p.revealed_at !== null)) {
-          this.sql.exec("UPDATE games SET status = 'complete' WHERE id = ?", game.id);
-        }
-        this.commit(now);
+      const poems = this.poemsOf(game.id).map((p) => ({
+        id: p.id,
+        ord: p.ord,
+        readerName: writers[p.reader_seat]!.pen_name,
+        revealedAt: p.revealed_at,
+        lines: this.all<LineRow>('SELECT * FROM lines WHERE poem_id = ? ORDER BY idx', p.id).map((l) => ({
+          idx: l.idx,
+          text: l.text,
+          authorName: l.author_name,
+        })),
+      }));
+      await this.env.ARCHIVE.get(this.env.ARCHIVE.idFromName('archive')).archiveGame({
+        gameId: game.id,
+        roomCode: room.code,
+        completedAt: game.completed_at ?? Date.now(),
+        participants: writers.map((w) => w.guest_id),
+        writers: writers.map((w) => w.pen_name),
+        poems,
+      });
+      this.sql.exec('UPDATE games SET archived_at = ? WHERE id = ?', Date.now(), game.id);
+    }
+  }
+
+  private readingTurn(input: { guestId: string; poemId: unknown }) {
+    this.openRoom();
+    this.member(input.guestId);
+    const now = Date.now();
+    this.touch(input.guestId, now);
+    const game = this.currentGame();
+    if (!game || game.status === 'writing') throw new Reject(409, 'not_reading', 'Nothing to read yet');
+    const poems = this.poemsOf(game.id);
+    const poem = poems.find((p) => p.id === input.poemId);
+    if (!poem) throw new Reject(404, 'poem_not_found', 'Poem not found');
+    const writers = this.writersOf(game.id);
+    const me = writers.find((w) => w.guest_id === input.guestId);
+    if (!me) throw new Reject(403, 'not_a_writer', 'Spectators cannot read');
+    return { now, game, poems, poem, writers, me, open: this.ctx.storage.kv.get<string>('reading') };
+  }
+
+  reveal(input: { guestId: string; poemId: unknown }): Result<RoomView> {
+    return attempt(() => {
+      const { now, poems, poem, writers, me, open } = this.readingTurn(input);
+      if (poem.revealed_at !== null || (open === poem.id && me.seat === poem.reader_seat)) {
+        this.settlePresence(now);
+        return this.view(input.guestId, now);
       }
+      if (poems.find((p) => p.revealed_at === null)?.id !== poem.id)
+        throw new Reject(409, 'not_next', 'Another poem is up first');
+      const presence = new Map(this.members().map((m) => [m.guest_id, this.presenceOf(m, now)]));
+      if (!this.mayReveal(poem, me, writers, presence))
+        throw new Reject(403, 'reader_present', `${writers[poem.reader_seat]!.pen_name} is reading`);
+
+      // Claim the one open turn before generating any views. A returning
+      // reader cannot reclaim it from the writer who took over.
+      this.ctx.storage.transactionSync(() => {
+        this.sql.exec('UPDATE poems SET reader_seat = ? WHERE id = ?', me.seat, poem.id);
+        this.ctx.storage.kv.put('reading', poem.id);
+      });
+      this.commit(now);
       return this.view(input.guestId, now);
+    });
+  }
+
+  async finishReading(input: { guestId: string; poemId: unknown }): Promise<Result<RoomView>> {
+    return attemptAsync(async () => {
+      const { now, game, poems, poem, me, open } = this.readingTurn(input);
+      if (me.seat !== poem.reader_seat) throw new Reject(403, 'not_reader', 'Only the reader can finish');
+      if (poem.revealed_at !== null) {
+        if (game.status === 'complete' && game.archived_at === null) await this.archivePending();
+        this.settlePresence(now);
+        return this.view(input.guestId, now);
+      }
+      if (open !== poem.id) throw new Reject(409, 'not_open', 'Open this poem first');
+      const last = poem.ord === poems.length - 1;
+      this.ctx.storage.transactionSync(() => {
+        this.ctx.storage.kv.delete('reading');
+        this.sql.exec('UPDATE poems SET revealed_at = ? WHERE id = ?', now, poem.id);
+        // Old rooms may already have a partial copy in the archive.
+        if (last) this.sql.exec("UPDATE games SET status = 'complete', archived_at = NULL WHERE id = ?", game.id);
+      });
+      if (last) {
+        this.schedule(now);
+        try {
+          await this.archivePending();
+        } finally {
+          this.commit(Date.now());
+        }
+      } else this.commit(now);
+      return this.view(input.guestId, Date.now());
     });
   }
 

@@ -18,9 +18,7 @@ type ReadingPage =
   | { status: 'recap'; view: RecapView };
 
 export function shownPoem(circle: CircleView, replay: string | null) {
-  return (
-    circle.poems.find((p) => p.id === replay && p.lines) ?? circle.poems.find((p) => p.state === 'reading') ?? null
-  );
+  return circle.poems.find((p) => p.id === replay && p.lines) ?? circle.poems.find((p) => p.lines) ?? null;
 }
 
 export interface State {
@@ -28,7 +26,6 @@ export interface State {
   guest: { status: 'checking' | 'ready' | 'none' | 'invalid' | 'offline'; guestId: string | null };
   theme: Theme;
   muted: boolean;
-  playing: { id: string; line: number } | null;
   menuOpen: boolean;
 
   penName: string;

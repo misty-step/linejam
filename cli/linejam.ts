@@ -19,6 +19,7 @@ const USAGE = `linejam <group> <action> [args] [--guest-token TOKEN] [--emblem I
   game assignment <code>
   game submit-line <code> <poemId> <lineIndex> <text...>
   game reveal <code> <poemId>
+  game finish-reading <code> <poemId>
   poems list
   poems get <poemId>
   favorites toggle <poemId>
@@ -62,7 +63,7 @@ async function run(argv: string[]): Promise<unknown> {
   const mintIfNeeded = async () => {
     if (token) return;
     const minted = await client.mintGuest();
-    // The credential goes to stderr, apart from the shareable result on stdout.
+    // Keep credentials off stdout. Game results may still contain private verse.
     process.stderr.write(JSON.stringify({ minted }) + '\n');
     client = client.as(minted.guestToken);
   };
@@ -104,6 +105,10 @@ async function run(argv: string[]): Promise<unknown> {
       need(2, 'game reveal <code> <poemId>');
       identified();
       return client.revealPoem(rest[0]!, rest[1]!);
+    case 'game finish-reading':
+      need(2, 'game finish-reading <code> <poemId>');
+      identified();
+      return client.finishReading(rest[0]!, rest[1]!);
     case 'poems list':
       identified();
       return client.listPoems();

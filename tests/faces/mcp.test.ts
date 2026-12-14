@@ -36,6 +36,7 @@ describe('[L1-6.4] MCP: initialization, discovery, calls', () => {
       'linejam_current_assignment',
       'linejam_submit_line',
       'linejam_reveal_poem',
+      'linejam_finish_reading',
       'linejam_list_poems',
       'linejam_get_poem',
       'linejam_toggle_favorite',
@@ -66,6 +67,11 @@ describe('[L1-6.4] MCP: initialization, discovery, calls', () => {
       arguments: { guestToken: 't', code: 'ABCD', poemId: 'p', lineIndex: 'zero', text: 'x' },
     });
     expect(typed.error.code).toBe(-32602);
+    const missingPoem = await server.request('tools/call', {
+      name: 'linejam_finish_reading',
+      arguments: { guestToken: 't', code: 'ABCD' },
+    });
+    expect(missingPoem.error).toEqual({ code: -32602, message: 'Missing required argument: poemId' });
     const extra = await server.request('tools/call', {
       name: 'linejam_room_state',
       arguments: { guestToken: 't', code: 'ABCD', admin: 'yes' },
@@ -164,14 +170,29 @@ describe('[L1-6.4] MCP: initialization, discovery, calls', () => {
     let state = (await server.tool('linejam_room_state', { guestToken: ada.guestToken, code })).data;
     expect(state.phase).toBe('reading');
     expect(state.game.circle.poems.every((p: { lines: unknown }) => p.lines === null)).toBe(true);
-    while (state.game.circle.nextPoemId) {
-      const reader = state.game.circle.canReveal ? ada.guestToken : bea.guestToken;
-      const revealed = await server.tool('linejam_reveal_poem', {
-        guestToken: reader,
-        code,
-        poemId: state.game.circle.nextPoemId,
-      });
+    for (let i = 0; i < players.length; i++) {
+      const { canReveal, nextPoemId: poemId } = state.game.circle;
+      const reader = canReveal ? ada.guestToken : bea.guestToken;
+      const listener = canReveal ? bea.guestToken : ada.guestToken;
+      const turn = { guestToken: reader, code, poemId };
+      const revealed = await server.tool('linejam_reveal_poem', turn);
       expect(revealed.isError).toBe(false);
+      expect(revealed.data.phase).toBe('reading');
+      const { poems } = revealed.data.game.circle;
+      expect(poems[i]).toMatchObject({ id: poemId, state: 'reading', readerIsYou: true });
+      expect(poems[i].lines).toHaveLength(9);
+      expect(poems[1 - i].lines).toBeNull();
+      const listening = await server.tool('linejam_room_state', { guestToken: listener, code });
+      expect(listening.data.game.circle.poems).toMatchObject([{ lines: null }, { lines: null }]);
+      expect(JSON.stringify(listening.response)).not.toMatch(/(ada|bea)r\d+w1/);
+      expect((await server.tool('linejam_list_poems', { guestToken: listener })).data).toEqual([]);
+      const refused = await server.tool('linejam_finish_reading', { guestToken: listener, code, poemId });
+      expect(refused.isError).toBe(true);
+      expect(refused.data.error.status).toBe(403);
+      const finished = await server.tool('linejam_finish_reading', turn);
+      expect(finished.isError).toBe(false);
+      expect(finished.data.phase).toBe(i === 0 ? 'reading' : 'complete');
+      if (i === 0) expect(JSON.stringify(finished.response)).not.toMatch(/(ada|bea)r\d+w1/);
       state = (await server.tool('linejam_room_state', { guestToken: ada.guestToken, code })).data;
     }
     expect(state.phase).toBe('complete');

@@ -13,7 +13,7 @@ import {
 import type { ArchiveEntry, PoemView, RecapView, RoomView, ShareAttempt, SubmitResult } from '../../shared/types.ts';
 import { morph } from './morph.ts';
 import { ApiError, NetworkError, RoomLink, api } from './net.ts';
-import { play, playPoem, stopSound } from './sound.ts';
+import { installFeedback, play, stopSound } from './sound.ts';
 import { saveImage } from './print.ts';
 import { acknowledgePass, installFlick } from './flick.ts';
 import { lineBusyKey, shownPoem, type Route, type State, type Theme } from './state.ts';
@@ -72,7 +72,6 @@ const state: State = {
   route: parseRoute(),
   guest: { status: 'checking', guestId: null },
   theme: savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'system',
-  playing: null,
   muted: read(localStorage, 'linejam:muted') === '1',
   menuOpen: false,
   penName: read(localStorage, 'linejam:penName') ?? '',
@@ -106,7 +105,6 @@ function cue(action: Parameters<typeof play>[0], round?: number): void {
 function render(): void {
   syncCompose();
   syncReading();
-  if (state.playing && (state.muted || currentPrint()?.id !== state.playing.id)) stopPoem();
   morph(root, view(state));
   document.title =
     state.route.name === 'room' && state.room && state.room.phase !== 'closed'
@@ -115,6 +113,7 @@ function render(): void {
 }
 
 function flash(key: string, text: string, kind: 'ok' | 'error' = 'ok'): void {
+  cue(kind === 'error' ? 'error' : 'success');
   state.flash[key] = { text, kind };
   render();
   window.setTimeout(() => {
@@ -126,6 +125,7 @@ function flash(key: string, text: string, kind: 'ok' | 'error' = 'ok'): void {
 }
 
 function nudge(key: string): void {
+  cue('error');
   state.nudge = key;
   render();
   window.setTimeout(() => {
@@ -179,10 +179,10 @@ function syncCompose(): void {
 function syncReading(): void {
   const game = state.room?.game;
   const circle = game?.circle;
-  if (!circle || game.role !== 'writer') return;
+  if (!circle || game.role !== 'writer' || game.status !== 'complete') return;
   const shown = shownPoem(circle, state.replay);
   if (shown) void loadShare(shown.id, `/api/poems/${shown.id}`);
-  if (!circle.nextPoemId) void loadShare(`recap:${game.id}`, `/api/recaps/${game.id}`);
+  void loadShare(`recap:${game.id}`, `/api/recaps/${game.id}`);
 }
 
 const shareLoads = new Set<string>();
@@ -251,8 +251,11 @@ function accept(room: RoomView): void {
 }
 
 function showRoom(room: RoomView): void {
-  const next = room.game?.circle?.nextPoemId;
-  const changed = next !== state.room?.game?.circle?.nextPoemId;
+  const turn = (r: RoomView | null) => r?.game?.circle?.poems.find((p) => p.state === 'reading');
+  const changed =
+    room.phase !== state.room?.phase ||
+    turn(room)?.id !== turn(state.room)?.id ||
+    turn(room)?.readerIsYou !== turn(state.room)?.readerIsYou;
   if (changed) state.replay = null;
   state.room = room;
   render();
@@ -269,6 +272,7 @@ async function enterRoom(code: string): Promise<void> {
     link = new RoomLink(code, {
       state: showRoom,
       link(status) {
+        if (status === state.link) return;
         state.link = status;
         render();
       },
@@ -479,7 +483,7 @@ async function enterGame(kind: 'create' | 'join'): Promise<void> {
       kind === 'create'
         ? await api<RoomView>('POST', '/api/rooms', body)
         : await api<RoomView>('POST', `/api/rooms/${code}/join`, body);
-    cue('tap');
+    cue('join');
     state.entryBusy = null;
     navigate(`/room/${room.code}`);
   } catch (error) {
@@ -526,45 +530,13 @@ function poemText(lines: { text: string }[]): string {
   return lines.map((l) => l.text).join('\n');
 }
 
-// The host can advance the room while another writer listens. Keep playback
-// scoped to the revealed poem on screen, including during a replay.
 function currentPrint() {
   if (state.route.name === 'poem' && state.page.status === 'poem' && state.page.view.participant)
     return state.page.view;
   const game = state.room?.game;
-  if (state.route.name !== 'room' || game?.role !== 'writer' || !game.circle) return;
+  if (state.route.name !== 'room' || game?.role !== 'writer' || game.status !== 'complete' || !game.circle) return;
   const poem = shownPoem(game.circle, state.replay);
   if (poem?.lines) return { id: poem.id, lines: poem.lines };
-}
-
-let beats: number[] = [];
-function stopPoem(): void {
-  beats.forEach(clearTimeout);
-  beats = [];
-  state.playing = null;
-  stopSound();
-}
-
-function togglePoem(): void {
-  if (state.playing) {
-    stopPoem();
-    return render();
-  }
-  const poem = currentPrint();
-  if (!poem) return;
-  if (state.muted) return flash('music', 'Turn sound on to play the poem');
-  const times = playPoem(poem.lines);
-  if (!times.length) return flash('music', 'Audio unavailable', 'error');
-  state.flash.music = undefined;
-  state.playing = { id: poem.id, line: -1 };
-  beats = times.map((ms, line) =>
-    window.setTimeout(() => {
-      if (line === poem.lines.length) stopPoem();
-      else state.playing = { id: poem.id, line };
-      render();
-    }, ms)
-  );
-  render();
 }
 
 const THEMES: Theme[] = ['system', 'light', 'dark'];
@@ -579,8 +551,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
   },
   sound() {
     state.muted = !state.muted;
-    if (state.muted) stopPoem();
-    state.flash.music = undefined;
+    if (state.muted) stopSound();
     write(localStorage, 'linejam:muted', state.muted ? '1' : '0');
     render();
     cue('tap');
@@ -594,7 +565,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     closeMenu(true);
     await dialog({
       title: 'How to play',
-      body: `<ol class="help"><li><strong>Write</strong> one line each round. You see the line before yours, nothing else.</li><li><strong>Pass</strong> for nine rounds: <span class="mono">1 2 3 4 5 4 3 2 1</span> words.</li><li><strong>Read</strong> the finished poems aloud.</li></ol>`,
+      body: `<ol class="help"><li><strong>Write</strong> one line each round. You see the line before yours, nothing else.</li><li><strong>Pass</strong> for nine rounds: <span class="mono">1 2 3 4 5 4 3 2 1</span> words.</li><li><strong>Read</strong> your poem aloud. Only you see the words. Listen to the others, then revisit the poems together.</li></ol>`,
       safe: 'Close',
     });
   },
@@ -667,15 +638,19 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     }
   },
   async start() {
-    if (await roomAction('start', 'start')) cue('tap');
+    if (await roomAction('start', 'start')) cue('start');
   },
   async 'play-again'() {
-    if (await roomAction('start', 'start', {}, 'circle')) cue('tap');
+    if (await roomAction('start', 'start', {}, 'circle')) cue('start');
   },
   'to-lobby': async () => void (await roomAction('lobby', 'lobby', {}, 'circle')),
-  async reveal() {
-    const poemId = state.room?.game?.circle?.nextPoemId;
+  async reveal(el) {
+    const poemId = el.dataset.poem;
     if (poemId && (await roomAction('reveal', 'reveal', { poemId }, 'circle'))) cue('reveal');
+  },
+  async 'finish-reading'(el) {
+    const poemId = el.dataset.poem;
+    if (poemId && (await roomAction('finish', 'finish-reading', { poemId }, 'circle'))) cue('finish');
   },
   'open-poem'(el) {
     state.replay = el.dataset.poem ?? null;
@@ -713,6 +688,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
         on: !entry.favorited,
       });
       entry.favorited = result.favorited;
+      if (result.favorited) cue('heart');
       // Favorites first, then newest.
       state.archive.entries.sort((a, b) => Number(b.favorited) - Number(a.favorited) || b.completedAt - a.completedAt);
       render();
@@ -741,7 +717,6 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
   'copy-text'() {
     if (state.page.status === 'poem') return copy(poemText(state.page.view.lines), 'export', 'Text copied');
   },
-  'play-poem': togglePoem,
   async 'save-image'() {
     const poem = currentPrint();
     if (!poem) return;
@@ -814,12 +789,7 @@ function closeMenu(refocus: boolean): void {
 // ───────────────────────── events ─────────────────────────
 
 installFlick(root);
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    stopPoem();
-    render();
-  }
-});
+installFeedback(() => state.muted);
 
 root.addEventListener('click', (event) => {
   const target = event.target as HTMLElement;
@@ -923,7 +893,7 @@ window.addEventListener('popstate', () => void enter());
 window.addEventListener('storage', (event) => {
   if (event.key === 'linejam:muted') {
     state.muted = event.newValue === '1';
-    if (state.muted) stopPoem();
+    if (state.muted) stopSound();
     render();
   }
 });

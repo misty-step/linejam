@@ -4,9 +4,9 @@ A pass-the-poem party game for two to eight friends in the same room. Play at
 [linejam.mistystep.io](https://linejam.mistystep.io) — no install, no account.
 
 Each player writes one line per round, seeing only the line before theirs.
-Nine rounds follow `1, 2, 3, 4, 5, 4, 3, 2, 1` words. Then the room reads the
-finished poems aloud. Saving stays private; publishing a link is explicit and
-reversible.
+Nine rounds follow `1, 2, 3, 4, 5, 4, 3, 2, 1` words. Only the person reading aloud
+sees the poem. After the last reading, the writers get a private recap.
+Sharing a link is explicit and reversible.
 
 ## One runtime
 
@@ -45,11 +45,11 @@ pnpm verify --fast # everything except the browser walkthrough
 
 `pnpm verify` runs entirely on this machine and refuses cloud credentials:
 
-| Step        | What it proves                                                                                                                                                                   |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| build       | every file in `folio/assets/` matches `checksums.json`; tokens, fonts, icons and the client bundle are generated from sources of truth                                           |
-| tests       | the Worker and both Durable Objects inside workerd (Miniflare); the CLI and MCP server as child processes against a live `wrangler dev`                                          |
-| walkthrough | headed Chrome, two concurrent players, a full nine-round game through reveal, heart, share and revoke, at `1440×900`, `390×844` and `320×568`, in Light, Dark and reduced motion |
+| Step        | What it proves                                                                                                                                                                                         |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| build       | every file in `folio/assets/` matches `checksums.json`; tokens, fonts, icons and the client bundle are generated from sources of truth                                                                 |
+| tests       | the Worker and both Durable Objects inside workerd (Miniflare); the CLI and MCP server as child processes against a live `wrangler dev`                                                                |
+| walkthrough | headed Chrome, two concurrent players, a full nine-round game through both private readings, recap, heart, share and revoke, at `1440×900`, `390×844` and `320×568`, in Light, Dark and reduced motion |
 
 The walkthrough needs Google Chrome, `ffmpeg` and (without a display) `xvfb`;
 evidence lands in `e2e/out/`. See [docs/testing.md](docs/testing.md).

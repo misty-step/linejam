@@ -1,30 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import { ROUND_WORDS } from '../../shared/rules.ts';
-import { scorePoem } from '../../web/src/score.ts';
+import { contact, contacts } from '../../web/src/feedback.ts';
 
-describe('[L1-7.11] Paper Parade', () => {
-  it('climbs with the word count, then returns home with the same writer in the same place', () => {
-    const phrases = scorePoem(ROUND_WORDS.map((words, i) => ({ text: 'la '.repeat(words), by: String(i % 8) })));
-    expect(phrases.map((p) => p.lead)).toEqual([62, 64, 66, 69, 71, 69, 66, 64, 62]);
-    expect(new Set(phrases.map((p) => p.pan)).size).toBe(8);
-    expect(phrases[0]!.pan).toBe(phrases[8]!.pan);
-    expect(phrases.every((p) => Math.abs(p.pan) <= 1)).toBe(true);
+describe('[L1-7.9] [L1-7.10] tactile feedback', () => {
+  it('keeps every contact short and safe for the audio envelope', () => {
+    for (const layers of [...Object.values(contacts), ...ROUND_WORDS.map(contact)]) {
+      expect(layers[0]?.delay).toBe(0);
+      for (const layer of layers) {
+        expect(layer.delay + layer.duration).toBeLessThan(320);
+        expect(layer.duration).toBeGreaterThan(2);
+        expect(layer.level).toBeGreaterThan(0);
+        expect(layer.level).toBeLessThan(0.15);
+        expect(Math.min(layer.from, layer.to)).toBeGreaterThan(100);
+        expect(Math.max(layer.from, layer.to)).toBeLessThan(5000);
+      }
+    }
   });
 
-  it('answers word shapes and bylines while keeping one pitch for one word', () => {
-    const phrases = scorePoem([
-      { text: 'sun', by: 'Jo' },
-      { text: 'moon', by: 'Jo' },
-      { text: 'sun', by: 'Kit' },
-    ]);
-    expect(new Set(phrases.map((p) => p.lead)).size).toBe(1);
-    expect(phrases[0]!.reply).not.toBe(phrases[1]!.reply);
-    expect(phrases[0]!.reply).not.toBe(phrases[2]!.reply);
+  it('keeps incidental contact softer than a successful pass and gives erasing a different grain', () => {
+    const peak = (cue: Parameters<typeof contact>[0]) => Math.max(...contact(cue, 0).map((l) => l.level));
+    for (const cue of ['pencil', 'erase', 'press', 'brush', 'slide', 'tap'] as const) {
+      expect(peak(cue)).toBeLessThan(peak(1));
+    }
+    expect(contacts.pencil[0]!.to).toBeGreaterThan(contacts.pencil[0]!.from);
+    expect(contacts.erase[0]!.to).toBeLessThan(contacts.erase[0]!.from);
   });
 
-  it('leaves a quarter or half beat after punctuation, including inside quotes', () => {
-    const phrases = scorePoem(['go', 'go,', '“go!”', 'go'].map((text) => ({ text, by: 'Jo' })));
-    expect(phrases.map((p) => p.onset)).toEqual([32, 567, 1236, 2038]);
-    expect(phrases.every((p) => p.pan === 0)).toBe(true);
+  it('varies the impact without changing the wood pitch for the same number of words', () => {
+    const bars = ROUND_WORDS.map((words, round) => contact(words, round).find((l) => !l.noise && l.duration > 200)!.to);
+    expect(bars).toEqual([293.66, 329.63, 369.99, 440, 493.88, 440, 369.99, 329.63, 293.66]);
+    expect(contact(1, 0)).not.toEqual(contact(1, 1));
+    expect(contact(0, 0)).toEqual([]);
+    expect(contact(6, 0)).toEqual([]);
   });
 });

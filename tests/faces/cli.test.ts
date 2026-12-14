@@ -8,6 +8,7 @@ describe('[L1-6] CLI parity', () => {
     const help = await cli('', ['--help']);
     expect(help.code).toBe(0);
     expect(help.stdout).toContain('room create <penName>');
+    expect(help.stdout).toContain('game finish-reading <code> <poemId>');
   });
 
   it('plays a whole two-player game through the same HTTP API as the browser', async () => {
@@ -84,14 +85,38 @@ describe('[L1-6] CLI parity', () => {
       }
     }
 
-    // Reading circle: each poem revealed by whoever may reveal it.
+    // An open poem belongs to the reader until they explicitly finish, including the last turn.
     for (let i = 0; i < 2; i++) {
       const view = JSON.parse((await cli(url, ['room', 'state', room.code, ...asHost])).stdout);
-      const circle = view.game.circle;
-      const reveal = circle.canReveal
-        ? await cli(url, ['game', 'reveal', room.code, circle.nextPoemId, ...asHost])
-        : await cli(url, ['game', 'reveal', room.code, circle.nextPoemId], asGuest);
+      const { canReveal, nextPoemId } = view.game.circle;
+      const reader = canReveal ? { LINEJAM_GUEST_TOKEN: host.guestToken } : asGuest;
+      const listener = canReveal ? asGuest : { LINEJAM_GUEST_TOKEN: host.guestToken };
+      const reveal = await cli(url, ['game', 'reveal', room.code, nextPoemId], reader);
       expect(reveal.code).toBe(0);
+      const opened = JSON.parse(reveal.stdout);
+      expect(opened.phase).toBe('reading');
+      const { poems } = opened.game.circle;
+      expect(poems[i]).toMatchObject({ id: nextPoemId, state: 'reading', readerIsYou: true });
+      expect(poems[i].lines).toHaveLength(9);
+      expect(poems[1 - i].lines).toBeNull();
+
+      const listening = await cli(url, ['room', 'state', room.code], listener);
+      expect(JSON.parse(listening.stdout).game.circle.poems).toMatchObject([{ lines: null }, { lines: null }]);
+      expect(listening.stdout).not.toMatch(/(ada|bea)r\d+w1/);
+      const early = await cli(url, ['poems', 'get', nextPoemId], listener);
+      expect(early.code).toBe(1);
+      expect(early.stdout).toBe('');
+      expect(stderrJson(early)[0].error.status).toBe(404);
+
+      const finish = ['game', 'finish-reading', room.code, nextPoemId];
+      const refused = await cli(url, finish, listener);
+      expect(refused.code).toBe(1);
+      expect(refused.stdout).toBe('');
+      expect(stderrJson(refused)[0].error.status).toBe(403);
+      const finished = await cli(url, finish, reader);
+      expect(finished.code).toBe(0);
+      expect(JSON.parse(finished.stdout).phase).toBe(i === 0 ? 'reading' : 'complete');
+      if (i === 0) expect(finished.stdout).not.toMatch(/(ada|bea)r\d+w1/);
     }
     const done = JSON.parse((await cli(url, ['room', 'state', room.code], asGuest)).stdout);
     expect(done.phase).toBe('complete');
@@ -142,6 +167,7 @@ describe('[L1-6] CLI parity', () => {
     expect(noToken.stdout).toBe('');
     expect(stderrJson(noToken)[0].error.code).toBe('usage');
     expect((await cli(url, ['game', 'frobnicate'])).code).toBe(2);
+    expect((await cli(url, ['game', 'finish-reading', 'ABCD'])).code).toBe(2);
     expect((await cli(url, ['room', 'create', 'Ada', '--emblem', 'dragon'])).code).toBe(2);
     const forged = await cli(url, ['poems', 'list', '--guest-token', 'not.a-token']);
     expect(forged.code).toBe(1);

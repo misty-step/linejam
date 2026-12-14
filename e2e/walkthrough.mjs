@@ -922,34 +922,87 @@ async function runConfig(browser, origin, viewportName, modeName) {
     );
     if (viewportName === 'desktop' && modeName === 'light')
       await shot(pages[firstReader], config, 'circle-up-next', ledger.screenshots);
-    await pages[firstReader].locator('[data-action="reveal"]').click();
-    for (const page of [host, guest]) {
-      await page.locator('.poem .verse').nth(8).waitFor();
-      check((await page.locator('.poem .verse').count()) === 9, `${config}: the whole poem is not shown together`);
-      check((await page.locator('.poem .byline').count()) === 9, `${config}: bylines missing`);
+    const speaker = pages[firstReader];
+    const audience = pages[listener];
+    const open = '[data-action="reveal"]';
+    const done = '[data-action="finish-reading"]';
+    const ownerButtons =
+      '[data-action="share"], [data-action="heart"], [data-action="save-image"], [data-action="play-poem"], [data-action="play-again"]';
+    async function privateReading(who, other, number) {
+      await who.locator(open).click();
+      await who.locator('.verse').nth(8).waitFor();
+      await who.locator(done).waitFor();
       check(
-        (await page.locator('.order-item.is-reading .order-state').innerText()) === 'reading now',
-        `${config}: no "reading now" entry`
+        (await who.locator('.verse').count()) === 9 && (await who.locator('.byline').count()) === 9,
+        `${config}: incomplete reading`
       );
-      check(
-        (await page.locator('.order-item.is-next .order-state').innerText()) === 'up next',
-        `${config}: no "up next" entry after first reveal`
-      );
+      for (const page of [host, guest, spectator]) {
+        await page.locator('.order-item.is-reading').waitFor();
+        check(
+          (await page.locator('.order-item.is-reading .order-state').innerText()) === 'reading now',
+          `${config}: no active reader`
+        );
+        check((await page.locator(ownerButtons).count()) === 0, `${config}: collecting controls before the end`);
+      }
+      for (const p of [other, spectator]) {
+        await p
+          .getByText(/Listen to /)
+          .first()
+          .waitFor();
+        check(
+          (await p.locator(`.verse,.byline,${open},${done}`).count()) === 0,
+          `${config}: listener has verse or turn controls`
+        );
+        const words = await p.locator('#app').innerText();
+        check(!hidden.some((line) => words.includes(line)), `${config}: listener sees text`);
+      }
+      for (const page of [host, guest]) {
+        check(
+          (await page.evaluate(async () => (await (await fetch('/api/poems')).json()).length)) === 0,
+          `${config}: reading leaked into archive`
+        );
+      }
+      if (number === 1) {
+        check(
+          (await who.locator('.order-item.is-next .order-state').innerText()) === 'up next',
+          `${config}: no next reader`
+        );
+        if (viewportName !== 'desktop') {
+          const order = await who.evaluate(() =>
+            ['.verse', '.poem-line:last-child', '[data-action="finish-reading"]', '.rail'].map(
+              (q) => document.querySelector(q).getBoundingClientRect().top
+            )
+          );
+          check(
+            order[0] < 300 && order.every((y, i) => !i || y > order[i - 1]),
+            `${config}: reading order buried the poem or handoff: ${order}`
+          );
+        }
+        await audit(who, 'reveal', viewportName, ledger);
+        await audit(other, 'listening', viewportName, ledger);
+        await auditLargeText(who, 'reveal', ledger);
+        await auditLargeText(other, 'listening', ledger);
+        await shot(who, config, 'reveal', ledger.screenshots, { fullPage: viewportName !== 'desktop' });
+        if (modeName === 'light')
+          await shot(other, config, 'listener', ledger.screenshots, { fullPage: viewportName !== 'desktop' });
+        if (config === 'phone-dark') {
+          await who.context().setOffline(true);
+          try {
+            await who.getByRole('heading', { name: 'Reading paused' }).waitFor();
+            check((await who.locator('.verse').count()) === 0, `${config}: disconnected reader sees stale text`);
+          } finally {
+            await who.context().setOffline(false);
+          }
+          await who.locator(done).waitFor();
+          await who.reload();
+          await who.locator(done).waitFor();
+          check((await who.locator('.verse').count()) === 9, `${config}: lost the active reading on refresh`);
+        }
+      }
     }
-    // After reveal the room sees the poem, spectators included — with no heart, share or reveal controls.
-    await spectator.locator('.poem .verse').nth(8).waitFor();
-    check(
-      (await spectator
-        .locator('[data-action="heart"], [data-action="share"], [data-action="reveal"], [data-action="play-again"]')
-        .count()) === 0,
-      `${config}: the spectator has artifact or reveal controls`
-    );
-    const stillHidden = JSON.parse(
-      ledger.frames.spectator.filter((f) => f !== 'pong').at(-1)
-    ).state.game.circle.poems.find((p) => p.state === 'next');
-    check(stillHidden.lines === null, `${config}: the unrevealed poem reached the spectator`);
-    const poem = await host.locator('.poem .verse').allInnerTexts();
-    const bylines = await host.locator('.poem .byline').allInnerTexts();
+    await privateReading(speaker, audience, 1);
+    const poem = await speaker.locator('.poem .verse').allInnerTexts();
+    const bylines = await speaker.locator('.poem .byline').allInnerTexts();
     const expectedPoem =
       poem[0] === LINES.host[0]
         ? LINES.host.map((l, i) => (i % 2 ? LINES.guest[i] : l))
@@ -962,7 +1015,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
       bylines.every((b, i) => b === ((poem[0] === LINES.host[0]) === (i % 2 === 0) ? 'Marlowe' : 'Ines')),
       `${config}: bylines do not match the writers: ${bylines}`
     );
-    const verse = await host
+    const verse = await speaker
       .locator('.poem .verse')
       .first()
       .evaluate((el) => {
@@ -986,20 +1039,44 @@ async function runConfig(browser, origin, viewportName, modeName) {
       `reading circle: ${firstReader} revealed poem 1 — nine lines together with bylines; rail shows reading now / up next`
     );
 
-    if (config === 'desktop-dark') {
-      await host.bringToFront();
-      const music = host.locator('[data-action="play-poem"]');
-      await music.focus();
-      await host.keyboard.down('Enter');
-      await host.keyboard.down('Enter');
-      await host.keyboard.up('Enter');
-      check((await music.getAttribute('aria-pressed')) === 'true', `${config}: held Enter interrupted playback`);
-      await music.press('Enter');
-      check((await music.getAttribute('aria-pressed')) === 'false', `${config}: could not stop playback`);
+    await speaker.locator(done).click();
+    await audience.locator(open).waitFor();
+    await speaker.locator('.verse').first().waitFor({ state: 'detached' });
+    check((await speaker.locator(open).count()) === 0, `${config}: the first reader can open both poems`);
+    await privateReading(audience, speaker, 2);
+    const secondPoem = await audience.locator('.verse').allInnerTexts();
+    check(secondPoem[0] !== poem[0], `${config}: the second reader got the same poem`);
+    await audience.locator(done).click();
+    for (const page of [host, guest, spectator]) {
+      await page.locator('.circle-actions').waitFor();
+      check((await page.locator('.order-item.is-read').count()) === 2, `${config}: the circle did not finish`);
     }
+    check(
+      (await spectator
+        .locator('.verse, .byline, [data-action="heart"], [data-action="share"], [data-action="save-image"]')
+        .count()) === 0,
+      `${config}: spectator saw a recap`
+    );
+    for (const name of ['host', 'guest', 'spectator']) {
+      for (const frame of ledger.frames[name]) {
+        if (frame === 'pong') continue;
+        const game = JSON.parse(frame).state.game;
+        if (!game?.circle) continue;
+        for (const entry of game.circle.poems) {
+          const allowed =
+            name !== 'spectator' && (game.status === 'complete' || (entry.readerIsYou && entry.state === 'reading'));
+          check(
+            allowed ? entry.lines?.length === 9 : entry.lines === null,
+            `${config}: unexpected socket visibility for ${name} in ${game.status}`
+          );
+        }
+      }
+    }
+    check((await host.locator('[data-action="play-poem"]').count()) === 0, `${config}: poem playback remains`);
+    step('only the active reader got verse on either turn, then the writers got their private recap');
 
     // ── Heart (a private save) ──
-    await host.locator('[data-action="share"]').waitFor();
+    await host.locator('.poem-actions [data-action="share"]').waitFor();
     await host.locator('[data-action="heart"]').click();
     await host.locator('[data-action="heart"][aria-pressed="true"]').waitFor();
     await guest.locator('.heart-count:has-text("1")').waitFor();
@@ -1010,7 +1087,9 @@ async function runConfig(browser, origin, viewportName, modeName) {
     await host.waitForTimeout(240); // the 160ms heart settle
     const heartColor = await host.locator('[data-action="heart"]').evaluate((el) => getComputedStyle(el).color);
     check(heartColor === hexToRgb(set.heartActive), `${config}: active heart is ${heartColor}, expected --heart`);
-    const poemId = await host.evaluate(() => document.querySelector('[data-action="share"]').dataset.share);
+    const poemId = await host.evaluate(
+      () => document.querySelector('.poem-actions [data-action="share"]').dataset.share
+    );
     // Saving changed nothing about visibility: a signed-out reader gets nothing.
     const privateRead = await readerContext.request.get(`${origin}/api/poems/${poemId}`);
     check(
@@ -1021,25 +1100,13 @@ async function runConfig(browser, origin, viewportName, modeName) {
 
     // ── Share: disclosed, explicit, live, reversible ──
     check(
-      (await host.locator('.share .disclosure').innerText()) === 'Anyone with this link can read this poem',
+      (await host.locator('.poem-actions .share .disclosure').innerText()) ===
+        'Anyone with this link can read this poem',
       `${config}: share disclosure missing before publication`
     );
     check((await host.locator('[data-share-link]').count()) === 0, `${config}: a link exists before sharing`);
     await audit(host, 'reveal', viewportName, ledger);
-    // Check the first screen before Playwright can scroll to any control.
-    const nextReaderPage = (await host.locator('[data-action="reveal"]').count()) === 1 ? host : guest;
-    await nextReaderPage.locator('[data-action="share"]').waitFor();
-    if (viewportName !== 'desktop') {
-      const visible = await nextReaderPage.evaluate(() => {
-        const bottom = (s) => document.querySelector(s).getBoundingClientRect().bottom;
-        return bottom('[data-action="reveal"]') <= innerHeight && bottom('.verse') < bottom('.rail');
-      });
-      check(visible, config + ': the reading order buried the poem or the handoff');
-    }
-    await audit(nextReaderPage, 'reveal', viewportName, ledger);
-    await auditLargeText(nextReaderPage, 'reveal', ledger);
-    await shot(nextReaderPage, config, 'reveal', ledger.screenshots, { fullPage: viewportName !== 'desktop' });
-    await host.locator('[data-action="share"]').click();
+    await host.locator('.poem-actions [data-action="share"]').click();
     await host.locator('[data-share-link]').waitFor();
     const sharePath = await host.locator('[data-share-link]').getAttribute('href');
     const shareUrl = origin + sharePath;
@@ -1052,7 +1119,8 @@ async function runConfig(browser, origin, viewportName, modeName) {
       `${config}: share link shape ${sharePath.replace(/share=.*/, 'share=…')}`
     );
     check(
-      (await host.locator('.share .disclosure').innerText()) === 'Anyone with this link can read this poem',
+      (await host.locator('.poem-actions .share .disclosure').innerText()) ===
+        'Anyone with this link can read this poem',
       `${config}: disclosure missing after publication`
     );
     // A signed-out stranger opens the live link.
@@ -1100,7 +1168,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
 
     // Revoke: the same link is a not-found page from then on.
     await host.locator('[data-action="revoke-share"]').click();
-    await host.locator('[data-action="share"]').waitFor();
+    await host.locator('.poem-actions [data-action="share"]').waitFor();
     const afterRevoke = await reader.goto(shareUrl);
     check(afterRevoke.status() === 404, `${config}: revoked link answered ${afterRevoke.status()}`);
     await reader.getByRole('heading', { name: 'Poem not found' }).waitFor();
@@ -1119,26 +1187,18 @@ async function runConfig(browser, origin, viewportName, modeName) {
     );
     step('revoke: the shared link now answers 404 and shows nothing');
 
-    // ── Next poem → recap → Play again ──
-    const secondReader = (await host.locator('[data-action="reveal"]').count()) === 1 ? 'host' : 'guest';
-    check(secondReader !== firstReader, `${config}: the same player reads both poems`);
+    // ── Replay and rematch ──
+    await host.locator('.order-button').nth(1).click();
     check(
-      (await pages[secondReader].locator('[data-action="reveal"]').innerText()) === 'Next poem',
-      `${config}: reveal control is not labelled "Next poem"`
+      JSON.stringify(await host.locator('.poem .verse').allInnerTexts()) === JSON.stringify(secondPoem),
+      `${config}: replay did not reopen poem 2`
     );
-    await pages[secondReader].locator('[data-action="reveal"]').click();
-    await host.locator('.order-item.is-read').waitFor();
-    check(
-      (await host.locator('.order-item.is-read .order-state').innerText()) === 'read',
-      `${config}: no "read" entry`
-    );
-    check((await host.locator('.poem .verse').count()) === 9, `${config}: second poem is not whole`);
     check(
       (await host.locator('.order-item .tag:has-text("Most hearts")').count()) === 1,
       `${config}: recap does not mark the hearted poem`
     );
     // Replay: an earlier poem opens again from the rail.
-    await host.locator('.order-item.is-read .order-button').click();
+    await host.locator('.order-item.is-read .order-button').first().click();
     check(
       JSON.stringify(await host.locator('.poem .verse').allInnerTexts()) === JSON.stringify(expectedPoem),
       `${config}: replay did not reopen poem 1`

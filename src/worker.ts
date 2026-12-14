@@ -241,6 +241,8 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext):
           );
         case 'reveal':
           return send(await stub.reveal({ guestId, poemId: input.poemId }));
+        case 'finish-reading':
+          return send(await stub.finishReading({ guestId, poemId: input.poemId }));
         case 'end':
           return send(await stub.endGame({ guestId }));
         case 'lobby':

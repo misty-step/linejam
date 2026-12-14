@@ -1,12 +1,11 @@
 ---
 name: linejam-cli
-description: Use Linejam's CLI or MCP server to create/join a room, read state, submit lines, reveal, or browse/favorite poems. Use for scripted play or API-level acceptance; use a browser for UI claims.
+description: Use Linejam's CLI or MCP server for scripted play or API acceptance. Use a browser for UI claims.
 ---
 
 # Linejam CLI / MCP
 
-Both faces call `cli/client.ts`, which uses the same Worker HTTP API as the
-browser. They do not replace browser acceptance and hold no game rule.
+The CLI and MCP clients share the browser's Worker API via `cli/client.ts`.
 
 ```bash
 export LINEJAM_URL=http://127.0.0.1:8787   # start it with `pnpm dev`
@@ -15,17 +14,14 @@ pnpm cli room create Ada
 pnpm mcp                                   # stdio MCP server
 ```
 
-## Target and authority
+Check `LINEJAM_URL` before writing. Use local `pnpm dev` freely. Remote writes
+need explicit authority for the operation and target, including production.
 
-`LINEJAM_URL` selects the Worker. Confirm it before any write. A local
-`pnpm dev` target is free to use; any remote target needs explicit operation
-authority, and production needs live production authority. CLI/MCP writes
-create real rooms, lines and favorites on that target.
+Use `LINEJAM_GUEST_TOKEN` for credentials. Keep private verse, assignments
+and tokens out of shared logs and messages. `room create`, `room join` and
+`guest mint` report minted tokens on stderr only.
 
-The guest token is a credential. Prefer `LINEJAM_GUEST_TOKEN` to a
-command-line argument, never paste it into chat or evidence, and note that
-`room create`, `room join` and `guest mint` print a minted token on **stderr**.
-stdout never contains it.
-
-Full command list, output contract and MCP tool list:
-`docs/agent-faces.md`.
+When `game.circle.canReveal` allows it, `game reveal` or `linejam_reveal_poem`
+opens a poem privately. Once the reader finishes speaking, send
+`game finish-reading` or `linejam_finish_reading` with the same poem ID,
+including on the final turn. See `docs/agent-faces.md` for all commands.

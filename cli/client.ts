@@ -92,6 +92,9 @@ export class Linejam {
   revealPoem(code: string, poemId: string) {
     return this.request('POST', `/api/rooms/${encodeURIComponent(code)}/reveal`, { poemId });
   }
+  finishReading(code: string, poemId: string) {
+    return this.request('POST', `/api/rooms/${encodeURIComponent(code)}/finish-reading`, { poemId });
+  }
   listPoems() {
     return this.request('GET', '/api/poems');
   }

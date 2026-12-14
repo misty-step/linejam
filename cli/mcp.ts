@@ -54,7 +54,7 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'linejam_room_state',
-    description: "The caller's view of a room: phase, roster, presence and (while writing) their assignment.",
+    description: "The caller's room view, including the writing assignment or the reading order and canReveal.",
     properties: { guestToken, code },
     required: ['guestToken', 'code'],
     run: (client, a) => client.roomState(a.code),
@@ -89,14 +89,23 @@ const TOOLS: Tool[] = [
   },
   {
     name: 'linejam_reveal_poem',
-    description: 'Reveal the next poem in the reading circle. The assigned reader has authority while present.',
+    description:
+      'Open a poem privately to read aloud when canReveal is true. Use the active poem ID for a takeover, otherwise nextPoemId.',
     properties: { guestToken, code, poemId },
     required: ['guestToken', 'code', 'poemId'],
     run: (client, a) => client.revealPoem(a.code, a.poemId),
   },
   {
+    name: 'linejam_finish_reading',
+    description:
+      'End your turn once you have read the poem aloud. Use the ID of the poem marked reading, including on the final turn.',
+    properties: { guestToken, code, poemId },
+    required: ['guestToken', 'code', 'poemId'],
+    run: (client, a) => client.finishReading(a.code, a.poemId),
+  },
+  {
     name: 'linejam_list_poems',
-    description: 'Completed poems the caller wrote on: favorites first, then newest.',
+    description: 'List the caller’s poems from finished reading circles, favorites first, then newest.',
     properties: { guestToken },
     required: ['guestToken'],
     run: (client) => client.listPoems(),

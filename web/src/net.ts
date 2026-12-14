@@ -75,6 +75,7 @@ export class RoomLink {
     this.wake = this.wake.bind(this);
     document.addEventListener('visibilitychange', this.wake);
     window.addEventListener('online', this.wake);
+    window.addEventListener('offline', this.offline);
     this.handlers.link('connecting');
     this.open();
   }
@@ -89,6 +90,7 @@ export class RoomLink {
     this.stopped = true;
     document.removeEventListener('visibilitychange', this.wake);
     window.removeEventListener('online', this.wake);
+    window.removeEventListener('offline', this.offline);
     this.clear();
     window.clearInterval(this.poll);
     this.socket?.close(1000, 'bye');
@@ -111,11 +113,16 @@ export class RoomLink {
     }
   }
 
+  private readonly offline = () => this.handlers.link('reconnecting');
+
   private async refresh(): Promise<void> {
     try {
       const view = await api<RoomView | null>('GET', `/api/rooms/${this.code}?v=${this.version}`);
-      if (view && !this.stopped) this.accept(view);
+      if (this.stopped) return;
+      if (view) this.accept(view);
+      this.handlers.link(this.socket?.readyState === WebSocket.OPEN ? 'live' : 'polling');
     } catch (error) {
+      if (!this.stopped && this.socket?.readyState !== WebSocket.OPEN) this.offline();
       if (error instanceof ApiError && !this.stopped) {
         if (error.code === 'not_a_member') this.end('not_a_member');
         else if (error.code === 'room_not_found') this.end('room_not_found');
@@ -144,7 +151,6 @@ export class RoomLink {
       this.failures = 0;
       window.clearInterval(this.poll);
       this.poll = undefined;
-      this.handlers.link('live');
       this.ping = window.setInterval(() => {
         if (socket.readyState !== WebSocket.OPEN) return;
         socket.send('ping');
@@ -158,7 +164,11 @@ export class RoomLink {
         return;
       }
       const message = JSON.parse(event.data as string) as { type: string; state: RoomView };
-      if (message.type === 'state') this.accept(message.state);
+      if (message.type === 'state') {
+        // Only restore a private page after the server confirms this seat.
+        this.accept(message.state);
+        this.handlers.link('live');
+      }
     });
     socket.addEventListener('close', (event) => {
       if (socket !== this.socket || this.stopped) return;
@@ -175,7 +185,6 @@ export class RoomLink {
     this.failures++;
     // After two failed attempts, keep the room usable over HTTP while retrying.
     if (this.failures >= 2 && this.poll === undefined) {
-      this.handlers.link('polling');
       void this.refresh();
       this.poll = window.setInterval(() => void this.refresh(), POLL_MS);
     } else if (this.poll === undefined) {

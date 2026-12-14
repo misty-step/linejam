@@ -113,19 +113,21 @@ export async function playGame(code: string, players: Player[]): Promise<RoomVie
   return (await state(code, players[0]!)).body;
 }
 
-/** Reveal every poem in order, each by its assigned reader. */
+/** Open and explicitly finish each remaining turn, including an already open one. */
 export async function revealAll(code: string, players: Player[]): Promise<RoomView> {
-  for (;;) {
+  for (let turn = 0; turn <= players.length * 2; turn++) {
     const views = await Promise.all(players.map((p) => state(code, p)));
     const circle = views[0]!.body.game!.circle!;
-    if (!circle.nextPoemId) return views[0]!.body;
-    const readerIndex = views.findIndex(
-      (v) => v.body.game!.circle!.poems.find((p) => p.id === circle.nextPoemId)!.readerIsYou
-    );
-    const reply = await call('POST', `/api/rooms/${code}/reveal`, {
+    if (views[0]!.body.phase === 'complete') return views[0]!.body;
+    const reading = circle.poems.find((p) => p.state === 'reading');
+    const id = reading?.id ?? circle.nextPoemId;
+    const readerIndex = views.findIndex((v) => v.body.game!.circle!.poems.find((p) => p.id === id)!.readerIsYou);
+    const action = reading ? 'finish-reading' : 'reveal';
+    const reply = await call('POST', `/api/rooms/${code}/${action}`, {
       token: players[readerIndex]!.token,
-      body: { poemId: circle.nextPoemId },
+      body: { poemId: id },
     });
-    if (reply.status !== 200) throw new Error(`reveal failed: ${reply.status} ${JSON.stringify(reply.body)}`);
+    if (reply.status !== 200) throw new Error(`${action} failed: ${reply.status} ${JSON.stringify(reply.body)}`);
   }
+  throw new Error('Reading did not advance');
 }

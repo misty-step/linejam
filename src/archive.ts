@@ -84,6 +84,13 @@ CREATE TABLE IF NOT EXISTS poems (
   unprotected_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS poems_by_game ON poems (game_id, ord);
+-- Older rooms archived the whole game before the first reading.
+-- Imported historical games have no live room and retain their original access.
+CREATE VIEW IF NOT EXISTS readable_games AS
+  SELECT g.* FROM games g
+  WHERE g.room_code IS NULL OR NOT EXISTS (
+    SELECT 1 FROM poems p WHERE p.game_id = g.id AND p.revealed_at IS NULL
+  );
 CREATE TABLE IF NOT EXISTS lines (
   poem_id TEXT NOT NULL,
   idx INTEGER NOT NULL,
@@ -154,6 +161,10 @@ export class ArchiveDO extends DurableObject<Env> {
   }
 
   // ───────────────────────── access ─────────────────────────
+
+  private readable(gameId: string): boolean {
+    return this.one('SELECT 1 AS x FROM readable_games WHERE id = ?', gameId) !== null;
+  }
 
   private isParticipant(gameId: string, guestId: string | null): boolean {
     if (!guestId) return false;
@@ -247,16 +258,23 @@ export class ArchiveDO extends DurableObject<Env> {
     }
   }
 
-  /** Called by a room when all nine lines of every poem are accepted. Idempotent. */
+  /** Only after the final reader finishes. Also unlocks old room copies atomically. */
   async archiveGame(input: ArchiveGameInput): Promise<void> {
-    this.ctx.storage.transactionSync(() => this.insertGame(input));
+    this.ctx.storage.transactionSync(() => {
+      this.insertGame(input);
+      for (const p of input.poems) {
+        this.sql.exec(
+          'UPDATE poems SET revealed_at = ?, reader_name = ? WHERE id = ? AND game_id = ? AND revealed_at IS NULL',
+          p.revealedAt,
+          p.readerName,
+          p.id,
+          input.gameId
+        );
+      }
+    });
     if ((await this.ctx.storage.getAlarm()) === null) {
       await this.ctx.storage.setAlarm(Date.now() + SWEEP_INTERVAL_MS);
     }
-  }
-
-  markRevealed(input: { poemId: string; at: number }): void {
-    this.sql.exec('UPDATE poems SET revealed_at = COALESCE(revealed_at, ?) WHERE id = ?', input.at, input.poemId);
   }
 
   // ───────────────────────── private archive ─────────────────────────
@@ -267,7 +285,7 @@ export class ArchiveDO extends DurableObject<Env> {
         `SELECT p.*, g.writers_json, f.created_at AS fav
            FROM participants pa
            JOIN poems p ON p.game_id = pa.game_id
-           JOIN games g ON g.id = p.game_id
+           JOIN readable_games g ON g.id = p.game_id
            LEFT JOIN favorites f ON f.poem_id = p.id AND f.guest_id = pa.guest_id
           WHERE pa.guest_id = ?
           ORDER BY (f.created_at IS NULL), p.completed_at DESC, p.ord
@@ -295,7 +313,7 @@ export class ArchiveDO extends DurableObject<Env> {
       const allowed = input.shareToken
         ? this.shareAuthorizes('poem', poem.id, input.shareToken)
         : participant || this.shareAuthorizes('poem', poem.id, null);
-      if (!allowed) throw new Reject(404, 'poem_not_found', 'Poem not found');
+      if (!allowed || !this.readable(poem.game_id)) throw new Reject(404, 'poem_not_found', 'Poem not found');
       const active = participant ? this.activeShare('poem', poem.id) : null;
       return {
         id: poem.id,
@@ -315,7 +333,7 @@ export class ArchiveDO extends DurableObject<Env> {
 
   recap(input: { guestId: string | null; gameId: string; shareToken?: string | null }): Result<RecapView> {
     return attempt(() => {
-      const game = this.one<GameRow>('SELECT * FROM games WHERE id = ?', input.gameId);
+      const game = this.one<GameRow>('SELECT * FROM readable_games WHERE id = ?', input.gameId);
       const participant = game !== null && this.isParticipant(game.id, input.guestId);
       const allowed =
         game !== null &&
@@ -377,6 +395,7 @@ export class ArchiveDO extends DurableObject<Env> {
       } else {
         const allowed =
           poem !== null &&
+          this.readable(poem.game_id) &&
           (this.isParticipant(poem.game_id, input.guestId) ||
             this.shareAuthorizes('poem', poem.id, input.shareToken ?? null));
         if (!poem || !allowed) throw new Reject(404, 'poem_not_found', 'Poem not found');
@@ -414,6 +433,7 @@ export class ArchiveDO extends DurableObject<Env> {
         const poem = this.one<PoemRow>('SELECT * FROM poems WHERE id = ?', f.poem_id);
         const available =
           poem !== null &&
+          this.readable(poem.game_id) &&
           (this.isParticipant(poem.game_id, input.guestId) || this.activeShare('poem', poem.id) !== null);
         return {
           id: f.poem_id,
@@ -434,13 +454,14 @@ export class ArchiveDO extends DurableObject<Env> {
   private shareTarget(kind: ShareKind, id: unknown, guestId: string): string {
     if (kind === 'poem') {
       const poem = this.participantPoem(id, guestId);
-      if (poem.revealed_at === null) throw new Reject(409, 'not_revealed', 'Reveal this poem first');
+      if (poem.revealed_at === null || !this.readable(poem.game_id))
+        throw new Reject(409, 'not_revealed', 'Finish the reading circle first');
       return poem.id;
     }
     const game = typeof id === 'string' ? this.one<GameRow>('SELECT * FROM games WHERE id = ?', id) : null;
     if (!game || !this.isParticipant(game.id, guestId)) throw new Reject(404, 'recap_not_found', 'Recap not found');
     const hidden = this.one('SELECT 1 AS x FROM poems WHERE game_id = ? AND revealed_at IS NULL LIMIT 1', game.id);
-    if (hidden) throw new Reject(409, 'not_revealed', 'Reveal every poem first');
+    if (hidden) throw new Reject(409, 'not_revealed', 'Finish the reading circle first');
     return game.id;
   }
 
@@ -578,7 +599,9 @@ export class ArchiveDO extends DurableObject<Env> {
   /** Used by the Worker so a page for an inactive link answers 404 before any HTML is sent. */
   shareIsActive(input: { kind: ShareKind; id: string; token: string | null }): boolean {
     this.expirePending(Date.now());
-    return this.shareAuthorizes(input.kind, input.id, input.token);
+    const gameId =
+      input.kind === 'poem' ? this.one<PoemRow>('SELECT game_id FROM poems WHERE id = ?', input.id)?.game_id : input.id;
+    return gameId !== undefined && this.readable(gameId) && this.shareAuthorizes(input.kind, input.id, input.token);
   }
 
   // ───────────────────────── retention ─────────────────────────

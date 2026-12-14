@@ -1,9 +1,4 @@
-import { ROUNDS } from '../../shared/rules.ts';
-import type { PoemLine } from '../../shared/types.ts';
-
-import { BEAT_MS, SCALE, scorePoem } from './score.ts';
-
-let instrument: ReturnType<typeof makeInstrument> | undefined;
+import { contact, type Cue } from './feedback.ts';
 
 function makeInstrument() {
   const audio = new AudioContext({ latencyHint: 'interactive' });
@@ -12,151 +7,195 @@ function makeInstrument() {
   for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
 
   const output = audio.createDynamicsCompressor();
-  output.threshold.value = -13;
+  output.threshold.value = -18;
   output.knee.value = 6;
-  output.ratio.value = 5;
-  output.attack.value = 0.002;
-  output.release.value = 0.1;
+  output.ratio.value = 4;
+  output.attack.value = 0.003;
+  output.release.value = 0.08;
   output.connect(audio.destination);
   let bus: GainNode | undefined;
 
-  // All scheduled voices share this bus. Disconnecting it also cancels future beats.
+  // Cut off even the parts of an impact that haven't started yet.
   function stop() {
     if (!bus) return;
     const old = bus;
     bus = undefined;
-    old.gain.setTargetAtTime(0, audio.currentTime, 0.004);
-    setTimeout(() => old.disconnect(), 45);
+    old.gain.setTargetAtTime(0, audio.currentTime, 0.003);
+    setTimeout(() => old.disconnect(), 40);
   }
 
-  function shape(node: AudioNode, at: number, level: number, duration: number, attack: number, pan: number) {
+  function strike(cue: Cue, round: number, pan: number) {
     if (!bus) {
       bus = audio.createGain();
       bus.connect(output);
     }
-    const env = audio.createGain();
-    env.gain.setValueAtTime(0, at);
-    env.gain.linearRampToValueAtTime(level, at + attack);
-    env.gain.exponentialRampToValueAtTime(0.00001, at + duration);
-    node.connect(env);
-    if (pan) {
-      const stereo = audio.createStereoPanner();
-      stereo.pan.value = pan;
-      env.connect(stereo).connect(bus);
-    } else env.connect(bus);
-  }
+    const stereo = audio.createStereoPanner();
+    stereo.pan.value = pan;
+    stereo.connect(bus);
+    const now = audio.currentTime + 0.004;
+    const pressure = 0.88 + Math.random() * 0.24;
+    // A new bit of the paper each time, with a much smaller change in tuning.
+    const pitch = 1 + (Math.random() - 0.5) * (typeof cue === 'number' ? 0.007 : 0.095);
+    for (const layer of contact(cue, round)) {
+      const at = now + layer.delay / 1000;
+      const duration = layer.duration / 1000;
+      const env = audio.createGain();
+      const attack = layer.noise ? duration * 0.09 : 0.002;
+      env.gain.setValueAtTime(0, at);
+      env.gain.linearRampToValueAtTime(layer.level * pressure, at + attack);
+      env.gain.exponentialRampToValueAtTime(0.00001, at + duration);
+      env.connect(stereo);
 
-  function tone(at: number, hz: number, level: number, duration: number, pan: number, bend = 1, attack = 0.004) {
-    const osc = audio.createOscillator();
-    osc.frequency.setValueAtTime(hz * bend, at);
-    if (bend !== 1) osc.frequency.exponentialRampToValueAtTime(hz, at + Math.min(0.065, duration * 0.48));
-    shape(osc, at, level, duration, attack, pan);
-    osc.start(at);
-    osc.stop(at + duration);
+      const shape = layer.noise ? audio.createBiquadFilter() : audio.createOscillator();
+      shape.frequency.setValueAtTime(layer.from * pitch, at);
+      shape.frequency.exponentialRampToValueAtTime(layer.to * pitch, at + duration * 0.43);
+      shape.connect(env);
+      if (shape instanceof BiquadFilterNode) {
+        shape.type = 'bandpass';
+        shape.Q.value = 0.85 + Math.random() * 0.38;
+        const source = audio.createBufferSource();
+        source.buffer = noise;
+        source.connect(shape);
+        source.start(at, Math.random() * (1 - duration), duration);
+      } else {
+        shape.start(at);
+        shape.stop(at + duration);
+      }
+    }
   }
-
-  function grain(at: number, hz: number, level: number, duration: number, pan = 0, attack = 0.002, end = hz) {
-    const src = audio.createBufferSource();
-    src.buffer = noise;
-    const band = audio.createBiquadFilter();
-    band.type = 'bandpass';
-    band.Q.value = 0.8;
-    band.frequency.setValueAtTime(hz, at);
-    band.frequency.exponentialRampToValueAtTime(end, at + duration * 0.65);
-    shape(src.connect(band), at, level, duration, attack, pan);
-    src.start(at, Math.random() * (1 - duration));
-    src.stop(at + duration);
-  }
-
-  function note(at: number, midi: number, v: number, pan = 0) {
-    const hz = 440 * 2 ** ((midi - 69) / 12);
-    // Wooden bar, two slightly off-harmonic overtones and the mallet strike.
-    tone(at, hz, 0.139 * v, 0.31, pan, 1.026, 0.002);
-    tone(at, hz * 3.96, 0.034 * v, 0.086, pan);
-    tone(at, hz * 1.99, 0.046 * v, 0.145, pan);
-    grain(at, 1700, 0.09 * v, 0.033, pan);
-  }
-
-  function rustle(at: number, x: number, v: number) {
-    const pan = (x - 0.5) * 0.7;
-    grain(at, 1100 + x * 2200, 0.145 * v, 0.094, pan, 0.006, 5500);
-    grain(at + 0.022, 4100, 0.067 * v, 0.066, pan, 0.004, 740);
-  }
-
-  function stamp(at: number, v: number) {
-    rustle(at, 0.12, 0.9 * v);
-    tone(at + 0.048, 161, 0.157 * v, 0.126, 0, 1.8);
-    grain(at + 0.048, 650, 0.26 * v, 0.083);
-    grain(at + 0.085, 3000, 0.098 * v, 0.042, 0.28);
-  }
-
-  return { audio, note, rustle, stamp, stop };
+  return { audio, strike, stop };
 }
 
+let instrument: ReturnType<typeof makeInstrument> | undefined;
+let muted: () => boolean = () => false;
+let pan = 0;
+let generation = 0;
+
 export function stopSound(): void {
+  generation++;
   instrument?.stop();
 }
 
-function schedule<T>(run: (voice: ReturnType<typeof makeInstrument>, now: number) => T): T | undefined {
-  if (!navigator.userActivation?.hasBeenActive || document.hidden) return;
+export async function play(cue: Cue, round = 0): Promise<void> {
+  if (muted() || document.hidden || !navigator.userActivation?.hasBeenActive) return;
   try {
-    const voice = (instrument ??= makeInstrument());
-    const { audio } = voice;
-    if (audio.state !== 'running') void audio.resume().catch(voice.stop);
-    return run(voice, audio.currentTime);
+    const stamp = ++generation;
+    const { audio, strike } = (instrument ??= makeInstrument());
+    if (audio.state !== 'running') {
+      // Never replay a backlog after a browser interruption or a mute.
+      const start = performance.now();
+      await audio.resume();
+      if (generation !== stamp || document.hidden || muted() || performance.now() - start > 180) return;
+    }
+    strike(cue, round, pan);
   } catch {
-    // Audio may be unavailable even after activation. Keep the game playable.
+    // Audio can be disabled at the device. Never hold up the gesture.
     stopSound();
   }
 }
 
-export function play(action: 'tap' | 'heart' | 'reveal' | number, round = 0): void {
-  schedule(({ note, rustle, stamp }, now) => {
-    const at = now + (now < 0.08 ? 0.065 : 0.006);
-    if (typeof action === 'number') {
-      const pitch = SCALE[action - 1]!;
-      stamp(at, 0.94);
-      note(at + 0.057, pitch, 0.96, round % 2 ? 0.22 : -0.22);
-      if (round === Math.floor(ROUNDS / 2) || round === ROUNDS - 1) note(at + 0.15, pitch - 12, 0.58);
-    } else if (action === 'tap') {
-      rustle(at, 0.5, 0.57);
-    } else if (action === 'heart') {
-      note(at, SCALE[2]!, 0.52, -0.2);
-      note(at + 0.094, SCALE[4]!, 0.7, 0.2);
-    } else {
-      stamp(at, 0.72);
-      [0, 1, 4].forEach((step, i) => note(at + 0.062 + i * 0.079, SCALE[step]!, 0.66, (i - 1) * 0.19));
-      note(at + 0.218, SCALE[0]! - 12, 0.7);
-    }
-  });
+const controls = 'button, a[href], input, textarea';
+function control(event: Event) {
+  if (!event.isTrusted || !(event.target instanceof Element)) return;
+  const el = event.target.closest<HTMLElement>(controls);
+  if (el && !el.matches(':disabled, [aria-disabled="true"], [data-action="sound"]')) return el;
 }
 
-/** One onset per line, then the end. All times relative to this gesture, in milliseconds. */
-export function playPoem(lines: PoemLine[]): number[] {
-  if (lines.length !== ROUNDS) return [];
-  return (
-    schedule(({ note, rustle, stamp, stop }, now) => {
-      stop();
-      const phrases = scorePoem(lines);
-      phrases.forEach(({ onset, lead, reply, stress, pan, shape }, i) => {
-        const at = now + onset / 1000;
-        const last = i === ROUNDS - 1;
-        const strong = i === Math.floor(ROUNDS / 2) || last;
-        if (i % 4 === 0) stamp(at, 0.63);
-        else rustle(at, 0.5 + pan, 0.54);
-        note(at + 0.014, lead, stress * (strong ? 1.02 : 0.89), pan);
-        note(at + 0.026, lead - 12, 0.54, -pan);
-        if (last) {
-          note(at + 0.186, lead + 7, 0.51, -0.22);
-          note(at + 0.345, lead + 12, 0.68, 0.22);
-          stamp(at + 0.59, 0.49);
-        } else {
-          const beat = BEAT_MS / 1000;
-          note(at + beat * (shape % 2 ? 0.5 : 0.625), reply, 0.47, -pan);
-          if (shape % 3 === 0) note(at + beat * 0.8, lead + 12, 0.28, pan);
-        }
-      });
-      return [...phrases.map((p) => p.onset), phrases[ROUNDS - 1]!.onset + 990];
-    }) ?? []
+/** Only physical gestures come through here. The application calls play for
+ * confirmed results, so a retry, redraw or remote player never makes a noise. */
+export function installFeedback(isMuted: () => boolean): void {
+  muted = isMuted;
+  let hovered: HTMLElement | undefined;
+  let held = false;
+  let ready = false;
+  let dragX = 0;
+  let lastBrush = -Infinity;
+  let lastStroke = -Infinity;
+  function locate(event: PointerEvent) {
+    pan = Math.max(-0.38, Math.min(0.38, (event.clientX / innerWidth - 0.5) * 0.76));
+  }
+  document.addEventListener('visibilitychange', () => {
+    held = false;
+    hovered = undefined;
+    if (document.hidden) stopSound();
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (!event.isPrimary || event.button !== 0 || !control(event)) return;
+    held = false;
+    locate(event);
+    dragX = event.clientX;
+    void play('press');
+  });
+  // Listen to movement, never pointerover, which can also fire on a redraw
+  // under a stationary cursor. Travel and time both limit repeated friction.
+  document.addEventListener('pointermove', (event) => {
+    if (!event.isTrusted || !event.isPrimary) return;
+    const el = control(event);
+    const previous = hovered;
+    hovered = el;
+    if (!el) return;
+    const sliding = el.matches('[data-pass].is-dragging');
+    if (sliding) {
+      if (Math.abs(event.clientX - dragX) < 21 || event.timeStamp - lastBrush < 35) return;
+      dragX = event.clientX;
+    } else if (event.buttons || event.pointerType !== 'mouse' || previous === el || event.timeStamp - lastBrush < 92) {
+      return;
+    }
+    locate(event);
+    lastBrush = event.timeStamp;
+    void play(sliding ? 'slide' : 'brush');
+  });
+  // Capture the control before a busy render can disable it. A pointer on
+  // Pass already made contact and may be sending a compatibility click
+  // after a cancelled drag. Its only release sound is the server receipt.
+  document.addEventListener(
+    'click',
+    (event) => {
+      const el = control(event);
+      if (!el || held || (event.detail && el.hasAttribute('data-pass'))) return;
+      if (el.matches('[data-action="theme"]')) void play('switch');
+      else if (el.matches('[role="radio"]')) void play('choose');
+      else if (el.matches('a, [data-action="menu"], [data-action="open-poem"], [data-action="help"]'))
+        void play('page');
+      else void play('tap');
+    },
+    true
   );
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      if (!event.isTrusted) return;
+      held = event.repeat;
+      pan = 0;
+      if (held || event.isComposing) return;
+      const el = control(event);
+      if (event.key === 'Escape' && document.querySelector('dialog[open], .menu')) void play('page');
+      if (event.key === 'Tab' || (event.key.startsWith('Arrow') && el?.matches('[role="menuitem"]')))
+        void play('brush');
+      if (event.key.startsWith('Arrow') && el?.matches('[role="radio"]')) void play('choose');
+      if (event.key === 'Enter' && el?.matches('textarea, input')) void play('press');
+    },
+    true
+  );
+  document.addEventListener('keyup', () => {
+    held = false;
+  });
+
+  function fits(event: Event) {
+    const field = control(event);
+    return !!field?.closest('form')?.querySelector('[data-pass].is-ready');
+  }
+  document.addEventListener('beforeinput', (event) => {
+    ready = fits(event);
+  });
+  document.addEventListener('input', (event) => {
+    const el = control(event);
+    if (!el || held || !(event instanceof InputEvent) || event.isComposing) return;
+    const fit = !ready && fits(event);
+    if (!fit && event.timeStamp - lastStroke < 58) return;
+    lastStroke = event.timeStamp;
+    if (fit) void play('fit');
+    else if (event.inputType.startsWith('delete')) void play('erase');
+    else void play(el.matches('[data-input="code"]') ? 'tap' : 'pencil');
+  });
 }

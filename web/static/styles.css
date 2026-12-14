@@ -1090,37 +1090,20 @@ label {
 }
 
 .handoff {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  justify-content: space-between;
-}
-
-.handoff > * {
-  min-width: 0;
-}
-.handoff .action-status {
-  flex-basis: 100%;
-}
-
-.reader-now + .up-next:has(+ button) {
-  display: none;
-}
-
-.reader-now,
-.up-next {
   display: grid;
-  gap: 2px;
+  text-align: center;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  padding-block: 12px;
 }
 
-.reader-name,
-.up-next-name {
-  color: var(--ink);
-  font-family: var(--font-serif);
-  font-size: 1.625rem;
-  line-height: 1.2;
+.turn-name {
+  font: 400 clamp(2.4rem, 6vw, 3.5rem)/1.04 var(--font-display);
   overflow-wrap: anywhere;
+}
+.turn-name span {
+  color: var(--heart);
 }
 
 .poem-sheet {
@@ -1157,31 +1140,6 @@ label {
 }
 .poem-actions .share .btn {
   padding-inline: 12px;
-}
-.poem-line.sounding {
-  color: var(--heart);
-  background: var(--heart-soft);
-}
-.poem-line.sounding .byline {
-  color: inherit;
-}
-.song {
-  border: 1px solid var(--ink);
-  padding-inline: 12px;
-  gap: 8px;
-}
-.song::before {
-  content: '';
-  width: 0;
-  height: 0;
-  border-block: 6px solid transparent;
-  border-left: 10px solid currentColor;
-}
-.song[aria-pressed='true']::before {
-  width: 10px;
-  height: 10px;
-  border: 0;
-  background: currentColor;
 }
 .poem-line > * {
   min-width: 0;
@@ -1534,10 +1492,6 @@ label {
   #app:has(.writing) .wordmark {
     display: inline-block;
   }
-  .song {
-    font-size: 0.9rem;
-    padding-inline: 8px;
-  }
   .heart {
     padding-inline: 6px;
   }
@@ -1702,18 +1656,9 @@ label {
     grid-area: poem;
   }
 
-  .spread-reveal .reader-now,
-  .handoff:has(.reader-now:only-child) {
-    display: none;
-  }
-  .spread-reveal .up-next {
-    display: grid;
-  }
   .spread-reveal .circle-actions,
   .spread-reveal .handoff {
     grid-area: actions;
-    flex-direction: column;
-    align-items: stretch;
     align-self: start;
   }
 

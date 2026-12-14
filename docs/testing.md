@@ -22,9 +22,10 @@ Two real browser contexts (Host and Guest) and a third signed-out reader:
 create room → 1-player start disabled → QR decoded and followed by the guest →
 2-player start → nine rounds (over-count refused in the browser and by the
 server, draft survives refresh, calm waiting, only the preceding line visible
-on screen and on the socket) → reading circle (rail, whole poem, bylines) →
-heart → share with disclosure → the live link read by a signed-out reader →
-revoke → the link answers 404 → next poem → recap → Play again → theme toggle
+on screen and on the socket) → reader-only verse and bylines → first handoff →
+second private reading → writers’ recap → heart → share with disclosure →
+the live link read by a signed-out reader → revoke → the link answers 404 →
+replay → Play again → theme toggle
 persistence → destructive confirmation with Escape → `/changelog` 404.
 
 Each of the nine runs fails on any console, page or CSP error, any failed or

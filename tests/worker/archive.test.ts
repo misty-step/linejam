@@ -88,6 +88,87 @@ describe('[L1-4.1] [L1-4.2] private archive', () => {
     expect(owner.body).toMatchObject({ participant: true, share: { active: false, path: null } });
   });
 
+  it('keeps all verse inside the room until the last reader explicitly finishes', async () => {
+    const { code, players } = await party(2);
+    const game = (await playGame(code, players)).game!;
+    const [first, last] = game.circle!.poems;
+    const next = (action: string, poem: typeof first) =>
+      call('POST', `/api/rooms/${code}/${action}`, {
+        token: players.find((p) => p.name === poem!.readerName)!.token,
+        body: { poemId: poem!.id },
+      });
+    expect((await next('reveal', first)).status).toBe(200);
+    expect((await next('finish-reading', first)).status).toBe(200);
+    expect((await next('reveal', last)).status).toBe(200);
+    await runDurableObjectAlarm(bindings.ROOM.get(bindings.ROOM.idFromName(code)));
+    for (const { token } of players) {
+      expect((await call('GET', '/api/poems', { token })).body).toEqual([]);
+      expect((await call('GET', '/api/favorites', { token })).body).toEqual([]);
+      for (const path of [`/api/poems/${first!.id}`, `/api/poems/${last!.id}`, `/api/recaps/${game.id}`]) {
+        expect((await call('GET', path, { token })).status).toBe(404);
+        expect((await call('POST', path + '/share', { token })).status).toBe(404);
+        expect((await call('POST', path + '/share/confirm', { token, body: { token: 'stale' } })).status).toBe(404);
+      }
+      expect((await call('POST', `/api/poems/${first!.id}/favorite`, { token, body: { on: true } })).status).toBe(404);
+    }
+    expect((await next('finish-reading', last)).status).toBe(200);
+    expect((await call('GET', '/api/poems', { token: players[0]!.token })).body).toHaveLength(2);
+  });
+
+  it('locks old partially archived games, including favorites and outstanding links, until the last turn', async () => {
+    const { code, players, poemIds, gameId } = await finished();
+    const room = bindings.ROOM.get(bindings.ROOM.idFromName(code));
+    const id = poemIds[0]!;
+    const token = players[0]!.token;
+    const published = await publish(players[0]!, id);
+    await call('POST', `/api/poems/${id}/favorite`, { token, body: { on: true } });
+    // Reproduce an older release's state after the first of two reveals:
+    // all lines already stored on both sides, and archived_at already set.
+    await runInDurableObject(room, (_, ctx) => {
+      ctx.storage.sql.exec("UPDATE games SET status = 'reading' WHERE id = ?", gameId);
+      ctx.storage.sql.exec('UPDATE poems SET revealed_at = NULL WHERE id = ?', poemIds[1]!);
+    });
+    await runInDurableObject(archiveStub(), (_, ctx) => {
+      ctx.storage.sql.exec('UPDATE poems SET revealed_at = NULL WHERE id = ?', poemIds[1]!);
+    });
+    expect((await call('GET', '/api/poems', { token })).body).toEqual([]);
+    expect((await call('GET', '/api/favorites', { token })).body).toMatchObject([
+      { available: false, firstLine: null },
+    ]);
+    expect((await call('GET', `/api/poems/${id}`, { token })).status).toBe(404);
+    expect((await call('GET', `/api/recaps/${gameId}`, { token })).status).toBe(404);
+    expect((await call('GET', published.path)).status).toBe(404);
+    const url = `/api/poems/${id}?share=${published.token}`;
+    expect((await call('GET', url)).status).toBe(404);
+    expect((await call('POST', `/api/poems/${id}/share`, { token })).status).toBe(409);
+    expect(
+      (await call('POST', `/api/poems/${id}/share/confirm`, { token, body: { token: published.token } })).status
+    ).toBe(409);
+    expect(
+      (await call('POST', `/api/poems/${id}/favorite`, { token: players[1]!.token, body: { on: true } })).status
+    ).toBe(404);
+    await revealAll(code, players);
+    expect((await call('GET', url)).body.lines).toHaveLength(9);
+    expect((await call('GET', '/api/favorites', { token })).body).toMatchObject([{ available: true }]);
+    expect((await call('GET', `/api/recaps/${gameId}`, { token })).body.poems).toHaveLength(2);
+  });
+
+  it('retries a pending archive even after the next game starts', async () => {
+    const { code, players, poemIds, gameId } = await finished();
+    const room = bindings.ROOM.get(bindings.ROOM.idFromName(code));
+    await runInDurableObject(room, (_, ctx) => {
+      ctx.storage.sql.exec('UPDATE games SET archived_at = NULL WHERE id = ?', gameId);
+    });
+    await runInDurableObject(archiveStub(), (_, ctx) => {
+      ctx.storage.sql.exec('UPDATE poems SET revealed_at = NULL WHERE id = ?', poemIds[1]!);
+    });
+    const token = players[0]!.token;
+    expect((await start(code, players[0]!)).body.phase).toBe('writing');
+    expect((await call('GET', '/api/poems', { token })).body).toEqual([]);
+    await runDurableObjectAlarm(room);
+    expect((await call('GET', '/api/poems', { token })).body).toHaveLength(2);
+  });
+
   it('keeps ended and unfinished games out of the archive and every share surface', async () => {
     const { code, players } = await party(2);
     await start(code, players[0]!);
@@ -241,13 +322,13 @@ describe('[L1-4.4]–[L1-4.6] explicit, reversible sharing', () => {
     ).toBe(404);
   });
 
-  it('offers sharing only for a completed, revealed poem', async () => {
+  it('offers sharing only after the final reading', async () => {
     const { code, players } = await party(2);
     const view = await playGame(code, players);
     const hidden = view.game!.circle!.poems[0]!.id;
     const refused = await call('POST', `/api/poems/${hidden}/share`, { token: players[0]!.token });
-    expect(refused.status).toBe(409);
-    expect(refused.body.error.code).toBe('not_revealed');
+    expect(refused.status).toBe(404);
+    expect(refused.body.error.code).toBe('poem_not_found');
     await revealAll(code, players);
     expect((await call('POST', `/api/poems/${hidden}/share`, { token: players[0]!.token })).status).toBe(201);
   });
@@ -281,12 +362,12 @@ describe('[L1-4.4]–[L1-4.6] explicit, reversible sharing', () => {
 });
 
 describe('[L1-4.8] full-session recap sharing', () => {
-  it('is offered only after every poem is revealed and is independent of per-poem links', async () => {
+  it('is offered only after every reading finishes and is independent of per-poem links', async () => {
     const { code, players } = await party(2);
     const view = await playGame(code, players);
     const gameId = view.game!.id;
     const early = await call('POST', `/api/recaps/${gameId}/share`, { token: players[0]!.token });
-    expect(early.status).toBe(409);
+    expect(early.status).toBe(404);
     const done = await revealAll(code, players);
     const poemId = done.game!.circle!.poems[0]!.id;
 

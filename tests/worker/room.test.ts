@@ -202,10 +202,12 @@ describe('[L1-2.12] late arrivals are spectators', () => {
     ).toBe(404);
     expect((await call('POST', `/api/poems/${poemId}/share`, { token: late.token })).status).toBe(404);
 
-    // After reveal, the room (spectators included) sees exactly the revealed poem.
+    // Even after the final reading, the recap is for writers only.
     await revealAll(code, players);
     const after = (await state(code, late)).body;
-    expect(after.game!.circle!.poems.every((p) => p.lines?.length === 9)).toBe(true);
+    expect(after.phase).toBe('complete');
+    expect(after.game!.circle!.poems.every((p) => p.lines === null)).toBe(true);
+    expect(JSON.stringify(after)).not.toMatch(/Poet\dr\d/);
 
     // They write normally in the next game.
     const again = await start(code, players[0]!);
@@ -378,7 +380,7 @@ describe('[L1-5.2] real-time over hibernating WebSockets, with an HTTP fallback'
 });
 
 describe('[L1-3.5] [L1-3.7] reading circle', () => {
-  it('marks reading now / up next / read, reveals in order, and lets a reveal repeat harmlessly', async () => {
+  it('requires the current reader to open and finish each turn and ignores stale retries', async () => {
     const { code, players } = await party(3);
     const view = await playGame(code, players);
     const circle = view.game!.circle!;
@@ -399,6 +401,9 @@ describe('[L1-3.5] [L1-3.7] reading circle', () => {
     expect(early.body.error.code).toBe('not_next');
 
     const first = circle.poems[0]!;
+    const finish = (player: Player, poemId: string) =>
+      call('POST', `/api/rooms/${code}/finish-reading`, { token: player.token, body: { poemId } });
+    expect((await finish(readerOf(first.id), first.id)).status).toBe(409);
     const one = await call<RoomView>('POST', `/api/rooms/${code}/reveal`, {
       token: readerOf(first.id).token,
       body: { poemId: first.id },
@@ -417,11 +422,78 @@ describe('[L1-3.5] [L1-3.7] reading circle', () => {
     });
     expect(repeat.status).toBe(200);
     expect(repeat.body.game!.circle!.poems.map((p) => p.state)).toEqual(['reading', 'next', 'waiting']);
+    expect(repeat.body.game!.circle!.canReveal).toBe(false);
+    const listener = readerOf(second.id);
+    const waiting = (await state(code, listener)).body;
+    expect(waiting.game!.circle!.canReveal).toBe(false);
+    expect(waiting.game!.circle!.nextPoemId).toBe(second.id);
+    expect(JSON.stringify(waiting)).not.toMatch(/Poet\dr\d/);
+    expect((await finish(listener, first.id)).status).toBe(403);
+    const open = (player: Player, poemId: string) =>
+      call('POST', `/api/rooms/${code}/reveal`, { token: player.token, body: { poemId } });
+    expect((await open(listener, second.id)).status).toBe(409);
+    const putAway = await finish(readerOf(first.id), first.id);
+    expect(putAway.status).toBe(200);
+    expect(JSON.stringify(putAway.body)).not.toMatch(/Poet\dr\d/);
+    expect((await open(listener, second.id)).status).toBe(200);
+    for (const retry of [await finish(readerOf(first.id), first.id), await open(readerOf(first.id), first.id)]) {
+      expect(retry.status).toBe(200);
+      expect(JSON.stringify(retry.body)).not.toMatch(/Poet\dr\d/);
+    }
+    const stillReading = (await state(code, listener)).body.game!.circle!.poems;
+    expect(stillReading.map((p) => p.lines?.length)).toEqual([undefined, 9, undefined]);
 
     const done = await revealAll(code, players);
     expect(done.phase).toBe('complete');
-    expect(done.game!.circle!.poems.map((p) => p.state)).toEqual(['read', 'read', 'reading']);
+    expect(done.game!.circle!.poems.map((p) => p.state)).toEqual(['read', 'read', 'read']);
+    expect(done.game!.circle!.poems.every((p) => p.lines?.length === 9)).toBe(true);
     expect(done.game!.circle!.nextPoemId).toBeNull();
+  });
+
+  it('keeps verse off listener and spectator sockets, including reconnects and the last open turn', async () => {
+    const { code, players } = await party(2);
+    const game = (await playGame(code, players)).game!;
+    const first = game.circle!.poems[0]!;
+    const last = game.circle!.poems[1]!;
+    const reader = players.find((p) => p.name === first.readerName)!;
+    const listener = players.find((p) => p !== reader)!;
+    const spectator = await guest('Audience');
+    const path = `/api/rooms/${code}`;
+    await call('POST', path + '/join', { token: spectator.token, body: { penName: spectator.name, emblem: 'arch' } });
+    const a = await socket(code, reader);
+    const b = await socket(code, listener);
+    const c = await socket(code, spectator);
+    const turn = (p: Player, action: string, poemId: string) =>
+      call('POST', `${path}/${action}`, { token: p.token, body: { poemId } });
+    try {
+      expect((await turn(reader, 'reveal', first.id)).status).toBe(200);
+      await settle();
+      expect(a.messages.at(-1)!.game!.circle!.poems[0]!.lines).toHaveLength(9);
+      expect(b.messages.at(-1)!.game!.circle!.poems[0]!.state).toBe('reading');
+      expect(JSON.stringify(b.messages)).not.toMatch(/Poet\dr\d/);
+      expect((await turn(spectator, 'finish-reading', first.id)).status).toBe(403);
+      await evictDurableObject(roomStub(code));
+      expect((await state(code, reader)).body.game!.circle!.poems[0]!.lines).toHaveLength(9);
+      expect(JSON.stringify((await state(code, listener)).body)).not.toMatch(/Poet\dr\d/);
+      expect((await turn(reader, 'finish-reading', first.id)).status).toBe(200);
+      expect((await turn(listener, 'reveal', last.id)).status).toBe(200);
+      await settle();
+      const listening = a.messages.at(-1)!;
+      expect(listening.phase).toBe('reading');
+      expect(listening.game!.circle!.nextPoemId).toBeNull();
+      expect(listening.game!.circle!.poems.map((p) => p.state)).toEqual(['read', 'reading']);
+      expect(JSON.stringify(listening)).not.toMatch(/Poet\dr\d/);
+      expect(b.messages.at(-1)!.game!.circle!.poems.map((p) => p.lines?.length)).toEqual([undefined, 9]);
+      expect((await start(code, players[0]!)).status).toBe(409);
+      expect((await turn(listener, 'finish-reading', last.id)).body.phase).toBe('complete');
+      expect((await turn(listener, 'finish-reading', last.id)).body.phase).toBe('complete');
+      await settle();
+      expect(a.messages.at(-1)!.game!.circle!.poems.map((p) => p.lines?.length)).toEqual([9, 9]);
+      expect(c.messages.at(-1)!.phase).toBe('complete');
+      expect(JSON.stringify(c.messages)).not.toMatch(/Poet\dr\d/);
+    } finally {
+      for (const { ws } of [a, b, c]) ws.close(1000, 'done');
+    }
   });
 
   it('gives the assigned reader authority while present and lets a participant step in when they are absent', async () => {
@@ -443,6 +515,39 @@ describe('[L1-3.5] [L1-3.7] reading circle', () => {
     expect(stepIn.body.game!.circle!.canReveal).toBe(true);
     const revealed = await call('POST', `/api/rooms/${code}/reveal`, { token: other.token, body: { poemId: next } });
     expect(revealed.status).toBe(200);
+    expect(revealed.body.game.circle.poems[0]).toMatchObject({ readerName: other.name, readerIsYou: true });
+    expect(revealed.body.game.circle.poems[0].lines).toHaveLength(9);
+  });
+
+  it('lets exactly one writer take over a reading after the reconnect grace period', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { code, players } = await party(3);
+    const poem = (await playGame(code, players)).game!.circle!.poems[0]!;
+    const original = players.find((p) => p.name === poem.readerName)!;
+    const others = players.filter((p) => p !== original);
+    const open = (p: Player) =>
+      call('POST', `/api/rooms/${code}/reveal`, { token: p.token, body: { poemId: poem.id } });
+    expect((await open(original)).status).toBe(200);
+    vi.setSystemTime(Date.now() + LEASE_MS + 1);
+    expect((await open(others[0]!)).status).toBe(403);
+    vi.setSystemTime(Date.now() + GRACE_MS + 1);
+    const attempts = await Promise.all(others.map(open));
+    expect(attempts.map((r) => r.status).sort()).toEqual([200, 403]);
+    const winner = others[attempts.findIndex((r) => r.status === 200)]!;
+    for (const p of players) {
+      const circle = (await state(code, p)).body.game!.circle!;
+      expect(circle.poems[0]!.readerName).toBe(winner.name);
+      expect(circle.poems[0]!.readerIsYou).toBe(p === winner);
+      expect(Boolean(circle.poems[0]!.lines)).toBe(p === winner);
+      expect(circle.canReveal).toBe(false);
+    }
+    const finish = (p: Player) =>
+      call('POST', `/api/rooms/${code}/finish-reading`, { token: p.token, body: { poemId: poem.id } });
+    expect((await finish(original)).status).toBe(403);
+    expect((await finish(winner)).status).toBe(200);
+    const done = await revealAll(code, players);
+    const recap = await call('GET', `/api/recaps/${done.game!.id}`, { token: original.token });
+    expect(recap.body.poems[0].readerName).toBe(winner.name);
   });
 
   it('highlights the most-hearted poem at the recap, ties by poem order, nothing with no hearts', async () => {
