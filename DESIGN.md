@@ -70,7 +70,7 @@
   the scannable invitation with the roster, the courier or pencil with a
   single writing slip, and the reading order with the revealed poem.
 - **[D1-4.5]** On a phone, keep Start game above the growing roster and
-  the reader and handoff above the poem. Keep the full order below it.
+  the reader above the verse and Done reading after it. Keep the full order below it.
   Use left-aligned verse at least 20px with short bylines beside the line.
   Wrap bylines under long lines. Never shrink the verse to fit.
 
@@ -79,15 +79,19 @@
 - **[D1-5.1]** Let the invitation explain writing and reading in a sentence.
   Keep the game clear of narration. Use a short optional gesture hint.
 - **[D1-5.2]** Keep Pen name, Emblem, New room, Room code, Join, Share invite,
-  Start game, Passed to you, Pass it on, Line passed, Play the poem,
-  Next poem and Play again. Keep sharing disclosures at the point of action.
+  Start game, Passed to you, Pass it on, Line passed, Read aloud,
+  Done reading and Play again. Keep sharing disclosures at the point of action.
 
 ## [D1-6] Motion and sound
 
 - **[D1-6.1]** The arrow follows the finger. A sent slip folds away.
   Tilt the nine numbered tickets and fill them as each line lands. Use a
-  short paper rustle and tuned marimba. During optional poem playback,
-  highlight one line at a time without ever concealing the rest of the poem.
+  soft paper rustle and wooden impact. Give presses, choices, writing,
+  corrections and releases their own near-field sound. Keep movement
+  responsive, quiet and varied. Leave space for a real voice.
+- **[D1-6.4]** The listener sees a name and an invitation to look up.
+  The reader sees the verse with one clear way to finish below it. Keep
+  all collecting and sharing controls out of the performance.
 - **[D1-6.2]** Use tap, micro and screen timing from the tokens. Animate
   transform, opacity and color. Never block input or loop motion at rest.
 - **[D1-6.3]** Reduced motion keeps the complete static artwork with instant

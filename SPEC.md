@@ -105,8 +105,8 @@ Criteria:
 
 1. WHEN a round is assigned, THE SYSTEM SHALL show a writer only the
    preceding line and the word count for that round.
-2. WHEN nine rounds complete, THE SYSTEM SHALL reveal each poem's nine
-   lines together.
+2. WHEN nine rounds complete, THE SYSTEM SHALL give one reader at a time
+   their nine lines to read aloud.
 3. IF a player reconnects mid-game, THEN THE SYSTEM SHALL restore their
    seat without duplicating a contribution.
 
@@ -143,14 +143,12 @@ Detailed acceptance:
   game rather than gaining a retroactive assignment or blocking progress. They
   join normally in the next game. Spectators cannot submit, manage artifacts,
   reveal a private assigned poem or see unrevealed poem previews.
-- Completion enters a reading circle with assigned readers and reading order.
-  Opening a poem shows all nine lines together with bylines, not a line-by-line
-  animation or a different poem. Other room members see it after reveal.
-  The order marks reading now, up next and read, and supports replaying poems.
-  The assigned reader has reveal authority; if absent, a present host or eligible
-  participant can step in. Participants can read their completed poems in the
-  archive without depending on live presence. Repeating reveal is harmless.
-- After all poems are revealed, the session recap offers replay, play again,
+- During the reading circle only the active reader can see their nine lines
+  and bylines. Listeners see the reader's name. Hold back every other poem,
+  previous and next, from the room and archive until all readings finish.
+  A present writer may take over an absent reader's turn. Repeated requests
+  are harmless and the current reader alone can finish the turn.
+- After all readers finish, the private writer recap offers replay, play again,
   back to lobby and exit. Current members can start another game from completion
   or return to the same invitation's lobby; the next game does not overwrite
   the prior poems. A host can explicitly end a stalled active game, returning
@@ -165,8 +163,8 @@ Detailed acceptance:
   primary actions and scrollable content reachable with a virtual keyboard or
   enlarged text. Color mode can follow the system or an explicit light/dark
   choice. Reduced motion removes movement; nothing depends on it.
-- Sound is available for deliberate activation and confirmed results, not hover,
-  typing, disabled controls or repeated held-key events. It waits for a trusted
+- Use quiet, varied tactile cues for gestures, selection, editing and results.
+  Ignore disabled controls, background activity and held-key repeats. It waits for a trusted
   interaction rather than playing on page load. Muting suppresses future sound;
   the explicit preference persists and synchronizes with same-origin tabs. Reduced motion does not itself mute sound. Sound and visual
   celebration never substitute for visible success or error feedback.
@@ -225,7 +223,7 @@ Detailed acceptance:
   can retain that copy outside Linejam.
 - A poem is private by default, including older poems with no publication choice.
   Share controls disclose that anyone with the link can read it. A participant
-  can share only a completed, revealed poem. A fresh poem-share attempt issues
+  can share only a completed poem after the last reading. A fresh poem-share attempt issues
   an unpredictable pending link, which exposes no text before successful copy
   or native-share completion. Cancellation, clipboard failure or timeout leaves
   that attempt inactive. Pending attempts expire after 30 seconds; late or stale
@@ -238,7 +236,7 @@ Detailed acceptance:
   Revocation stops future service reads, not already fetched copies or caches.
 - A full-session recap lists its poems, readers, poet count and replay controls.
   Public recap sharing is a separate explicit choice available only after all
-  poems are revealed. It publishes the complete recap to anyone with its link;
+  readers have finished. It publishes the complete recap to anyone with its link;
   it does not require enabling each poem's individual share link. Revoking the
   recap does not implicitly revoke an independently published poem, or vice versa.
   Like a poem link, a recap link becomes public only after the copy or native

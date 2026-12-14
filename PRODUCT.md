@@ -5,7 +5,7 @@
 Linejam ([linejam.mistystep.io](https://linejam.mistystep.io/)) is a
 phone-first pass-the-poem party game for two to eight friends together in the
 same room: each person writes one line while seeing only the line before it,
-then the room reads the finished poems aloud. It needs no install and no
+then each reader performs a poem aloud while everyone else listens. It needs no install and no
 account, and it has no ads, no AI-generated lines and no competitive player
 rankings.
 
@@ -33,7 +33,7 @@ rankings.
 - **Spectator:** a room member who arrived after the game started.
 - **Pen name and emblem:** how a person appears to the room (the emblem is the
   player's avatar); never a credential.
-- **Reading circle:** the ordered reveal of complete poems with assigned readers.
+- **Reading circle:** one person reading aloud at a time. Only that reader sees the verse.
 
 ---
 
@@ -152,20 +152,20 @@ rankings.
 
 ### Reveal and reading circle
 
-- **[L1-3.5]** Completion opens a reading circle with an assigned reader and a
-  reading order. Each entry is marked `reading now`, `up next` or `read`, and
-  the room announces the next reader. On a phone the current reader, the
-  next turn and the poem take priority over the full reading order.
-- **[L1-3.6]** Opening a poem shows the whole nine-line poem together, cleanly,
-  with write-time bylines on every line. There is no forced line-by-line
-  trickle or entrance flourish that withholds lines; any opening transition
-  respects `prefers-reduced-motion` (`[L1-7.4]`). A line keeps the pen name used
-  when it was written.
-- **[L1-3.7]** The assigned reader has reveal authority. If that reader is absent,
-  a present host or eligible participant can step in. Repeating a reveal is
-  harmless.
-- **[L1-3.8]** After all poems are revealed, the recap offers replay, play again
-  and back to lobby. A new game never overwrites earlier poems.
+- **[L1-3.5]** Each assigned reader opens their poem and reads it aloud.
+  Everyone else sees who to listen to. No other person receives the poem,
+  a preview or a replay in a room response, socket frame, archive, favorite,
+  export or shared link during the reading circle.
+- **[L1-3.6]** Show the reader all nine lines together with write-time bylines.
+  Let the reader set the pace. Only their explicit Done reading action puts
+  away this poem and offers the next. The final reader also finishes explicitly.
+- **[L1-3.7]** A returning reader resumes their turn. If they are absent,
+  an eligible writer can take over. There is one reader at a time, including
+  after a takeover. Repeating an open or finish never advances a later turn.
+- **[L1-3.8]** Once the last reader finishes, writers get their private
+  recap, archive, replay, hearts, print and optional sharing. Spectators
+  never receive verse through the room. Play again and Back to lobby leave
+  earlier poems intact.
 - **[L1-3.9]** Appreciation is poem-level only: a personal heart on a whole poem.
   There are no per-line reactions, per-line rankings or player leaderboards. The
   recap may highlight the most-hearted poem, with ties broken by poem order and
@@ -188,7 +188,7 @@ rankings.
 - **[L1-4.3]** Saving a favorite, copying text and exporting an image are private
   actions that never change public visibility.
 - **[L1-4.4]** Publishing a share link is a separate, explicit action available
-  only for a completed, revealed poem. The control discloses
+  only after the last reading. The control discloses
   `"Anyone with this link can read this poem"` before publication.
 - **[L1-4.5]** A share link becomes public only after the copy or native share
   completes; cancellation, clipboard failure or a 30-second timeout leaves it
@@ -199,7 +199,7 @@ rankings.
   decision as the poem itself; a private poem resolves to a not-found page and
   never leaks a line through metadata.
 - **[L1-4.8]** Publishing a full-session recap is its own explicit choice, offered
-  only after every poem is revealed, and is independent of per-poem links.
+  only after the last reading, and is independent of per-poem links.
 - **[L1-4.9]** Retention is bounded: private completed work becomes eligible for
   cleanup after 90 days and abandoned work after 7 days; public or favorited
   poems are protected while that protection applies, with a 30-day grace period
@@ -291,21 +291,16 @@ rankings.
   closes them.
 - **[L1-7.8]** Light, Dark and System color modes are available; System follows the
   OS and the explicit choice persists.
-- **[L1-7.9]** Optional Cuelume / WebAudio cues play only after a trusted user
-  gesture, on deliberate actions and confirmed results. Only the writer's
-  device sounds a newly accepted line. Its pitch follows the word count.
-  Repeated receipts stay silent. A muted preference
-  persists. Sound never replaces visible feedback, and unavailable audio never
-  blocks play.
+- **[L1-7.9]** Give deliberate gestures and confirmed results small tactile
+  sounds. Paper, pencil, wood and ink have distinct textures and slight
+  natural variation. Sound follows a hand, never plays the poem or fills
+  a silence. No typing recital, remote chatter, background or duplicate cues.
+  A persistent mute works across tabs. Never depend on audio to play.
 - **[L1-7.10]** A writer can tap Pass it on, press Enter or flick the arrow
   right to send the same line. A short drag returns the slip to rest. Only a
   confirmed pass earns the folded letter and the paper and marimba cue.
-- **[L1-7.11]** Writers can play a revealed poem as a short instrumental piece
-  in the reading circle or from their own archive. Each line lights up with
-  its note. The word count shapes the melody, the writer and words shape the
-  reply, and punctuation makes space. Playback is local and opt-in. Stop,
-  mute, changing the poem or leaving the screen ends it. A saved print carries
-  the courier, all nine lines and the names as written.
+- **[L1-7.11]** A saved print carries the courier, all nine lines and
+  the names as written. The performance belongs to the humans in the room.
 
 ## [L1-8] Production observability and automated incident triage
 
