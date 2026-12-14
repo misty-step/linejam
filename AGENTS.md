@@ -15,7 +15,7 @@ decisions in flight; historical issues are context, not an automatic queue.
 
 ## Authority
 
-- State the goal, files/systems in scope, and live authority before mutation.
+- State the goal and systems in scope before making changes.
 - Preserve user work: inspect `git status`, never overwrite unrelated changes,
   and never use destructive Git commands.
 - Never edit `PRODUCT.md`, `DESIGN.md` or `folio/assets/**` as part of an
@@ -51,14 +51,12 @@ or any request to another origin from the browser. The generated files in
 
 ## Authority boundaries
 
-- Read-only investigation, focused checks, and requested worktree edits are
-  local actions. External writes need task or operator authority.
 - Start long-running processes only when commissioned, with a named shutdown
   and monitoring owner.
-- Production deploys, secret changes, the legacy data import, enabling
-  retention deletion, and removing the sealed `LinejamBackend` class each need
-  explicit authority for that operation (`docs/operations.md`). A configured
-  target or flag does not grant it.
+- Follow the Spellbook Constitution for verified releases. Deploy and verify
+  the live revision and player journey per `docs/operations.md`.
+- Secret changes, the legacy import, enabling retention deletion and removing
+  the sealed `LinejamBackend` class still require explicit authority.
 - Never expose credentials or value-bearing environment listings. A guest
   token is a credential, including CLI output on stderr.
 
@@ -67,8 +65,9 @@ or any request to another origin from the browser. The generated files in
 - `GUEST_TOKEN_SECRET` signs every guest credential. Keep its production value
   stable; rotating it logs every guest out of their seats and archive.
 - An accepted line is immutable; retries return the stored line.
-- Hidden poem text never leaves `RoomDO`: views carry lines only after reveal,
-  and a writer's assignment carries only the immediately preceding line.
+- A writer's assignment carries only the immediately preceding line.
+  During readings, only the current reader receives their verse. Release
+  the private recap to all writers after the last reader finishes.
 - A poem is private until a share link is confirmed, and private again when it
   is revoked. An identifier alone never authorizes a read.
 - The `LinejamBackend` export and its `linejam-backend-v1` migration tag stay
@@ -86,9 +85,8 @@ CLI/MCP behavior is not proof of the rendered player experience.
 
 Before handoff, adversarially review the diff for stale claims, authority
 ambiguity, accidental scope, secret exposure, and safety regressions. Record
-exact commands, exercised surfaces, and unverified risk. Review, merge, deploy,
-monitor, and production verification are distinct operations, each requiring
-its own authorized scope. Run `upkeep where <task-kind>` before dispatching.
+exact commands, exercised surfaces, and unverified risk.
+Run `upkeep where <task-kind>` before dispatching.
 
 ## No fallbacks
 

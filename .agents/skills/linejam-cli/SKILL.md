@@ -14,8 +14,8 @@ pnpm cli room create Ada
 pnpm mcp                                   # stdio MCP server
 ```
 
-Check `LINEJAM_URL` before writing. Use local `pnpm dev` freely. Remote writes
-need explicit authority for the operation and target, including production.
+Check `LINEJAM_URL` before writing. Use a fresh test room for a verified
+release's live check. Keep unrelated writes within their authorized scope.
 
 Use `LINEJAM_GUEST_TOKEN` for credentials. Keep private verse, assignments
 and tokens out of shared logs and messages. `room create`, `room join` and

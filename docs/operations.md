@@ -1,7 +1,8 @@
 # Operations
 
-Nothing here is run by `pnpm verify`. Each operation below changes a live
-system and needs its own explicit authority.
+`pnpm verify` runs locally. Verified production releases and their live
+checks need no separate approval under the Spellbook Constitution.
+Secret changes, data imports and destructive operations stay separately gated.
 
 ## Secrets and variables
 
