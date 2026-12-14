@@ -258,13 +258,10 @@ rankings.
 
 ### Visual identity authority
 
-- **[L1-7.1]** The locked visual identity is **Contemporary Warm Salon / Tactile
-  Stationery**. [`DESIGN.md`](DESIGN.md) owns it — typography, palette, color
+- **[L1-7.1]** The locked visual identity is **Paper Parade**. [`DESIGN.md`](DESIGN.md) owns it — typography, palette, color
   modes, cast emblems, motion and component craft — together with the canonical
   files under `folio/assets/`, whose exact bytes are pinned by the SHA-256
-  manifest [`folio/assets/checksums.json`](folio/assets/checksums.json). This
-  explicitly supersedes the lavender / DynaPuff identity freeze recorded in
-  legacy `project.md`.
+  manifest [`folio/assets/checksums.json`](folio/assets/checksums.json).
 
 ### Zero narrator copy
 
@@ -300,6 +297,15 @@ rankings.
   Repeated receipts stay silent. A muted preference
   persists. Sound never replaces visible feedback, and unavailable audio never
   blocks play.
+- **[L1-7.10]** A writer can tap Pass it on, press Enter or flick the arrow
+  right to send the same line. A short drag returns the slip to rest. Only a
+  confirmed pass earns the folded letter and the paper and marimba cue.
+- **[L1-7.11]** Writers can play a revealed poem as a short instrumental piece
+  in the reading circle or from their own archive. Each line lights up with
+  its note. The word count shapes the melody, the writer and words shape the
+  reply, and punctuation makes space. Playback is local and opt-in. Stop,
+  mute, changing the poem or leaving the screen ends it. A saved print carries
+  the courier, all nine lines and the names as written.
 
 ## [L1-8] Production observability and automated incident triage
 
