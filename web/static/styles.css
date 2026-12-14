@@ -1466,9 +1466,9 @@ label {
     font-size: 36px;
   }
   .rail .courier {
-    width: 76px;
+    width: 72px;
     position: absolute;
-    top: 16px;
+    top: 20px;
     right: 16px;
   }
   .rail .label {
@@ -1684,6 +1684,14 @@ label {
       'actions poem';
     grid-template-rows: auto 1fr;
     row-gap: 20px;
+  }
+
+  .spread-reveal:not(:has(.poem-sheet)) {
+    grid-template-columns: minmax(0, 380px);
+    grid-template-areas:
+      'rail'
+      'actions';
+    justify-content: center;
   }
 
   .spread-reveal .rail {
