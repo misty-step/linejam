@@ -4,6 +4,8 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+packageExtensionsChecksum: sha256-0UekjfXDUPg4Es8yYWw19X9mAbGGtCXC466oDh9YlqY=
+
 importers:
 
   .:
@@ -14,15 +16,9 @@ importers:
       '@cloudflare/workers-types':
         specifier: ^5.20261127.1
         version: 5.20261127.1
-      '@fontsource-variable/dm-sans':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource-variable/fraunces':
-        specifier: ^5.3.2
-        version: 5.3.2
-      '@fontsource/lilita-one':
-        specifier: ^5.3.1
-        version: 5.3.1
+      '@misty-step/manaburn':
+        specifier: https://codeload.github.com/misty-step/manaburn/tar.gz/c5283563b16f080d38657c6ca93fcd95cc03c8ea
+        version: https://codeload.github.com/misty-step/manaburn/tar.gz/c5283563b16f080d38657c6ca93fcd95cc03c8ea
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -32,6 +28,9 @@ importers:
       jsqr:
         specifier: ^1.4.0
         version: 1.4.0
+      parlor:
+        specifier: https://codeload.github.com/misty-step/parlor/tar.gz/ee41258a88013a9f189e53679ce1d57cdace1f1b
+        version: https://codeload.github.com/misty-step/parlor/tar.gz/ee41258a88013a9f189e53679ce1d57cdace1f1b
       playwright:
         specifier: ^1.65.1
         version: 1.65.1
@@ -281,15 +280,6 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@fontsource-variable/dm-sans@5.3.1':
-    resolution: {integrity: sha512-0BcrkzE8zG/6tShi1iXIZ2HXRflTtgtKICxRGOOls/+oxrOhDRbDGdmHvRIe4DY6XcDVP6fukIQJGBSmNEygeg==}
-
-  '@fontsource-variable/fraunces@5.3.2':
-    resolution: {integrity: sha512-OGyiJOTaae2Wf6PO26LGuXTAgZTV11gb0vqs+F6xpmk5OkUvnCArlIT//2yV78XgYGvrgDPUJzC4Gq9jdso7DQ==}
-
-  '@fontsource/lilita-one@5.3.1':
-    resolution: {integrity: sha512-L/RE6BZiqJt75wu6A4a2Np1FONioWxEONPS1n67PuhusLZb5RnHZww9rog+IlVC4WLDmlMp6PZBKvcoPgrpuVA==}
-
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
     engines: {node: '>=18'}
@@ -465,6 +455,10 @@ packages:
   '@jridgewell/trace-mapping@0.3.9':
     resolution: {integrity: sha512-3Belt6tdc8bPgAtbcmdtNJlirVoTmEb5e2gC94PnkwEW9jI6CAHUeoG85tjWP5WquqfavoMtMwiG4P926ZKKuQ==}
 
+  '@misty-step/manaburn@https://codeload.github.com/misty-step/manaburn/tar.gz/c5283563b16f080d38657c6ca93fcd95cc03c8ea':
+    resolution: {gitHosted: true, integrity: sha512-0OTSL+4xYI2NVErLJa+MPfjn6EuJaz5HZJL6NmRAlVgtGnx9+1IHLayaPmkE1fM016G2q7PDwudLJQr4zSkXGA==, tarball: https://codeload.github.com/misty-step/manaburn/tar.gz/c5283563b16f080d38657c6ca93fcd95cc03c8ea}
+    version: 0.2.0
+
   '@oxc-project/types@0.160.0':
     resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
 
@@ -587,6 +581,9 @@ packages:
 
   '@speed-highlight/core@1.2.24':
     resolution: {integrity: sha512-qeW2e1l78afw8VhRPfPQ1Gjj+KU5XFQ/OFV5ti6eTa9bruO7mJyZtA4vw0ofqmA3tKCkROE9xLk3VZoeRc98nw==}
+
+  '@standard-schema/spec@1.1.0':
+    resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
 
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
@@ -806,6 +803,9 @@ packages:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
     engines: {node: '>= 0.4'}
 
+  effect@3.22.1:
+    resolution: {integrity: sha512-TNoXushmPOBAjJlthF5d2QwnX2xBPEtcNJr5XKNKbRLbDvBcOYkXlYDfvGfSA0zriwLFuCll5MDtNMAdZL17PQ==}
+
   error-stack-parser-es@1.0.5:
     resolution: {integrity: sha512-5qucVt2XcuGMcEGgWI7i+yZpmpByQ8J1lHhcL7PwqCwu9FPP3VUXzT4ltHe5i2z9dePwEHcDVOAfSnHsOlCXRA==}
 
@@ -843,6 +843,10 @@ packages:
   expect-type@1.4.0:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
     engines: {node: '>=12.0.0'}
+
+  fast-check@3.23.2:
+    resolution: {integrity: sha512-h5+1OzzfCC3Ef7VbtKdcv7zsstUQwUDlYpUTvjeUsJAssPgLn7QzbboPtL5ro04Mq0rPOsMzl7q5hIbRs2wD1A==}
+    engines: {node: '>=8.0.0'}
 
   fdir@6.5.0:
     resolution: {integrity: sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg==}
@@ -1036,6 +1040,11 @@ packages:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
 
+  parlor@https://codeload.github.com/misty-step/parlor/tar.gz/ee41258a88013a9f189e53679ce1d57cdace1f1b:
+    resolution: {gitHosted: true, integrity: sha512-TWHpOdBnVxUosV+RgT5jgiFKnsYKZoLgPXoyG4eHo+pDWDs9qBW245c1OhzBPDQ3SbydiYJ6/XJWemOMMvNQbA==, tarball: https://codeload.github.com/misty-step/parlor/tar.gz/ee41258a88013a9f189e53679ce1d57cdace1f1b}
+    version: 1.2.0
+    engines: {node: '>=22.12.0', pnpm: '>=11.0.0'}
+
   path-to-regexp@6.3.0:
     resolution: {integrity: sha512-Yhpw4T9C6hPpgPeA28us07OJeqZ5EzQTkbfwuhsUg0c237RomFoETJgmp2sa3F/41gfLE6G5cqcYwznmeEeOlQ==}
 
@@ -1071,6 +1080,9 @@ packages:
     resolution: {integrity: sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==}
     engines: {node: '>=14'}
     hasBin: true
+
+  pure-rand@6.1.0:
+    resolution: {integrity: sha512-bVWawvoZoBYpp6yIoQtQXHZjmz35RSVHnUOTefl8Vcjr8snTPY1wnpSPMWekcFwbxI6gtmT7rSYPFvz71ldiOA==}
 
   qrcode-generator@2.0.4:
     resolution: {integrity: sha512-mZSiP6RnbHl4xL2Ap5HfkjLnmxfKcPWpWe/c+5XxCuetEenqmNFf1FH/ftXPCtFG5/TDobjsjz6sSNL0Sr8Z9g==}
@@ -1412,12 +1424,6 @@ snapshots:
   '@esbuild/win32-x64@0.28.2':
     optional: true
 
-  '@fontsource-variable/dm-sans@5.3.1': {}
-
-  '@fontsource-variable/fraunces@5.3.2': {}
-
-  '@fontsource/lilita-one@5.3.1': {}
-
   '@img/colour@1.1.0': {}
 
   '@img/sharp-darwin-arm64@0.35.5':
@@ -1538,6 +1544,8 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.3
       '@jridgewell/sourcemap-codec': 1.6.0
 
+  '@misty-step/manaburn@https://codeload.github.com/misty-step/manaburn/tar.gz/c5283563b16f080d38657c6ca93fcd95cc03c8ea': {}
+
   '@oxc-project/types@0.160.0': {}
 
   '@poppinss/colors@4.1.6':
@@ -1607,6 +1615,8 @@ snapshots:
   '@sindresorhus/is@7.2.0': {}
 
   '@speed-highlight/core@1.2.24': {}
+
+  '@standard-schema/spec@1.1.0': {}
 
   '@types/chai@5.2.3':
     dependencies:
@@ -1762,6 +1772,11 @@ snapshots:
       es-errors: 1.3.0
       gopd: 1.2.0
 
+  effect@3.22.1:
+    dependencies:
+      '@standard-schema/spec': 1.1.0
+      fast-check: 3.23.2
+
   error-stack-parser-es@1.0.5: {}
 
   es-define-property@1.0.1: {}
@@ -1817,6 +1832,10 @@ snapshots:
   event-target-shim@5.0.1: {}
 
   expect-type@1.4.0: {}
+
+  fast-check@3.23.2:
+    dependencies:
+      pure-rand: 6.1.0
 
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
@@ -1969,6 +1988,10 @@ snapshots:
 
   obug@3.0.0: {}
 
+  parlor@https://codeload.github.com/misty-step/parlor/tar.gz/ee41258a88013a9f189e53679ce1d57cdace1f1b:
+    dependencies:
+      effect: 3.22.1
+
   path-to-regexp@6.3.0: {}
 
   pathe@2.0.3: {}
@@ -1992,6 +2015,8 @@ snapshots:
       source-map-js: 1.2.4
 
   prettier@3.10.1: {}
+
+  pure-rand@6.1.0: {}
 
   qrcode-generator@2.0.4: {}
 

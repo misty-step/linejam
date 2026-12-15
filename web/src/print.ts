@@ -33,16 +33,17 @@ export async function saveImage(poem: Pick<PoemView, 'lines'>): Promise<void> {
   const css = getComputedStyle(document.documentElement);
   const token = (name: string) => css.getPropertyValue(name).trim();
   const title = `400 92px ${token('--font-display')}`;
-  const verse = `450 52px ${token('--font-serif')}`;
-  const credit = `650 27px ${token('--font-sans')}`;
+  const verse = `400 52px ${token('--font-serif')}`;
+  const credit = `500 27px ${token('--font-sans')}`;
   const art = new Image();
   const svg = FOLIO_SVG['paper-reveal']!.replace('<svg ', '<svg width="1134" height="672" ');
   art.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   await Promise.all([
     art.decode(),
-    document.fonts.load(title, 'Linejam!'),
+    document.fonts.load(title, 'Line'),
+    document.fonts.load('italic ' + title, 'jam'),
     document.fonts.load(verse, poem.lines.map((line) => line.text).join('')),
-    document.fonts.load(credit, 'PAPER PARADE' + poem.lines.map((line) => line.by).join('')),
+    document.fonts.load(credit, 'NINE LINES' + poem.lines.map((line) => line.by).join('')),
   ]);
 
   const canvas = document.createElement('canvas');
@@ -68,17 +69,18 @@ export async function saveImage(poem: Pick<PoemView, 'lines'>): Promise<void> {
   const red = token('--heart');
   ctx.save();
   ctx.translate(margin, 134);
-  ctx.rotate(-0.055);
   ctx.font = title;
   ctx.fillStyle = ink;
   ctx.fillText('Line', 0, 0);
   ctx.fillStyle = token('--print');
-  ctx.fillText('jam!', ctx.measureText('Line').width, 0);
+  const wordmarkWidth = ctx.measureText('Line').width;
+  ctx.font = 'italic ' + title;
+  ctx.fillText('jam', wordmarkWidth, 0);
   ctx.restore();
   ctx.font = credit;
   ctx.fillStyle = red;
   ctx.textAlign = 'right';
-  ctx.fillText('PAPER PARADE', width - margin, 110);
+  ctx.fillText('NINE LINES', width - margin, 110);
   ctx.drawImage(art, (width - 567) / 2, 160, 567, 336);
 
   let y = 584;

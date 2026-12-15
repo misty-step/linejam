@@ -633,6 +633,28 @@ describe('[L1-2.15] [L1-3.8] ending, replaying and closing', () => {
     expect((await state(code, players[1]!)).body.phase).toBe('closed');
   });
 
+  it('keeps host order and a playable deal after persistent seat ids exceed the Parlor table size', async () => {
+    const { code, players } = await party(2);
+    let host = players[0]!;
+    let successor = players[1]!;
+    for (let i = 0; i < 13; i++) {
+      const newcomer = await guest('Poet' + i);
+      const joined = await call('POST', `/api/rooms/${code}/join`, {
+        token: newcomer.token,
+        body: { penName: newcomer.name, emblem: 'arch' },
+      });
+      expect(joined.status).toBe(200);
+      expect((await call('POST', `/api/rooms/${code}/leave`, { token: host.token })).status).toBe(200);
+      expect((await state(code, successor)).body.you.isHost).toBe(true);
+      host = successor;
+      successor = newcomer;
+    }
+    expect((await state(code, host)).body.you.seat).toBeGreaterThan(12);
+    const match = await start(code, host);
+    expect(match.body.game!.writers.map((w) => w.penName).sort()).toEqual([host.name, successor.name].sort());
+    await playRound(code, [host, successor], 0);
+  });
+
   it('frees the seat when a player leaves the lobby', async () => {
     const { code, players } = await party(3);
     expect((await call('POST', `/api/rooms/${code}/leave`, { token: players[2]!.token })).status).toBe(200);

@@ -42,11 +42,10 @@ function menu(state: State): string {
   return `<div class="menu" role="menu" aria-label="Room options">${items.join('')}</div>`;
 }
 
-const wordmark = 'Line<span>jam!</span>';
+const wordmark = 'Line<span>jam</span>';
 
 function illustration(stage: 'cover' | 'write' | 'pass' | 'reveal'): string {
-  if (stage === 'write') return `<span class="courier art-write" aria-hidden="true">${FOLIO_SVG['paper-write']}</span>`;
-  return `<img src="/folio/paper-${stage}.svg" width="540" height="320" alt="" class="courier art-${stage}" data-key="${stage}" />`;
+  return `<span class="courier art-${stage}" aria-hidden="true" data-key="${stage}">${FOLIO_SVG['paper-' + stage]}</span>`;
 }
 
 function topbar(state: State): string {
@@ -83,15 +82,15 @@ function landing(state: State): string {
   ).join('');
   return `<main class="screen landing" data-key="landing">
     <div class="spread spread-landing">
-      <div class="poster" aria-hidden="true">
-        <div class="display">${wordmark}</div>
+      <div class="poster">
+        <div class="welcome">
+          <h1 class="display">Pass the <span>poem.</span></h1>
+          <p>Write one line. See only the one before it. After nine rounds, take turns reading aloud.</p>
+        </div>
         ${illustration('cover')}
+        <p class="edition">2–8 writers<span aria-hidden="true">/</span>9 rounds</p>
       </div>
       <section class="sheet col-actions" aria-label="Rooms">
-        <div class="welcome">
-          <h1>Pass the poem!</h1>
-          <p>Write a line, fold it away, pass it on. After nine rounds, take turns reading aloud.</p>
-        </div>
         <div class="field${nudge(state, 'penName')}">
           <label for="pen-name">Pen name</label>
           <input id="pen-name" class="input" type="text" name="penName" placeholder="Your name" value="${esc(state.penName)}" maxlength="40" autocomplete="nickname" autocapitalize="words" spellcheck="false" ${code ? 'form="join" enterkeyhint="go"' : 'enterkeyhint="done"'} data-input="pen-name" aria-invalid="${Boolean(state.errors.penName)}" aria-describedby="pen-name-error" />

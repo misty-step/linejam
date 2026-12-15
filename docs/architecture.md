@@ -30,6 +30,17 @@ MCP ─────┘   (src/worker.ts)     └─ ArchiveDO (one, SQLite)
 
 ## Rooms
 
+The Worker bundles Parlor’s core directly from the pinned release source.
+The package extension supplies the core package’s Effect dependency because
+the archive root is a workspace. Changes to the pin and dependency travel together.
+The browser bundles only Parlor’s wake lock, which can fail without affecting play.
+The browser and CLI retain their lightweight code input checks.
+
+Parlor calls the room’s atomic create to reserve a code. RoomDO supplies current
+socket and lease facts for host succession and the eligible roster. It projects
+monotonic seats into dense indices for Parlor, then shuffles the frozen writers
+for the poetry deal. Storage, authentication and the reading circle stay in Linejam.
+
 A room code names a `RoomDO` (`idFromName(code)`). The object's SQLite database
 holds `room`, `members`, `games`, `writers`, `poems`, `lines` and a mirror of
 `hearts`. Every mutation is an RPC method that validates, writes in one

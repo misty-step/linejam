@@ -1,4 +1,5 @@
-import { CODE_ALPHABET, CODE_LENGTH, isRoomCode, normalizeCode } from '../shared/rules.ts';
+import { allocateRoomCode, parseRoomCode } from 'parlor/packages/core/src/index.ts';
+import { normalizeCode } from '../shared/rules.ts';
 import type { ShareKind } from './archive.ts';
 import {
   guestCookie,
@@ -10,7 +11,7 @@ import {
   verifyGuestToken,
 } from './auth.ts';
 import type { Env } from './env.ts';
-import { Reject, failure, json, randomInt, unwrap, type Result } from './http.ts';
+import { Reject, failure, json, unwrap, type Result } from './http.ts';
 import {
   BEACON_MAX_BYTES,
   RELEASE,
@@ -53,16 +54,10 @@ function secured(response: Response): Response {
   return out;
 }
 
-function randomCode(): string {
-  let code = '';
-  for (let i = 0; i < CODE_LENGTH; i++) code += CODE_ALPHABET[randomInt(CODE_ALPHABET.length)];
-  return code;
-}
-
 function roomCode(raw: string): string {
-  const code = normalizeCode(decodeURIComponent(raw));
-  if (!isRoomCode(code)) throw new Reject(404, 'room_not_found', 'Room code not found');
-  return code;
+  const code = parseRoomCode(normalizeCode(decodeURIComponent(raw)));
+  if (!code.ok) throw new Reject(404, 'room_not_found', 'Room code not found');
+  return code.value;
 }
 
 async function body(request: Request): Promise<Record<string, unknown>> {
@@ -205,12 +200,19 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext):
   // ── rooms ──
   if (is('POST', 'rooms')) {
     const input = await body(request);
-    for (let tries = 0; tries < 12; tries++) {
-      const code = randomCode();
-      const result = await room(code).create({ code, guestId, penName: input.penName, emblem: input.emblem });
-      if (!result.ok && result.code === 'code_taken') continue;
-      return send(result, 201);
-    }
+    // The object's atomic create is the reservation. A separate availability
+    // probe would race another creator between checking and claiming the code.
+    let created: Response | undefined;
+    const allocation = await allocateRoomCode({
+      maxAttempts: 12,
+      async isAvailable(code) {
+        const result = await room(code).create({ code, guestId, penName: input.penName, emblem: input.emblem });
+        if (!result.ok && result.code === 'code_taken') return false;
+        created = send(result, 201);
+        return true;
+      },
+    });
+    if (allocation.ok && created) return created;
     throw new Reject(503, 'no_code_available', 'Try again');
   }
   if (segments[0] === 'rooms' && segments[1]) {

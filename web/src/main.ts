@@ -1,3 +1,4 @@
+import { createWakeLockController } from 'parlor/packages/web/src/browser.ts';
 import './telemetry.ts';
 import {
   CODE_LENGTH,
@@ -102,7 +103,15 @@ function cue(action: Parameters<typeof play>[0], round?: number): void {
   if (!state.muted) play(action, round);
 }
 
+const wakeLock = createWakeLockController();
+let inGame = false;
 function render(): void {
+  const playing = state.route.name === 'room' && (state.room?.phase === 'writing' || state.room?.phase === 'reading');
+  if (playing !== inGame) {
+    inGame = playing;
+    if (playing) void wakeLock.start();
+    else void wakeLock.stop();
+  }
   syncCompose();
   syncReading();
   morph(root, view(state));
