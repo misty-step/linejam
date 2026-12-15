@@ -28,12 +28,11 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.9.2",
     "@cloudflare/workers-types": "^5.20261127.1",
-    "@fontsource-variable/dm-sans": "^5.3.1",
-    "@fontsource-variable/fraunces": "^5.3.2",
-    "@fontsource/lilita-one": "^5.3.1",
+    "@misty-step/manaburn": "https://codeload.github.com/misty-step/manaburn/tar.gz/c5283563b16f080d38657c6ca93fcd95cc03c8ea",
     "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
     "jsqr": "^1.4.0",
+    "parlor": "https://codeload.github.com/misty-step/parlor/tar.gz/ee41258a88013a9f189e53679ce1d57cdace1f1b",
     "playwright": "^1.65.1",
     "pngjs": "^7.0.0",
     "prettier": "^3.10.1",
@@ -48,6 +47,13 @@
       "esbuild",
       "workerd",
       "sharp"
-    ]
+    ],
+    "packageExtensions": {
+      "parlor@1.2.0": {
+        "dependencies": {
+          "effect": "3.22.1"
+        }
+      }
+    }
   }
 }

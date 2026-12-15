@@ -186,7 +186,7 @@ async function audit(page, name, viewportName, ledger) {
     facts.inputs.every((size) => size >= 16),
     `${where}: input text below 16px: ${facts.inputs}`
   );
-  const allowed = ['Fraunces', 'DM Sans', 'Lilita One'];
+  const allowed = ['Instrument Serif', 'IBM Plex Sans', 'IBM Plex Mono'];
   check(
     facts.families.every((f) => allowed.includes(f)),
     `${where}: fonts outside the three families: ${facts.families}`
@@ -486,7 +486,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
         screenMotion.name === 'screen-in' && screenMotion.duration === '0.22s',
         `${config}: screen transition is ${JSON.stringify(screenMotion)}, expected 220ms`
       );
-      check(screenMotion.easing === 'cubic-bezier(0.22, 1, 0.36, 1)', `${config}: easing is ${screenMotion.easing}`);
+      check(screenMotion.easing === 'cubic-bezier(0.23, 1, 0.32, 1)', `${config}: easing is ${screenMotion.easing}`);
     }
     ledger.motion = screenMotion;
 
@@ -561,7 +561,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
       `${config}: QR quiet zone is not 4 modules: ${JSON.stringify(qr)}`
     );
     check(
-      qr.plate === 'rgb(255, 255, 255)' && qr.ink === 'rgb(23, 57, 172)',
+      qr.plate === 'rgb(255, 255, 255)' && qr.ink === hexToRgb(tokens.light.ink),
       `${config}: QR colors ${qr.plate} / ${qr.ink}`
     );
     if (viewportName === 'desktop')
@@ -754,7 +754,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
           };
         });
         check(
-          compose.sheetBorder === '2px' &&
+          compose.sheetBorder === '1px' &&
             compose.areaBorder === '0px' &&
             compose.areaBackground === 'rgba(0, 0, 0, 0)',
           `${config}: nested composer boxes: ${JSON.stringify(compose)}`
@@ -1028,7 +1028,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
         };
       });
     check(
-      verse.family === 'Fraunces' && (verse.align === 'left' || verse.align === 'start'),
+      verse.family === 'Instrument Serif' && (verse.align === 'left' || verse.align === 'start'),
       `${config}: verse is ${verse.family}, ${verse.align}`
     );
     if (viewportName === 'desktop')

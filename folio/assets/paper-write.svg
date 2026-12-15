@@ -1,13 +1,13 @@
-<svg class="pp-art" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 320" aria-hidden="true" focusable="false" fill="#fff9e9" stroke="#1739ac" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"><defs><pattern id="pp-dot-3" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="3" cy="3" r="1.6" fill="#1739ac" stroke="none"/></pattern></defs><g class="pp-trail" fill="none">
+<svg class="pp-art" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 320" aria-hidden="true" focusable="false" fill="var(--surface, #f3efe5)" stroke="var(--ink, #1b1a16)" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"><defs><pattern id="pp-dot-3" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="3" cy="3" r="1.6" fill="var(--ink, #1b1a16)" stroke="none"/></pattern></defs><g class="pp-trail" fill="none">
         <path d="M59 218C181 162 119 251 76 246C34 240 196 172 179 226C173 242 246 212 274 198"/>
       </g><g class="pp-runner"><g transform="translate(366 145) rotate(149)">
     <g class="pp-pencil">
-      <path fill="#ffbe22" d="M-97-15H65L106 0 65 15H-97Q-104 15-104 7V-7Q-104-15-97-15Z"/>
-      <path fill="#fa452b" d="M-78-15V15H-97Q-104 15-104 7V-7Q-104-15-97-15Z"/>
-      <path fill="#fff9e9" d="M-81-15H-63V15H-81Z"/>
-      <path fill="#fa452b" stroke="none" d="M-60 5H65V13H-60Z"/>
-      <path fill="#fff9e9" d="M65-15Q54-12 61-5Q49 0 61 5Q54 12 65 15L106 0Z"/>
-      <path fill="#1739ac" stroke="none" d="M83-9L106 0 83 9Q88 0 83-9Z"/>
+      <path fill="var(--ink, #1b1a16)" d="M-97-15H65L106 0 65 15H-97Q-104 15-104 7V-7Q-104-15-97-15Z"/>
+      <path fill="var(--print, #d23f1e)" d="M-78-15V15H-97Q-104 15-104 7V-7Q-104-15-97-15Z"/>
+      <path fill="var(--surface, #f3efe5)" d="M-81-15H-63V15H-81Z"/>
+      <path fill="var(--print, #d23f1e)" stroke="none" d="M-60 5H65V13H-60Z"/>
+      <path fill="var(--surface, #f3efe5)" d="M65-15Q54-12 61-5Q49 0 61 5Q54 12 65 15L106 0Z"/>
+      <path fill="var(--ink, #1b1a16)" stroke="none" d="M83-9L106 0 83 9Q88 0 83-9Z"/>
       <path fill="none" stroke-width="3" d="M-61 5H59M-61-5H59"/>
     </g></g></g>
-      <g class="pp-stars"><path transform="translate(247 134) rotate(6) scale(22)" stroke="none" fill="#fa452b" d="M0-1Q.12-.13 .83 0Q.11.12 0 1Q-.12.13-.83 0Q-.12-.13 0-1Z"/><path transform="translate(219 116) rotate(-10) scale(10)" stroke="none" fill="#ffbe22" d="M0-1Q.12-.13 .83 0Q.11.12 0 1Q-.12.13-.83 0Q-.12-.13 0-1Z"/><path transform="translate(442 178) rotate(-8) scale(16)" stroke="none" fill="#1739ac" d="M0-1Q.12-.13 .83 0Q.11.12 0 1Q-.12.13-.83 0Q-.12-.13 0-1Z"/></g></svg>
+      <g class="pp-stars"><path transform="translate(247 134) rotate(6) scale(22)" stroke="none" fill="var(--print, #d23f1e)" d="M0-1Q.12-.13 .83 0Q.11.12 0 1Q-.12.13-.83 0Q-.12-.13 0-1Z"/><path transform="translate(219 116) rotate(-10) scale(10)" stroke="none" fill="var(--ink, #1b1a16)" d="M0-1Q.12-.13 .83 0Q.11.12 0 1Q-.12.13-.83 0Q-.12-.13 0-1Z"/><path transform="translate(442 178) rotate(-8) scale(16)" stroke="none" fill="var(--ink, #1b1a16)" d="M0-1Q.12-.13 .83 0Q.11.12 0 1Q-.12.13-.83 0Q-.12-.13 0-1Z"/></g></svg>

@@ -1,3 +1,4 @@
+import { selectMatchParticipants, selectNextHost } from 'parlor/packages/core/src/index.ts';
 import { DurableObject } from 'cloudflare:workers';
 import {
   MAX_PEN_NAME_CHARS,
@@ -53,6 +54,7 @@ interface RoomRow extends Row {
 interface MemberRow extends Row {
   guest_id: string;
   seat: number;
+  joined_at: number;
   pen_name: string;
   emblem: Emblem;
   left_at: number | null;
@@ -271,9 +273,16 @@ export class RoomDO extends DurableObject<Env> {
     const members = this.members();
     const host = members.find((m) => m.guest_id === room.host_id);
     if (host && this.presenceOf(host, now, excluding) !== 'away') return;
-    const successor = members.find((m) => this.presenceOf(m, now, excluding) === 'present');
-    if (successor && successor.guest_id !== room.host_id) {
-      this.sql.exec('UPDATE room SET host_id = ? WHERE id = 1', successor.guest_id);
+    // SQLite leases and open sockets establish current presence, including
+    // the just-disconnected socket excluded from this election.
+    const successor = selectNextHost({
+      now,
+      members: members
+        .filter((m) => this.presenceOf(m, now, excluding) === 'present')
+        .map((m) => ({ playerId: m.guest_id, seatIndex: m.seat, joinedAt: m.joined_at, lastSeenAt: now })),
+    });
+    if (successor.ok) {
+      this.sql.exec('UPDATE room SET host_id = ? WHERE id = 1', successor.value.playerId);
     }
   }
 
@@ -715,8 +724,25 @@ export class RoomDO extends DurableObject<Env> {
       if (members.filter((m) => presence.get(m.guest_id) === 'present').length < MIN_PLAYERS) {
         throw new Reject(409, 'need_players', `Need ${MIN_PLAYERS} players`);
       }
-      const writers = shuffle(members.filter((m) => presence.get(m.guest_id) !== 'away'));
       const cycle = (this.latestGame()?.cycle ?? 0) + 1;
+      // Persistent seats are monotonic and may have gaps. Give Parlor dense
+      // indices in seating order. Keep reconnecting writers in the deal.
+      const participants = selectMatchParticipants({
+        now,
+        cycle,
+        minPlayers: MIN_PLAYERS,
+        maxPlayers: ROOM_CAPACITY,
+        participation: 'eligible',
+        members: members.map((member, seatIndex) => ({
+          member,
+          seatIndex,
+          playerId: member.guest_id,
+          joinedAt: member.joined_at,
+          eligibleFromCycle: presence.get(member.guest_id) === 'away' ? cycle + 1 : cycle,
+        })),
+      });
+      if (!participants.ok) throw new Reject(409, 'invalid_roster', 'Check the room and try again');
+      const writers = shuffle(participants.value.map(({ member }) => member));
       const gameId = randomId('g2');
       this.ctx.storage.transactionSync(() => {
         this.sql.exec('DELETE FROM members WHERE left_at IS NOT NULL');

@@ -24,6 +24,14 @@ rankings.
   `[L1-7.1]`).
 - Every owner decision in this document is ratified. There are no open holds.
 
+## Playing together
+
+Parlor draws each invitation code, settles host succession and freezes the
+writers for each new game. Linejam keeps its own private poem delivery,
+reading order, guest sessions and archive. On a supported phone the screen
+can stay awake while writing and reading. Leaving the game releases it.
+Playing never depends on that capability.
+
 ## Vocabulary
 
 - **Room:** a gathering with one invitation code; it can host repeated games.
@@ -258,7 +266,7 @@ rankings.
 
 ### Visual identity authority
 
-- **[L1-7.1]** The locked visual identity is **Paper Parade**. [`DESIGN.md`](DESIGN.md) owns it — typography, palette, color
+- **[L1-7.1]** The locked visual identity is **Manaburn · Letters**. [`DESIGN.md`](DESIGN.md) owns it — typography, palette, color
   modes, cast emblems, motion and component craft — together with the canonical
   files under `folio/assets/`, whose exact bytes are pinned by the SHA-256
   manifest [`folio/assets/checksums.json`](folio/assets/checksums.json).

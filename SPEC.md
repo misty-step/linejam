@@ -34,7 +34,12 @@ signing up, so everyone can join the same writing session.
 Criteria:
 
 1. WHEN a host creates a room, THE SYSTEM SHALL issue a join code and a
-   guest session that survives refresh.
+   guest session that survives refresh. Existing four-character invitations
+   still work. A code collision cannot overwrite an existing room.
+   An absent host hands authority to the oldest present seat. Long-lived
+   rooms with seat gaps still freeze two to eight writers in a rematch.
+   On devices offering a screen wake lock, keep the visible game awake
+   for writing and reading and release it on exit or completion.
 2. WHEN a guest presents a valid guest token for an open room, THE SYSTEM
    SHALL join them without an account.
 3. IF the account service is unavailable, THEN THE SYSTEM SHALL still admit guests.

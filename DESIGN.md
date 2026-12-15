@@ -13,29 +13,29 @@
   [`folio/assets/checksums.json`](folio/assets/checksums.json). Where prose here
   and a canonical file disagree, the file wins.
 
-## [D1-1] Paper Parade
+## [D1-1] Manaburn · Letters
 
-- **[D1-1.1]** The invitation is a printed party game. A running envelope
-  carries a pencil across butter paper. Cobalt linework, tomato ink, halftone
-  dots, uncoated stock and slightly misaligned tickets make it feel hand printed.
-  At night use deep blue paper, warm cream lettering and coral ink.
+- **[D1-1.1]** A pocket poetry journal doubles as an invitation. A
+  running envelope crosses the page between an editorial title and the
+  writer’s pen name. Set the courier in charcoal and vermilion on archival
+  paper, switching to warm linework and slate after dark.
 - **[D1-1.2]** The courier welcomes people, the pencil leaves room to write,
   and the folded envelope acknowledges the pass. Save confetti for the reveal.
   Let each poem be the loudest thing on its page.
-- **[D1-1.3]** Give a single airmail sheet a hard offset print edge, dashed
-  fold lines and diagonal two-ink stripes. Give the primary action a short
-  printed edge. Only floating menus and dialogs get soft shadows. Avoid glows,
+- **[D1-1.3]** A fine fold rule, a little halftone and the diamond rhythm
+  of the nine lines belong to the stationery. Primary actions are solid ink
+  pills. Only floating menus and dialogs get soft shadows. Avoid glows,
   glossy effects, nesting cards and emoji decoration.
 
 ## [D1-2] Canonical assets and checksum lock
 
 - **[D1-2.1]** Source artwork lives in `folio/assets`. Use the exact SVGs of
   the four moments, `paper-cover`, `paper-write`, `paper-pass` and
-  `paper-reveal`. Each image is decorative. The wordmark is a playful,
-  tilted two-ink Linejam! in Lilita One.
+  `paper-reveal`. Each image is decorative. The Linejam wordmark pairs upright
+  and italic type with one vermilion accent.
 - **[D1-2.2]** The manifest pins artwork, the mark, eight emblems and tokens.
 - **[D1-2.3]** The envelope mark sits beside the home link. Rasterize the same
-  mark in cobalt on butter for favicon frames at 16 and 32, the opaque 180px
+  mark in ink on paper for favicon frames at 16 and 32, the opaque 180px
   Apple icon and the 192px and 512px app icons. Keep the maskable mark inside
   the central 80% of its opaque 512px canvas.
 - **[D1-2.4]** Keep all eight named cast emblems and their exact geometry.
@@ -46,9 +46,9 @@
 
 ## [D1-3] Color
 
-- **[D1-3.1]** Both palettes live in tokens.json. In light mode use #fff0c6
-  paper, #fff9e8 slips, #1739ac ink and #f34029 print accents. In dark mode
-  use #111f50 paper, #192e68 slips, #fff4cb ink and #ff8464 print accents.
+- **[D1-3.1]** Both palettes live in tokens.json. In light mode use #ece7db
+  paper, #f3efe5 slips, #1b1a16 ink and #d23f1e print accents. In dark mode
+  use #0e1115 paper, #13171c slips, #ece8de ink and #e85b3a print accents.
 - **[D1-3.2]** Ink carries text and primary actions. Use strong red for small
   print and hearts, and reserve the bright second ink for decoration.
 - **[D1-3.3]** Meet AA contrast, 4.5:1 for ordinary text and 3:1 for large
@@ -59,10 +59,10 @@
 
 ## [D1-4] Typography and space
 
-- **[D1-4.1]** Serve Lilita One for the wordmark and invitation, Fraunces
-  for the lines of the poem and DM Sans for controls, bylines and tabular
-  counts. Self-host each WOFF2 with its OFL license and swap on load.
-- **[D1-4.2]** Use small radii on slips, controls and tickets. Separate the
+- **[D1-4.1]** Use Manaburn’s Instrument Serif for the wordmark, invitation
+  and poem, IBM Plex Sans for controls and bylines and IBM Plex Mono
+  for room codes and tabular counts. Self-host each WOFF2 with its OFL license and swap on load.
+- **[D1-4.2]** Use soft corners on slips and pill-shaped actions. Separate the
   invitation and verse with rules and generous space.
 - **[D1-4.3]** Phones get one column. Wrap names and verse at 320px.
   Keep inputs at least 16px and interactive targets at least 44px square.
@@ -85,7 +85,7 @@
 ## [D1-6] Motion and sound
 
 - **[D1-6.1]** The arrow follows the finger. A sent slip folds away.
-  Tilt the nine numbered tickets and fill them as each line lands. Use a
+  Set out nine numbered stamps and fill them as each line lands. Use a
   soft paper rustle and wooden impact. Give presses, choices, writing,
   corrections and releases their own near-field sound. Keep movement
   responsive, quiet and varied. Leave space for a real voice.
@@ -107,7 +107,7 @@
   has an accessible name.
 - **[D1-7.2]** The QR is a dynamic ISO/IEC 18004 code that always encodes the
   live room's actual join URL. It has a 4-module quiet zone and renders as
-  `#1739ac` modules on an opaque `#ffffff` plate in both modes.
+  `#1b1a16` modules on an opaque `#ffffff` plate in both modes.
 - **[D1-7.3]** Each screen has exactly one invitation area. Code tap-to-copy and
   `Share invite` (native share with copy fallback) report success or failure at
   the action itself.

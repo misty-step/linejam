@@ -77,7 +77,8 @@ describe('[D1-2] canonical assets are served byte-exact', () => {
 
   it('self-hosts the three OFL families as woff2 with font-display: swap', async () => {
     const css = await (await raw('/fonts.css')).text();
-    for (const family of ['Fraunces', 'DM Sans', 'Lilita One']) expect(css).toContain(`font-family: '${family}'`);
+    for (const family of ['Instrument Serif', 'IBM Plex Sans', 'IBM Plex Mono'])
+      expect(css).toContain(`font-family: '${family}'`);
     expect(css).not.toMatch(/https?:\/\//);
     expect(css).not.toMatch(/Inter|DynaPuff|Nunito/);
     expect(css.match(/font-display: swap/g)!.length).toBe(css.match(/@font-face/g)!.length);
