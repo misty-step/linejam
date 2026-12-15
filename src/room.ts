@@ -62,6 +62,47 @@ interface MemberRow extends Row {
   dropped_at: number;
 }
 
+// Clues, never supplied lines. Keep the deal itself so the deck can change
+// without disturbing a game in progress. No credential or player data here.
+const threads = [
+  'A runaway bride',
+  'The last train',
+  'A haunted house',
+  'A black cat',
+  'A pocket full of bees',
+  'A shipwreck',
+  'A birthday cake',
+  'A secret door',
+  'An invisible friend',
+  'A broken clock',
+  'A lost astronaut',
+  'The tooth fairy',
+  'A midnight feast',
+  'A volcano',
+  'A love letter',
+  'A tiny dragon',
+  'A disappearing island',
+  'A thunderstorm',
+  'A stolen crown',
+  'A talking mirror',
+  'An empty circus',
+  'A first kiss',
+  'A solar eclipse',
+  'A frozen lake',
+  'A lighthouse',
+  'A paper boat',
+  'A time machine',
+  'A glass slipper',
+  'An escaped tiger',
+  'A buried treasure',
+  'An old photograph',
+  'A sleepwalker',
+];
+interface ThreadDeal {
+  gameId: string;
+  cards: string[];
+}
+
 interface GameRow extends Row {
   id: string;
   cycle: number;
@@ -449,6 +490,8 @@ export class RoomDO extends DurableObject<Env> {
     const poems = this.poemsOf(game.id);
     const round = Math.min(game.round, ROUNDS - 1);
 
+    // A room has at most one live deal. A room from before threads has none.
+    const deal = me && game.status !== 'reading' ? this.ctx.storage.kv.get<ThreadDeal>('threads') : undefined;
     const submittedBy = new Set<string>();
     if (game.status === 'writing') {
       for (const row of this.all<{ author_id: string }>(
@@ -471,6 +514,7 @@ export class RoomDO extends DurableObject<Env> {
         penName: w.pen_name,
         emblem: w.emblem,
         isYou: w.guest_id === guestId,
+        ...(deal?.gameId === game.id && (game.status === 'complete' || w === me) ? { thread: deal.cards[w.seat] } : {}),
         presence: presence.get(w.guest_id) ?? 'away',
         submitted: game.status !== 'writing' || submittedBy.has(w.guest_id),
       })),
@@ -752,6 +796,10 @@ export class RoomDO extends DurableObject<Env> {
           cycle,
           now
         );
+        this.ctx.storage.kv.put<ThreadDeal>('threads', {
+          gameId,
+          cards: shuffle([...threads]).slice(0, writers.length),
+        });
         writers.forEach((w, seat) => {
           this.sql.exec(
             'INSERT INTO writers (game_id, seat, guest_id, pen_name, emblem) VALUES (?, ?, ?, ?, ?)',

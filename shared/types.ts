@@ -22,6 +22,8 @@ export interface WriterView {
   presence: Presence;
   /** Whether this writer's line for the current round is accepted. Never the text. */
   submitted: boolean;
+  /** Optional clue for this writer. Visible to the whole writing group only at recap. */
+  thread?: string;
 }
 
 export interface AssignmentView {

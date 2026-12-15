@@ -662,3 +662,43 @@ describe('[L1-2.15] [L1-3.8] ending, replaying and closing', () => {
     expect((await state(code, players[2]!)).status).toBe(403);
   });
 });
+
+describe('[L1-3.12–13] hidden threads', () => {
+  it('keeps a full table’s cards distinct and private across eviction', async () => {
+    const { code, players } = await party(8);
+    await start(code, players[0]!);
+    const seen = new Map<string, string>();
+    for (const p of players) {
+      const writers = (await state(code, p)).body.game!.writers;
+      const me = writers.find((w) => w.isYou)!;
+      expect(me.thread).toBeTruthy();
+      expect(writers.filter((w) => 'thread' in w)).toEqual([me]);
+      seen.set(me.penName, me.thread!);
+    }
+    expect(new Set(seen.values()).size).toBe(8);
+    await evictDurableObject(roomStub(code));
+    await playRound(code, players, 0);
+    const mine = (await state(code, players[0]!)).body.game!.writers.find((w) => w.isYou)!;
+    expect(mine.thread).toBe(seen.get(mine.penName));
+  });
+  it('puts away the clues during reading, then deals the answers to writers only', async () => {
+    const { code, players } = await party(2);
+    const first = players[0]!;
+    const initial = await start(code, first);
+    const own = initial.body.game!.writers.find((w) => w.isYou)!.thread;
+    const late = await guest('Late');
+    const watch = await call<RoomView>('POST', `/api/rooms/${code}/join`, {
+      token: late.token,
+      body: { penName: late.name, emblem: 'loom' },
+    });
+    expect(watch.body.game!.writers.every((w) => !('thread' in w))).toBe(true);
+    for (let round = 0; round < 9; round++) await playRound(code, players, round);
+    expect((await state(code, first)).body.game!.writers.every((w) => !('thread' in w))).toBe(true);
+    const end = await revealAll(code, players);
+    expect(end.game!.writers.every((w) => !!w.thread)).toBe(true);
+    expect(end.game!.writers.find((w) => w.isYou)!.thread).toBe(own);
+    expect((await state(code, late)).body.game!.writers.every((w) => !('thread' in w))).toBe(true);
+    const next = await start(code, first);
+    expect(next.body.game!.writers.filter((w) => 'thread' in w)).toHaveLength(1);
+  });
+});
