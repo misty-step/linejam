@@ -164,9 +164,9 @@ function lobby(state: State, room: RoomView): string {
           <span class="count" aria-label="${room.members.length} of ${room.capacity} players">${room.members.length}/${room.capacity}</span>
         </div>
         <ul class="roster">${roster(room)}</ul>
-        <p class="brief">${icons.thread}<span>Each writer gets a hidden thread. Leave clues in your lines and guess the threads after the readings.</span></p>
         ${start}
         ${flash(state, 'start')}
+        <p class="brief">${icons.thread}<span>Each writer gets a hidden thread. Leave clues in your lines and guess the threads after the readings.</span></p>
       </section>
     </div>
   </main>`;
