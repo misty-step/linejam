@@ -284,7 +284,7 @@ Playing never depends on that capability.
 
 ### Visual identity authority
 
-- **[L1-7.1]** The locked visual identity is **Manaburn · In Flight**. [`DESIGN.md`](DESIGN.md) owns it — typography, palette, color
+- **[L1-7.1]** The locked visual identity is **Manaburn · Pixel Pass**. [`DESIGN.md`](DESIGN.md) owns it — typography, palette, color
   modes, cast emblems, motion and component craft — together with the canonical
   files under `folio/assets/`, whose exact bytes are pinned by the SHA-256
   manifest [`folio/assets/checksums.json`](folio/assets/checksums.json).
@@ -318,14 +318,14 @@ Playing never depends on that capability.
 - **[L1-7.8]** Light, Dark and System color modes are available; System follows the
   OS and the explicit choice persists.
 - **[L1-7.9]** Give deliberate gestures and confirmed results small tactile
-  sounds. Paper, pencil, wood and ink have distinct textures and slight
+  sounds. Keys, paper and softly pitched pixel notes have distinct textures and slight
   natural variation. Sound follows a hand, never plays the poem or fills
   a silence. No typing recital, remote chatter, background or duplicate cues.
   A persistent mute works across tabs. Never depend on audio to play.
-- **[L1-7.10]** A writer can tap Pass it on, press Enter or flick the bird
+- **[L1-7.10]** A writer can tap Pass it on, press Enter or flick the heart
   right to send the same line. A short drag returns the slip to rest. Only a
-  confirmed pass sends the swallow flying and sounds its wooden note.
-- **[L1-7.11]** A saved print carries the flight illustration, all nine lines
+  confirmed pass sends the heart across the screen and sounds its note.
+- **[L1-7.11]** A saved print carries the Pixel Pass illustration, all nine lines
   and the names as written. Writers can choose a colorway and inspect the
   actual print before saving. No publication, hidden clues or account details.
 
