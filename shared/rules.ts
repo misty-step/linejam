@@ -18,8 +18,19 @@ export function isEmblem(value: unknown): value is Emblem {
   return typeof value === 'string' && (EMBLEMS as readonly string[]).includes(value);
 }
 
+// IDs also live in saved seats and guest preferences. Change only the display names.
+const CAST: Record<Emblem, string> = {
+  loom: 'Gilly',
+  vesper: 'Turnip',
+  prism: 'Kindle',
+  clover: 'Wisp',
+  orrery: 'Fang',
+  arch: 'Orbit',
+  pinwheel: 'Boba',
+  lattice: 'Morel',
+};
 export function emblemName(emblem: Emblem): string {
-  return emblem[0]!.toUpperCase() + emblem.slice(1);
+  return CAST[emblem];
 }
 
 /** Leading/trailing whitespace is ignored; tabs and newlines collapse to single spaces. */

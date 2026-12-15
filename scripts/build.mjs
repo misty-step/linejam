@@ -64,19 +64,39 @@ const cssName = {
   heartSoft: '--heart-soft',
   print: '--print',
   dots: '--dots',
+  gold: '--gold',
+  goldInk: '--gold-ink',
+  shell: '--b-shell',
+  edge: '--b-edge',
+  groove: '--b-groove',
+  key: '--b-key',
+  coverText: '--b-text',
+  trim: '--b-trim',
+  sky: '--b-0',
 };
 const mode = (set, indent) =>
-  Object.entries(cssName)
-    .map(([token, name]) => {
-      if (!(token in set)) throw new Error(`tokens.json is missing ${token}`);
-      return `${indent}${name}: ${set[token]};`;
-    })
-    .join('\n');
+  [
+    Object.entries(cssName)
+      .map(([token, name]) => {
+        if (!(token in set)) throw new Error(`tokens.json is missing ${token}`);
+        return `${indent}${name}: ${set[token]};`;
+      })
+      .join('\n'),
+    ...(set === tokens.dark
+      ? tokens.editions[2].sky.slice(1).map((value, i) => `${indent}--b-${i + 1}: ${value};`)
+      : []),
+  ].join('\n');
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ');
 const tokensCss = `/* Generated from folio/assets/tokens.json by scripts/build.mjs. Do not edit. */
 :root {
   color-scheme: light;
 ${mode(tokens.light, '  ')}
+${Object.entries(tokens.finishes)
+  .map(([k, v]) => `  --finish-${k}: ${v};`)
+  .join('\n')}
+  --hop: ${tokens.motion.hop};
+  --glimmer: ${tokens.motion.glimmer};
+  --float: ${tokens.motion.float};
   --font-serif: ${tokens.typography.serif};
   --font-sans: ${tokens.typography.sans};
   --font-mono: ${tokens.typography.mono};
@@ -175,8 +195,21 @@ await writeFile(join(out, 'favicon.ico'), Buffer.concat([header, ...frames]));
 
 // ── 5. Self-hosted OFL fonts ──
 const manaburn = join(root, 'node_modules/@misty-step/manaburn/src');
+await cp(join(manaburn, 'mark.svg'), join(out, 'studio.svg'));
+await cp(join(manaburn, 'mark-dark.svg'), join(out, 'studio-night.svg'));
 await cp(join(manaburn, 'fonts'), join(out, 'fonts'), { recursive: true });
-await cp(join(manaburn, 'manaburn.css'), join(out, 'fonts.css'));
+await writeFile(
+  join(out, 'fonts.css'),
+  `${await readFile(join(manaburn, 'manaburn.css'), 'utf8')}
+@font-face {
+  font-family: 'Pixelify Sans';
+  src: url('/fonts/pixelify-sans-latin-600-normal.woff2') format('woff2');
+  font-display: swap;
+  font-style: normal;
+  font-weight: 600;
+}
+`
+);
 await cp(join(manaburn, '../LICENSE'), join(out, 'manaburn-license.txt'));
 await cp(join(root, 'node_modules/parlor/LICENSE'), join(out, 'parlor-license.txt'));
 

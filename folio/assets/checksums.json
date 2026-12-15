@@ -1,13 +1,14 @@
 {
-  "emblem-arch.svg": "b0e24220d049bd3a724f4741f9722ffabc428f119279748579bc3652dd1f52e7",
-  "emblem-clover.svg": "5fbefe904cb35bab8a7d4f6b534908c8547ab7a32007ca4a20cf79ed6d99aefe",
-  "emblem-lattice.svg": "c5f3ad8236302cace0d19b1ef50bddae09e8f88b53cfa393b0eec7297145ed83",
-  "emblem-loom.svg": "42e0cb8f5d00096e3f052e5e8bc931a62026f3a74f2f96c0e1442241f107884b",
-  "emblem-orrery.svg": "0ae0ba0f15d2e0785ef4ebdd5da8fd721da3c7ed55dfc74b5743f6369cc7780b",
-  "emblem-pinwheel.svg": "93d733347d10756e10a7e072b587987c36cfcdac2e73e9db9b092011014c8321",
-  "emblem-prism.svg": "94963e98654c48bcc9f41c09b61b257831eea4e6c2d998b504aa199c72015e16",
-  "emblem-vesper.svg": "8f35f756c60ebdfe3e4089c775ab1f155fbc0cd9ca1564ebc68ab0ae74f2166d",
-  "mark.svg": "55fe869a348050368132eaa828dcb60f7ab34ad931ee39ea94c5eba5b335d19a",
-  "swallow.svg": "8ec223d6491435f6a3b07582b102cae351848fead0a54705c49408f884ee5551",
-  "tokens.json": "616800ecce1593cda7a31230f994bffec9889cdfa5285944779230394502a44e"
+  "emblem-arch.svg": "d81333cbe8bd24c0b83947792ae7cbd499bc8c59671159c4bcdf1e19b1b1189a",
+  "emblem-clover.svg": "61eca50dfb237269efe5b3d491b62d1fb301a033ed210db00a5110140d997bdc",
+  "emblem-lattice.svg": "ca4f981817d8006640f66948dff3d882baba24eb2da1ba6beff3975379aabc79",
+  "emblem-loom.svg": "dc7df00c7f42d7a4012d7d94fa4c16d58b48fbeee994d078b87991eb9961d718",
+  "emblem-orrery.svg": "5d56278ba9e9a09c0b67dd2c305a2eb4e14725f894afbdb8b0d2eb546772e7c6",
+  "emblem-pinwheel.svg": "fa7848e67963fb8b4af5ecc83073440a480bf2e427768cfe42b8b53299d619c9",
+  "emblem-prism.svg": "f25d065e35b472f961c0bd1e9b754d256ffaa496220264e979d1e1410d6b41e3",
+  "emblem-vesper.svg": "a7e9dc6f2645b5935a70cc4b2bcb81c49c45bae638afc06dd7d8f69cefb68267",
+  "mark.svg": "e4a609d40a0133578d4d9f63a49c732750038de539ded59892658db262d8ccd9",
+  "tokens.json": "a97ed8f4446583af4cf8c9620346de70dead4cf5f873782a59489c54d22c9285",
+  "valley.svg": "ea5af6be24eb3848cc7fb072f56fa175dfcdbd0135b39a8a20320321a1d9c5d3",
+  "wordmark.svg": "2fa6b54c61c50a3e3e0c619007754a95e50d9596cd3aafef8f71f168ff0a9d13"
 }

@@ -52,7 +52,7 @@ describe('[D1-2] canonical assets are served byte-exact', () => {
   it('matches every SHA-256 in folio/assets/checksums.json', async () => {
     const manifest = (await (await raw('/folio/checksums.json')).json()) as Record<string, string>;
     expect(Object.keys(manifest).sort()).toEqual(
-      [...EMBLEMS.map((name) => `emblem-${name}.svg`), 'mark.svg', 'swallow.svg', 'tokens.json'].sort()
+      [...EMBLEMS.map((name) => `emblem-${name}.svg`), 'mark.svg', 'wordmark.svg', 'valley.svg', 'tokens.json'].sort()
     );
     for (const [name, expected] of Object.entries(manifest)) {
       const response = await raw(`/folio/${name}`);
@@ -78,9 +78,9 @@ describe('[D1-2] canonical assets are served byte-exact', () => {
     expect([ico.getUint8(6), ico.getUint8(22)]).toEqual([16, 32]);
   });
 
-  it('self-hosts the three OFL families as woff2 with font-display: swap', async () => {
+  it('self-hosts all four OFL families as woff2 with font-display: swap', async () => {
     const css = await (await raw('/fonts.css')).text();
-    for (const family of ['Instrument Serif', 'IBM Plex Sans', 'IBM Plex Mono'])
+    for (const family of ['Pixelify Sans', 'Instrument Serif', 'IBM Plex Sans', 'IBM Plex Mono'])
       expect(css).toContain(`font-family: '${family}'`);
     expect(css).not.toMatch(/https?:\/\//);
     expect(css).not.toMatch(/Inter|DynaPuff|Nunito/);

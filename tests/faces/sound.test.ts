@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ROUND_WORDS } from '../../shared/rules.ts';
+import { EMBLEMS, ROUND_WORDS } from '../../shared/rules.ts';
 import { contact, contacts } from '../../web/src/feedback.ts';
 
 describe('[L1-7.9] [L1-7.10] tactile feedback', () => {
   it('keeps every contact short and safe for the audio envelope', () => {
-    for (const layers of [...Object.values(contacts), ...ROUND_WORDS.map(contact)]) {
+    for (const layers of [...Object.values(contacts), ...EMBLEMS.map(contact), ...ROUND_WORDS.map(contact)]) {
       expect(layers[0]?.delay).toBe(0);
       for (const layer of layers) {
         expect(layer.delay + layer.duration).toBeLessThan(320);
@@ -15,6 +15,32 @@ describe('[L1-7.9] [L1-7.10] tactile feedback', () => {
         expect(Math.max(layer.from, layer.to)).toBeLessThan(5000);
       }
     }
+  });
+
+  it('assigns each character its own pitched release over a key press', () => {
+    const pitches = EMBLEMS.map((emblem) => {
+      const layers = contact(emblem, 0);
+      expect(layers[0]?.noise).toBe(true);
+      const notes = layers.filter((layer) => 'pixel' in layer);
+      expect(notes).toHaveLength(1);
+      expect(notes[0]!.delay).toBeGreaterThan(0);
+      return notes[0]!.to;
+    });
+    expect(pitches).toEqual([330, 371.25, 412.5, 495, 550, 660, 742.5, 825]);
+  });
+
+  it('answers each accepted line with a quiet fifth and leaves drags and returns unpitched', () => {
+    for (const cue of ['lift', 'slide', 'spring'] as const) {
+      expect(contact(cue, 0).some((layer) => 'pixel' in layer)).toBe(false);
+    }
+    ROUND_WORDS.forEach((words, round) => {
+      const layers = contact(words, round);
+      const bar = layers.find((l) => !l.noise && l.duration > 200)!;
+      const chime = layers.find((l) => 'pixel' in l)!;
+      expect(chime.to).toBeCloseTo(bar.to * 1.5);
+      expect(chime.level).toBeLessThan(bar.level);
+      expect(chime.delay).toBeGreaterThan(bar.delay);
+    });
   });
 
   it('keeps incidental contact softer than a successful pass and gives erasing a different grain', () => {

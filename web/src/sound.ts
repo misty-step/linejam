@@ -1,3 +1,4 @@
+import { isEmblem } from '../../shared/rules.ts';
 import { contact, type Cue } from './feedback.ts';
 
 function makeInstrument() {
@@ -5,6 +6,10 @@ function makeInstrument() {
   const noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
   const samples = noise.getChannelData(0);
   for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+
+  // Keep only three odd harmonics of a square wave. The small, rounded
+  // edge sounds like a console even at low volume on a phone speaker.
+  const pulse = audio.createPeriodicWave(new Float32Array(6), new Float32Array([0, 1, 0, 0.27, 0, 0.09]));
 
   const output = audio.createDynamicsCompressor();
   output.threshold.value = -18;
@@ -34,21 +39,23 @@ function makeInstrument() {
     stereo.connect(bus);
     const now = audio.currentTime + 0.004;
     const pressure = 0.88 + Math.random() * 0.24;
-    // A new bit of the paper each time, with a much smaller change in tuning.
+    // Vary the texture and weight of each strike. Keep the synth in tune.
     const pitch = 1 + (Math.random() - 0.5) * (typeof cue === 'number' ? 0.007 : 0.095);
     for (const layer of contact(cue, round)) {
       const at = now + layer.delay / 1000;
       const duration = layer.duration / 1000;
+      const pixel = 'pixel' in layer;
+      const tuning = pixel ? 1 : pitch;
       const env = audio.createGain();
-      const attack = layer.noise ? duration * 0.09 : 0.002;
+      const attack = layer.noise ? duration * 0.09 : pixel ? 0.004 : 0.002;
       env.gain.setValueAtTime(0, at);
       env.gain.linearRampToValueAtTime(layer.level * pressure, at + attack);
       env.gain.exponentialRampToValueAtTime(0.00001, at + duration);
       env.connect(stereo);
 
       const shape = layer.noise ? audio.createBiquadFilter() : audio.createOscillator();
-      shape.frequency.setValueAtTime(layer.from * pitch, at);
-      shape.frequency.exponentialRampToValueAtTime(layer.to * pitch, at + duration * 0.43);
+      shape.frequency.setValueAtTime(layer.from * tuning, at);
+      shape.frequency.exponentialRampToValueAtTime(layer.to * tuning, at + (pixel ? 0.024 : duration * 0.43));
       shape.connect(env);
       if (shape instanceof BiquadFilterNode) {
         shape.type = 'bandpass';
@@ -58,6 +65,7 @@ function makeInstrument() {
         source.connect(shape);
         source.start(at, Math.random() * (1 - duration), duration);
       } else {
+        if (pixel) shape.setPeriodicWave(pulse);
         shape.start(at);
         shape.stop(at + duration);
       }
@@ -125,7 +133,7 @@ export function installFeedback(isMuted: () => boolean): void {
     locate(event);
     dragX = event.clientX;
     const el = control(event)!;
-    void play(el.matches('[data-pass].is-ready') ? 'wing' : 'press');
+    void play(el.matches('[data-pass].is-ready') ? 'lift' : 'press');
   });
   // Listen to movement, never pointerover, which can also fire on a redraw
   // under a stationary cursor. Travel and time both limit repeated friction.
@@ -159,7 +167,7 @@ export function installFeedback(isMuted: () => boolean): void {
       else if (el.matches('.ink-choice')) void play('ink');
       else if (el.matches('[data-action="studio"],[data-action="type-size"]')) void play('turn');
       else if (el.matches('[data-action="theme"]')) void play('switch');
-      else if (el.matches('[role="radio"]')) void play('choose');
+      else if (isEmblem(el.dataset.emblem)) void play(el.dataset.emblem);
       else if (el.matches('a, [data-action="menu"], [data-action="open-poem"], [data-action="help"]'))
         void play('page');
       else void play('tap');
@@ -177,11 +185,17 @@ export function installFeedback(isMuted: () => boolean): void {
       if (event.key === 'Escape' && document.querySelector('dialog[open], .menu')) void play('page');
       if (event.key === 'Tab' || (event.key.startsWith('Arrow') && el?.matches('[role="menuitem"]')))
         void play('brush');
-      if (event.key.startsWith('Arrow') && el?.matches('[role="radio"]')) void play('choose');
       if (event.key === 'Enter' && el?.matches('textarea, input')) void play('press');
     },
     true
   );
+  // The picker handles arrows on the root. Listen on the way back up so
+  // we hear the newly selected character, including when the row wraps.
+  document.addEventListener('keydown', (event) => {
+    if (event.repeat || event.isComposing || !event.key.startsWith('Arrow') || !control(event)?.dataset.emblem) return;
+    const selected = document.activeElement;
+    if (selected instanceof HTMLElement && isEmblem(selected.dataset.emblem)) void play(selected.dataset.emblem);
+  });
   document.addEventListener('keyup', () => {
     held = false;
   });

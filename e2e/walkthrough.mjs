@@ -33,7 +33,7 @@ const MODES = {
   reduced: { colorScheme: 'light', reducedMotion: 'reduce' },
 };
 const RECORD = new Set(['desktop-light', 'phone-light']);
-const SPREADS = { landing: 1160, lobby: 960, writing: 1120, reveal: 1120 };
+const SPREADS = { lobby: 960, writing: 1080, reveal: 1120 };
 
 const tokens = JSON.parse(readFileSync(join(root, 'folio/assets/tokens.json'), 'utf8'));
 const checksums = JSON.parse(readFileSync(join(root, 'folio/assets/checksums.json'), 'utf8'));
@@ -72,6 +72,20 @@ function check(condition, message) {
 function hexToRgb(hex) {
   const n = parseInt(hex.slice(1), 16);
   return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+}
+
+// WCAG relative luminance for the opaque sRGB faces and lettering of the entry keys.
+function contrast(foreground, background) {
+  const luminance = (rgb) => {
+    const [r, g, b] = rgb.match(/\d+/g).map((part) => {
+      const value = Number(part) / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const a = luminance(foreground);
+  const b = luminance(background);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
 
 /** Collects everything the acceptance bar counts, per browser context. */
@@ -141,14 +155,19 @@ async function audit(page, name, viewportName, ledger) {
     const inputs = [...document.querySelectorAll('input, textarea')]
       .filter(visible)
       .map((el) => parseFloat(getComputedStyle(el).fontSize));
-    const beyond = [...document.querySelectorAll('#app *')]
+    // Paths in a cropped viewBox can extend outside the SVG. Audit the rendered
+    // viewport and every control, rather than off-camera scenery.
+    const beyond = [...document.querySelectorAll('#app :not(svg *)')]
+      .filter(
+        (el) => !(el.matches('svg.b-land') && ['hidden', 'clip'].includes(getComputedStyle(el.parentElement).overflowX))
+      )
       .filter(visible)
       .filter(
         (el) => el.getBoundingClientRect().right > doc.clientWidth + 0.5 || el.getBoundingClientRect().left < -0.5
       )
       .map((el) => el.className || el.tagName);
     const families = new Set();
-    for (const el of document.querySelectorAll('#app *')) {
+    for (const el of document.querySelectorAll('#app :not(svg *)')) {
       if (
         visible(el) &&
         el.childNodes.length &&
@@ -172,6 +191,8 @@ async function audit(page, name, viewportName, ledger) {
       unnamed,
       spreadWidth: spread ? Math.round(spread.getBoundingClientRect().width) : null,
       columns: spread ? getComputedStyle(spread).gridTemplateColumns.split(' ').length : null,
+      footer: Boolean(document.querySelector('footer')),
+      topbarBackground: getComputedStyle(topbar).backgroundColor,
       topbarHeight: Math.round(topbar.getBoundingClientRect().height),
       topbarBackdrop: getComputedStyle(topbar).backdropFilter,
       csp: window.__csp,
@@ -186,13 +207,21 @@ async function audit(page, name, viewportName, ledger) {
     facts.inputs.every((size) => size >= 16),
     `${where}: input text below 16px: ${facts.inputs}`
   );
-  const allowed = ['Instrument Serif', 'IBM Plex Sans', 'IBM Plex Mono'];
+  const allowed = ['Pixelify Sans', 'Instrument Serif', 'IBM Plex Sans', 'IBM Plex Mono'];
   check(
     facts.families.every((f) => allowed.includes(f)),
-    `${where}: fonts outside the three families: ${facts.families}`
+    `${where}: unexpected font families: ${facts.families}`
   );
   check(facts.topbarHeight <= 60, `${where}: top bar wrapped (${facts.topbarHeight}px)`);
   check(facts.topbarBackdrop === 'none', `${where}: top bar uses backdrop-filter`);
+  check(
+    facts.footer === (name === 'landing' || name === 'invite'),
+    `${where}: only the welcome screen should have a footer`
+  );
+  if (name === 'lobby') {
+    const palette = ledger.config.endsWith('-dark') ? tokens.dark : tokens.light;
+    check(facts.topbarBackground === hexToRgb(palette.bg), `${where}: in-game top bar is not opaque --bg`);
+  }
   if (viewportName !== 'desktop') {
     const small = facts.targets.filter((t) => t.w < 44 || t.h < 44);
     check(small.length === 0, `${where}: touch targets under 44×44: ${JSON.stringify(small)}`);
@@ -260,11 +289,13 @@ async function auditIdentity(page, mode, ledger, origin) {
       '--accent-ink',
       '--danger',
       '--heart',
+      '--gold',
+      '--b-key',
+      '--b-edge',
     ];
     return {
       vars: Object.fromEntries(names.map((n) => [n, css.getPropertyValue(n).trim()])),
       body: getComputedStyle(document.body).backgroundColor,
-      topbar: getComputedStyle(document.querySelector('.topbar')).backgroundColor,
       theme: document.documentElement.dataset.theme ?? 'system',
     };
   });
@@ -279,12 +310,14 @@ async function auditIdentity(page, mode, ledger, origin) {
     '--accent-ink': set.accentInk,
     '--danger': set.danger,
     '--heart': set.heartActive,
+    '--gold': set.gold,
+    '--b-key': set.key,
+    '--b-edge': set.edge,
   };
   for (const [name, value] of Object.entries(expected)) {
     check(seen.vars[name] === value, `${ledger.config}: ${name} is ${seen.vars[name]}, tokens.json says ${value}`);
   }
   check(seen.body === hexToRgb(set.bg), `${ledger.config}: body background ${seen.body}`);
-  check(seen.topbar === hexToRgb(set.bg), `${ledger.config}: top bar is not opaque --bg (${seen.topbar})`);
   check(seen.theme === 'system', `${ledger.config}: first visit should follow System, got ${seen.theme}`);
 
   // Served bytes match folio/assets/checksums.json exactly.
@@ -314,19 +347,32 @@ async function auditIdentity(page, mode, ledger, origin) {
       kids: [...el.children].map(shape),
     });
     const problems = [];
-    const pairs = [['.brand .mark svg', 'mark']];
+    const pairs = [
+      ['.brand .mark svg', 'mark'],
+      ['.b-intro h1 svg', 'wordmark'],
+      ['.b-world svg.b-land', 'valley'],
+    ];
     for (const option of document.querySelectorAll('[data-emblem]'))
       pairs.push([`[data-emblem="${option.dataset.emblem}"] svg`, `emblem-${option.dataset.emblem}`]);
     for (const [selector, file] of pairs) {
       const inline = document.querySelector(selector);
       const text = await (await fetch(`/folio/${file}.svg`)).text();
       const canonical = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
-      if (JSON.stringify(shape(inline)) !== JSON.stringify(shape(canonical))) problems.push(file);
+      if (
+        !inline ||
+        !inline.getBoundingClientRect().width ||
+        !inline.getBoundingClientRect().height ||
+        JSON.stringify(shape(inline)) !== JSON.stringify(shape(canonical))
+      )
+        problems.push(file);
     }
     return { problems, compared: pairs.length };
   });
   check(drift.problems.length === 0, `${ledger.config}: inline SVG differs from folio file: ${drift.problems}`);
-  check(drift.compared === 9, `${ledger.config}: expected mark + 8 emblems inline, compared ${drift.compared}`);
+  check(
+    drift.compared === 11,
+    `${ledger.config}: expected heart, wordmark, valley and 8 emblems, compared ${drift.compared}`
+  );
   ledger.inlineSvgCompared = drift.compared;
 
   for (const path of [
@@ -338,6 +384,87 @@ async function auditIdentity(page, mode, ledger, origin) {
   ]) {
     const response = await page.request.get(origin + path);
     check(response.status() === 200, `${path} answered ${response.status()}`);
+  }
+}
+
+/** [D1-1] A scene above the controls, a different pair of creatures below the fold. */
+async function auditWelcome(page, config, palette) {
+  const cover = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const world = document.querySelector('.landing .b-world').getBoundingClientRect();
+    const deck = document.querySelector('.landing .b-deck').getBoundingClientRect();
+    const footer = document.querySelector('footer');
+    const actions = ['create', 'join-form'].map((id) => {
+      const style = getComputedStyle(document.querySelector(`.b-deck [data-action="${id}"]`));
+      return { id, color: style.color, background: style.backgroundColor, font: style.fontFamily };
+    });
+    const keys = [...document.querySelectorAll('.b-deck [data-emblem]')];
+    const sprites = Object.fromEntries(keys.map((el) => [el.dataset.emblem, el.querySelector('svg').innerHTML]));
+    const cast = (selector) =>
+      [...document.querySelectorAll(`${selector} .b-land [data-cast]`)].map((el) =>
+        el.innerHTML === sprites[el.dataset.cast] ? el.dataset.cast : 'unknown'
+      );
+    return {
+      fullWidth: Math.abs(world.width - document.documentElement.clientWidth) <= 1,
+      aboveDeck: world.height > 0 && world.bottom <= deck.top + 1,
+      belowFold: footer.getBoundingClientRect().top + scrollY >= innerHeight - 1,
+      studio: [...footer.querySelectorAll('a[href]')].some((el) => el.origin === 'https://mistystep.io'),
+      navigation: Boolean(footer.querySelector('[data-action="help"]') && footer.querySelector('a[href="/poems"]')),
+      actions,
+      home: cast('.b-world'),
+      footer: cast('footer'),
+      labels: keys.map((el) => el.getAttribute('aria-label')),
+      sprites,
+    };
+  });
+  check(cover.fullWidth && cover.aboveDeck, `${config}: the valley should span the screen above the keys`);
+  check(cover.belowFold && cover.studio, `${config}: missing studio credit below the first viewport`);
+  check(
+    cover.home.join() === 'loom,vesper' && cover.footer.join() === 'pinwheel,lattice',
+    `${config}: incorrect valley sprites on cover (${cover.home}) or footer (${cover.footer})`
+  );
+  check(
+    cover.labels.join() === 'Gilly,Turnip,Kindle,Wisp,Fang,Orbit,Boba,Morel',
+    `${config}: incorrect cast labels ${cover.labels}`
+  );
+  check(cover.navigation, `${config}: footer is missing help or Your poems`);
+  for (const { id, font, color, background } of cover.actions) {
+    check(font.includes('Pixelify Sans'), `${config}: ${id} uses ${font}`);
+    check(contrast(color, background) >= 4.5, `${config}: ${id} has low contrast (${color} on ${background})`);
+    if (id === 'create')
+      check(
+        color === hexToRgb(palette.goldInk) && background === hexToRgb(palette.gold),
+        `${config}: New room lost its gold palette (${color} on ${background})`
+      );
+  }
+  return cover.sprites;
+}
+
+async function auditKeys(page, config, palette) {
+  await page.locator('[data-emblem="orrery"]').click();
+  await page.waitForTimeout(240);
+  const keys = await page.locator('[data-emblem]').evaluateAll((options) =>
+    options.map((el) => {
+      const style = getComputedStyle(el);
+      return {
+        id: el.dataset.emblem,
+        selected: el.getAttribute('aria-checked') === 'true',
+        background: style.backgroundColor,
+        border: style.borderTopColor,
+        width: parseFloat(style.borderTopWidth),
+        shadow: style.boxShadow,
+      };
+    })
+  );
+  const pressed = keys.find((key) => key.id === 'orrery');
+  for (const key of keys) {
+    const selected = key.id === 'orrery';
+    check(
+      key.selected === selected && key.background === hexToRgb(selected ? palette.gold : palette.key),
+      `${config}: ${key.id} selection and key face do not match: ${key.background}`
+    );
+    check(key.width > 0 && key.border === hexToRgb(palette.edge), `${config}: ${key.id} lacks a visible outline`);
+    if (!selected) check(key.shadow !== 'none' && key.shadow !== pressed.shadow, `${config}: ${key.id} is not raised`);
   }
 }
 
@@ -433,7 +560,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
     await host.goto(origin + '/');
     await host.locator('[data-action="create"]:not([disabled])').waitFor();
     await auditIdentity(host, mode, ledger, origin);
-    for (const label of ['Pen name', 'Emblem', 'New room', 'Room code', 'Join']) {
+    for (const label of ['Pen name', 'Emblem', 'New room', 'Join']) {
       check(
         await host.getByText(label, { exact: true }).first().isVisible(),
         `${config}: landing label "${label}" missing`
@@ -441,42 +568,20 @@ async function runConfig(browser, origin, viewportName, modeName) {
     }
     check((await host.locator('[data-emblem]').count()) === 8, `${config}: emblem picker does not offer 8 emblems`);
     check((await host.locator('[data-emblem][aria-checked="true"]').count()) === 1, `${config}: no emblem preselected`);
-    // An unselected emblem control is bounded by --ink-muted, never a hairline, and has no tinted badge.
-    const unselected = await host
-      .locator('[data-emblem][aria-checked="false"]')
-      .first()
-      .evaluate((el) => {
-        const s = getComputedStyle(el);
-        return {
-          border: s.borderTopColor,
-          background: s.backgroundColor,
-          ink: getComputedStyle(el.querySelector('.emblem')).color,
-        };
-      });
+    check(!(await host.locator('#room-code').isVisible()), `${config}: room code shown before Join`);
     const set = mode.colorScheme === 'dark' ? tokens.dark : tokens.light;
-    check(
-      unselected.border === hexToRgb(set.inkMuted),
-      `${config}: unselected emblem border ${unselected.border} is not --ink-muted`
-    );
-    check(
-      unselected.background === 'rgba(0, 0, 0, 0)',
-      `${config}: emblem control has a badge background ${unselected.background}`
-    );
-    check(unselected.ink === hexToRgb(set.ink), `${config}: resting emblem is not --ink`);
-    await host.locator('[data-emblem="orrery"]').click();
-    await host.waitForTimeout(240); // the 160ms selection transition
-    const selected = await host.locator('[data-emblem="orrery"]').evaluate((el) => ({
-      border: getComputedStyle(el).borderTopColor,
-      ink: getComputedStyle(el.querySelector('.emblem')).color,
-      background: getComputedStyle(el).backgroundColor,
-    }));
-    check(
-      selected.ink === hexToRgb(set.accent) && selected.border === hexToRgb(set.accent),
-      `${config}: selected emblem is not --accent`
-    );
-    check(selected.background === 'rgba(0, 0, 0, 0)', `${config}: selected emblem has a tinted background`);
+    const sprites = await auditWelcome(host, config, set);
+    await auditKeys(host, config, set);
     const screenMotion = await motionFacts(host, '.screen');
     if (mode.reducedMotion === 'reduce') {
+      const animations = await host
+        .locator('svg.b-land')
+        .evaluateAll(
+          (scenes) =>
+            scenes.flatMap((scene) => scene.getAnimations({ subtree: true })).filter((a) => a.playState === 'running')
+              .length
+        );
+      check(animations === 0, `${config}: the reduced-motion valley still moves`);
       check(
         screenMotion.name === 'crossfade' && parseFloat(screenMotion.duration) <= 0.12,
         `${config}: reduced motion still animates: ${JSON.stringify(screenMotion)}`
@@ -518,7 +623,13 @@ async function runConfig(browser, origin, viewportName, modeName) {
     await audit(host, 'landing', viewportName, ledger);
     await auditLargeText(host, 'landing', ledger);
     await shot(host, config, 'landing', ledger.screenshots);
-    step('landing: 5 canonical labels, 8 emblems, blank pen name refused');
+    if (modeName === 'light') await shot(host, config, 'footer', ledger.screenshots, { fullPage: true });
+    await host.locator('footer [data-action="to-top"]').click();
+    check(
+      await host.evaluate(() => scrollY === 0 && document.activeElement.matches('.brand')),
+      `${config}: Back to top did not return focus to the home link`
+    );
+    step('Pixel Pass welcome: two valleys, eight keys, blank pen name refused');
 
     // ── Create room → lobby ──
     await host.locator('[data-action="create"]').click();
@@ -590,6 +701,10 @@ async function runConfig(browser, origin, viewportName, modeName) {
     check((await guest.locator('#room-code').inputValue()) === code, `${config}: join link did not prefill the code`);
     check((await guest.locator('#pen-name').inputValue()) === '', `${config}: join link prefilled a pen name`);
     check(!(await guest.locator('[data-action="create"]').count()), 'An invite offered a different room');
+    await audit(guest, 'invite', viewportName, ledger);
+    await auditLargeText(guest, 'invite', ledger);
+    if (modeName === 'light')
+      await shot(guest, config, 'invite', ledger.screenshots, { fullPage: viewportName === 'small' });
     await type(guest, '#pen-name', 'Ines', slow);
     await guest.locator('[data-emblem="vesper"]').click();
     if (modeName === 'dark') await guest.locator('#pen-name').press('Enter');
@@ -611,14 +726,19 @@ async function runConfig(browser, origin, viewportName, modeName) {
       /Marlowe/.test(rosterText) && /Ines/.test(rosterText) && /Host/.test(rosterText) && /You/.test(rosterText),
       `${config}: roster is missing names or the host mark: ${rosterText}`
     );
-    // The viewer's own emblem is --accent; another player's is --ink.
-    const emblemColors = await host
-      .locator('.roster .member .emblem')
-      .evaluateAll((els) => els.map((el) => getComputedStyle(el).color));
-    check(
-      emblemColors[0] === hexToRgb(set.accent) && emblemColors[1] === hexToRgb(set.ink),
-      `${config}: roster emblem colors ${emblemColors}`
-    );
+    // Stored IDs must resolve to the chosen sprites from both seats.
+    for (const [seat, page] of [host, guest].entries()) {
+      const roster = await page
+        .locator('.roster .member:not(.is-open) .emblem')
+        .evaluateAll((els) =>
+          els.map((el) => ({ sprite: el.querySelector('svg').innerHTML, you: el.classList.contains('is-you') }))
+        );
+      check(
+        roster.length === 2 && roster[0].sprite === sprites.orrery && roster[1].sprite === sprites.vesper,
+        `${config}: wrong creatures in seat ${seat}'s roster`
+      );
+      check(roster[seat].you && !roster[1 - seat].you, `${config}: roster marks the wrong player as You`);
+    }
     await host.locator('[data-action="start"]:not([disabled])').waitFor();
     if (viewportName === 'desktop') {
       // Compact, balanced: Start game sits directly under the roster, not across a void.
@@ -762,26 +882,36 @@ async function runConfig(browser, origin, viewportName, modeName) {
       }
       if (round === 2) {
         await audit(host, 'writing', viewportName, ledger);
-        // One sheet is the composer: the textarea inside has no border or box of its own.
         const compose = await host.evaluate(() => {
-          const sheet = getComputedStyle(document.querySelector('.slip'));
-          const area = getComputedStyle(document.querySelector('#line-input'));
+          const monitor = document.querySelector('.b-unit .b-monitor').getBoundingClientRect();
+          const letter = document.querySelector('.b-unit .b-letter').getBoundingClientRect();
+          const area = getComputedStyle(document.querySelector('.b-letter .compose #line-input'));
+          const sprite = document.querySelector('.b-monitor .b-land .b-left');
+          const partner = document.querySelector('.b-monitor .b-land .b-right');
           return {
-            sheetBorder: sheet.borderTopWidth,
-            areaBorder: area.borderTopWidth,
-            areaBackground: area.backgroundColor,
-            inside: Boolean(
-              document.querySelector('.compose #tally') && document.querySelector('.compose button[type="submit"]')
+            sideBySide: monitor.right <= letter.left,
+            stacked: monitor.bottom <= letter.top,
+            id: sprite.dataset.cast,
+            sprite: sprite.innerHTML,
+            partner: partner.innerHTML,
+            incoming: Boolean(document.querySelector('.b-monitor .previous-line')),
+            inset: parseFloat(area.borderTopWidth) > 0 && area.backgroundColor !== 'rgba(0, 0, 0, 0)',
+            controls: Boolean(
+              document.querySelector('.b-letter .compose #tally') &&
+              document.querySelector('.b-letter .compose [data-pass] .pass-arrow .mark svg')
             ),
           };
         });
         check(
-          compose.sheetBorder === '1px' &&
-            compose.areaBorder === '0px' &&
-            compose.areaBackground === 'rgba(0, 0, 0, 0)',
-          `${config}: nested composer boxes: ${JSON.stringify(compose)}`
+          viewportName === 'desktop' ? compose.sideBySide : compose.stacked,
+          `${config}: writing monitor and composer are not paired correctly`
         );
-        check(compose.inside, `${config}: tally and Pass it on are not inside the compose sheet`);
+        check(compose.id === 'orrery' && compose.sprite === sprites.orrery, `${config}: the player's creature changed`);
+        check(compose.partner === sprites.vesper, `${config}: the partner's creature changed`);
+        check(
+          compose.incoming && compose.inset && compose.controls,
+          `${config}: writing needs a previous line, inset reply, tally and heart pass handle`
+        );
         await auditLargeText(host, 'writing', ledger);
         await shot(host, config, 'writing', ledger.screenshots);
       }
@@ -846,8 +976,15 @@ async function runConfig(browser, origin, viewportName, modeName) {
 
       if (round === 3) {
         // A late arrival joins the running game as a spectator.
-        await spectator.goto(`${origin}/join?code=${code}`);
+        await spectator.goto(origin + '/');
         await spectator.locator('#pen-name').fill('Odile');
+        await spectator.locator('[data-action="join-form"]').click();
+        check(
+          await spectator.locator('#room-code').evaluate((el) => el === document.activeElement),
+          `${config}: Join did not focus Room code`
+        );
+        check((await spectator.locator('#pen-name').inputValue()) === 'Odile', `${config}: Join lost the pen name`);
+        await spectator.getByLabel('Room code', { exact: true }).fill(code);
         await spectator.locator('[data-form="join"] button[type="submit"]:not([disabled])').click();
         await spectator.waitForURL(new RegExp(`/room/${code}$`));
         await spectator.getByRole('heading', { name: 'Spectating' }).waitFor();
@@ -1133,7 +1270,21 @@ async function runConfig(browser, origin, viewportName, modeName) {
       await studio.getByRole('button', { name: ink }).click();
       await studio.locator('[data-save]:enabled').waitFor();
       const preview = studio.locator('canvas');
-      palette.add(await preview.evaluate((el) => el.getContext('2d').getImageData(1, 1, 1, 1).data.join(',')));
+      const swatches = await preview.evaluate((el) => {
+        const ctx = el.getContext('2d');
+        const sample = (x, y) => {
+          const [r, g, b] = ctx.getImageData(x, y, 1, 1).data;
+          return `rgb(${r}, ${g}, ${b})`;
+        };
+        // Sample the paper and an unobstructed sky pixel inside the illustrated header.
+        return { paper: sample(1, 1), sky: sample(5, 163) };
+      });
+      const edition = tokens.editions.find((item) => item.name === ink);
+      check(
+        swatches.paper === hexToRgb(edition.paper) && swatches.sky === hexToRgb(edition.sky[1] ?? '#87deff'),
+        `${config}: ${ink} print paper or valley is incorrect: ${JSON.stringify(swatches)}`
+      );
+      palette.add(swatches.paper);
     }
     check(palette.size === 3, `${config}: print inks did not change`);
     await audit(host, 'studio', viewportName, ledger);
@@ -1475,11 +1626,11 @@ async function runConfig(browser, origin, viewportName, modeName) {
     await reader.getByRole('heading', { name: 'Page not found' }).waitFor();
     for (const page of [host, guest, spectator, reader]) {
       check(
-        (await page.locator('a[href*="changelog"], a[href*="releases"], footer').count()) === 0,
-        `${config}: a footer or release link is present`
+        (await page.locator('a[href*="changelog"], a[href*="releases"]').count()) === 0,
+        `${config}: a retired release link is present`
       );
     }
-    step('/changelog, /releases, /releases.xml answer 404; no footer links');
+    step('/changelog, /releases, /releases.xml answer 404; no release links');
 
     // ── The acceptance counts ──
     const expected404 = (line) => /404 GET .*\/(poem\/[^?]+\?share=|changelog)/.test(line);
@@ -1621,9 +1772,16 @@ async function recoveryScenario(browser, origin) {
       await page.locator('[data-action="create"]').isDisabled(),
       'recovery: New room is enabled with a refused credential'
     );
+    await page.locator('[data-action="join-form"]').click();
     check(
       await page.locator('[data-form="join"] button[type="submit"]').isDisabled(),
       'recovery: Join is enabled with a refused credential'
+    );
+    await page.keyboard.press('Escape');
+    check(
+      !(await page.locator('#room-code').isVisible()) &&
+        (await page.locator('#pen-name').evaluate((el) => el === document.activeElement)),
+      'recovery: Escape did not close Join and restore pen name focus'
     );
     const before = (await context.cookies()).find((c) => c.name === 'linejam_guest_token').value;
     check(before === 'bm90LWEtdG9rZW4.forged', 'recovery: the refused credential was replaced without asking');

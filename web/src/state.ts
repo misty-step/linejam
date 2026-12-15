@@ -3,7 +3,7 @@ import type { ArchiveEntry, CircleView, PoemView, RecapView, RoomView } from '..
 import type { Link } from './net.ts';
 
 export type Route =
-  | { name: 'landing'; code: string }
+  | { name: 'landing'; code: string; joining?: boolean }
   | { name: 'room'; code: string }
   | { name: 'poems' }
   | { name: 'poem'; id: string; share: string | null }

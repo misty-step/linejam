@@ -1,8 +1,11 @@
-import type { PoemView } from '../../shared/types.ts';
+import { EMBLEMS, type Emblem } from '../../shared/rules.ts';
+import type { PoemView, WriterView } from '../../shared/types.ts';
 import { EDITIONS } from './generated/folio.ts';
-import { landscape, type Inks } from './flight.ts';
+import { valley, wordmark } from './valley.ts';
 import { play } from './sound.ts';
-type Print = Pick<PoemView, 'id' | 'lines'>;
+
+type Print = Pick<PoemView, 'id' | 'lines'> & { writers?: WriterView[] };
+type Inks = (typeof EDITIONS)[number];
 
 const width = 1200;
 const margin = 90;
@@ -31,16 +34,41 @@ function wrap(ctx: CanvasRenderingContext2D, text: string): string[] {
   return [...rows, row];
 }
 
-/** The print contains only the lines and pen names already visible to the writer. */
+// A live recap knows the cast. Archives only store bylines, so choose a stable
+// pair for each archived poem, identical across devices and all three inks.
+function penPals(poem: Print): [Emblem, Emblem] {
+  const [first, second] = poem.lines;
+  const writer = (by?: string) => poem.writers?.find((w) => w.penName === by)?.emblem;
+  const seed = Array.from(poem.id).reduce((hash, c) => (Math.imul(hash, 31) + c.charCodeAt(0)) >>> 0, 0);
+  const left = writer(first?.by) ?? EMBLEMS[seed % EMBLEMS.length]!;
+  const others = EMBLEMS.filter((id) => id !== left);
+  return [left, writer(second?.by) ?? others[(seed >>> 8) % others.length]!];
+}
+
+async function artwork(svg: string, w: number, h: number) {
+  // Give the SVG an intrinsic pixel size for consistent canvas rasterization.
+  const sized = svg.replace('<svg ', `<svg width="${w}" height="${h}" `);
+  const image = new Image();
+  image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(sized);
+  await image.decode();
+  return image;
+}
+
+/** Render the same high-resolution sheet for both the ink preview and the save. */
 async function compose(poem: Print, inks: Inks) {
   const css = getComputedStyle(document.documentElement);
   const token = (name: string) => css.getPropertyValue(name).trim();
-  const title = `400 92px ${token('--font-display')}`;
   const verse = `400 52px ${token('--font-serif')}`;
   const credit = `500 27px ${token('--font-sans')}`;
-  await Promise.all([
-    document.fonts.load(title, 'Line'),
-    document.fonts.load('italic ' + title, 'jam'),
+  // A downloaded SVG has no page theme. Resolve its palette before painting,
+  // including the original daytime fallback when no override is present.
+  const scene = valley('print', ...penPals(poem)).replace(
+    /var\(--b-(\d+),(#[a-f0-9]+)\)/gi,
+    (_, index, fallback) => inks.sky[Number(index)] ?? fallback
+  );
+  const [logo, landscape] = await Promise.all([
+    artwork(wordmark(), 300, 100),
+    artwork(scene, width, 600),
     document.fonts.load(verse, poem.lines.map((line) => line.text).join('')),
     document.fonts.load(credit, 'NINE LINES' + poem.lines.map((line) => line.by).join('')),
   ]);
@@ -65,24 +93,13 @@ async function compose(poem: Print, inks: Inks) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.scale(scale, scale);
   const ink = inks.ink;
-  ctx.save();
-  ctx.translate(margin, 134);
-  ctx.font = title;
-  ctx.fillStyle = ink;
-  ctx.fillText('Line', 0, 0);
-  ctx.fillStyle = inks.sun;
-  const wordmarkWidth = ctx.measureText('Line').width;
-  ctx.font = 'italic ' + title;
-  ctx.fillText('jam', wordmarkWidth, 0);
-  ctx.restore();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(logo, margin, 30);
   ctx.font = credit;
   ctx.fillStyle = ink;
   ctx.textAlign = 'right';
-  ctx.fillText('NINE LINES', width - margin, 110);
-  ctx.save();
-  ctx.translate(0, 138);
-  landscape(ctx, inks, poem.id);
-  ctx.restore();
+  ctx.fillText('NINE LINES', width - margin, 92);
+  ctx.drawImage(landscape, 0, 160);
 
   let y = 841;
   for (const row of rows) {

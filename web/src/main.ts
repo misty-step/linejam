@@ -15,7 +15,6 @@ import type { ArchiveEntry, PoemView, RecapView, RoomView, ShareAttempt, SubmitR
 import { morph } from './morph.ts';
 import { ApiError, NetworkError, RoomLink, api } from './net.ts';
 import { installFeedback, play, stopSound } from './sound.ts';
-import { hangPrint } from './flight.ts';
 import { printStudio, saveImage } from './print.ts';
 import { acknowledgePass, installFlick } from './flick.ts';
 import { lineBusyKey, shownPoem, type Route, type State, type Theme } from './state.ts';
@@ -51,7 +50,11 @@ function parseRoute(): Route {
   let match: RegExpExecArray | null;
   if (pathname === '/') return { name: 'landing', code: '' };
   if (pathname === '/join')
-    return { name: 'landing', code: normalizeCode(searchParams.get('code') ?? '').slice(0, CODE_LENGTH) };
+    return {
+      name: 'landing',
+      joining: true,
+      code: normalizeCode(searchParams.get('code') ?? '').slice(0, CODE_LENGTH),
+    };
   if ((match = /^\/room\/([^/]+)$/.exec(pathname)))
     return { name: 'room', code: normalizeCode(decodeURIComponent(match[1]!)) };
   if (pathname === '/poems') return { name: 'poems' };
@@ -118,7 +121,6 @@ function render(): void {
   syncCompose();
   syncReading();
   morph(root, view(state));
-  hangPrint(root);
   if (!currentPrint()) dialogs.querySelector<HTMLDialogElement>('.studio[open]')?.close();
   document.title =
     state.route.name === 'room' && state.room && state.room.phase !== 'closed'
@@ -557,7 +559,7 @@ function currentPrint() {
   const game = state.room?.game;
   if (state.route.name !== 'room' || game?.role !== 'writer' || game.status !== 'complete' || !game.circle) return;
   const poem = shownPoem(game.circle, state.replay);
-  if (poem?.lines) return { id: poem.id, lines: poem.lines };
+  if (poem?.lines) return { id: poem.id, lines: poem.lines, writers: game.writers };
 }
 
 const THEMES: Theme[] = ['system', 'light', 'dark'];
@@ -631,6 +633,17 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     state.emblem = id;
     write(localStorage, 'linejam:emblem', id);
     render();
+  },
+  'join-form'() {
+    if (state.route.name !== 'landing' || state.entryBusy) return;
+    state.route.joining = !state.route.joining;
+    state.errors = {};
+    render();
+    document.getElementById(state.route.joining ? 'room-code' : 'pen-name')?.focus();
+  },
+  'to-top'() {
+    window.scrollTo(0, 0);
+    root.querySelector<HTMLElement>('.brand')?.focus({ preventScroll: true });
   },
   create: () => enterGame('create'),
   async 'fresh-guest'() {
@@ -886,6 +899,16 @@ root.addEventListener('input', (event) => {
 
 root.addEventListener('keydown', (event) => {
   const target = event.target as HTMLElement;
+  if (
+    event.key === 'Escape' &&
+    !state.menuOpen &&
+    state.route.name === 'landing' &&
+    state.route.joining &&
+    !state.route.code
+  ) {
+    void actions['join-form']!(target);
+    return;
+  }
   if (event.key === 'Escape' && !state.menuOpen && state.threadSeat !== null) {
     state.threadSeat = null;
     render();
@@ -927,7 +950,6 @@ root.addEventListener('keydown', (event) => {
   }
 });
 
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => hangPrint(root));
 window.addEventListener('popstate', () => void enter());
 
 // A mute change in another tab applies here too.

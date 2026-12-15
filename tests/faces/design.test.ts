@@ -88,15 +88,22 @@ describe('[D1-1] [D1-2.5] [D1-6] the stylesheet uses tokens only', () => {
     }
   });
 
-  it('keeps two-color printing on stationery and soft shadows on floating layers', () => {
+  it('keeps raised pixel keys crisp and reserves soft shadows for floating layers', () => {
     expect(css).not.toMatch(/backdrop-filter|999px|9999px|text-shadow|filter:|Inter|DynaPuff|Nunito/);
     expect(css).toContain('radial-gradient(var(--dots)');
-    expect(tokens.radii.control).toBe('var(--mb-pill-radius)');
+    expect(tokens.radii.control).toBe('7px');
+    expect(css).toContain('0 5px var(--b-edge)');
+    expect(css).toContain('inset 0 3px 0 var(--finish-bevel)');
     const shadows = css.match(/[^{}]+\{[^{}]*box-shadow:[^;]+;/g) ?? [];
     const floating = shadows.filter((rule) => rule.includes('var(--shadow-float)'));
     expect(floating).toHaveLength(2);
     for (const rule of floating) expect(rule).toMatch(/^\s*\.(menu|dialog)\s*\{/);
-    expect(shadows).toHaveLength(2);
+    for (const rule of shadows) {
+      if (floating.includes(rule)) continue;
+      const value = rule.split('box-shadow:')[1]!.split(';')[0]!;
+      for (const layer of value.split(','))
+        expect(layer).toMatch(/^(?:\s*inset)?\s*0 -?\d+px (?:0 (?:4px )?)?var\(--(b|finish)-[a-z0-9]+\)\s*$/);
+    }
   });
 
   it('keeps theme-color in step with the token canvas colors', () => {

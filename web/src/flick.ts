@@ -64,8 +64,8 @@ export function installFlick(root: HTMLElement): void {
   });
 }
 
-// The last writer can already be looking at the next slip when the receipt
-// arrives. Keep the paper flight independent of the old form and its draft.
+// The last writer can already be looking at the next round when the receipt
+// arrives. Keep the heart animation independent of the old form and its draft.
 export function acknowledgePass(origin: DOMRect): void {
   if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const letter = document.createElement('span');

@@ -1,3 +1,4 @@
+import { valley, wordmark } from './valley.ts';
 import { EMBLEMS, ROUNDS, ROUND_WORDS, emblemName } from '../../shared/rules.ts';
 import type { CirclePoemView, PoemLine, PoemView, RecapView, RoomView } from '../../shared/types.ts';
 import { emblem, icons, mark } from './icons.ts';
@@ -41,19 +42,14 @@ function menu(state: State): string {
   return `<div class="menu" role="menu" aria-label="Room options">${items.join('')}</div>`;
 }
 
-const wordmark = 'Line<span>jam</span>';
-
-function flight(scene: string, round = 0) {
-  return `<canvas width="1200" height="600" class="sky" data-sky="${esc(scene)}" data-round="${round}" aria-hidden="true"></canvas>`;
-}
-
 function topbar(state: State): string {
   const room = state.route.name === 'room' && state.room && state.room.phase !== 'closed' ? state.room : null;
-  return `<header class="topbar">
-    <a class="brand" href="/" data-link aria-label="Linejam home">${mark()}<span class="wordmark">${wordmark}</span></a>
+  const home = state.route.name === 'landing';
+  return `<header class="topbar${home ? ' at-home' : ''}">
+    <a class="brand" href="/" data-link aria-label="Linejam home">${home ? mark() : wordmark()}</a>
     ${room ? `<span class="code-badge" aria-label="Room code ${esc(room.code)}">${esc(room.code)}</span>` : ''}
     <div class="topbar-actions">
-      ${!room ? `<a class="quick" href="/poems" data-link>${icons.book}Your poems</a><button class="quick" data-action="help">${icons.help}How to play</button>` : ''}
+      ${!room ? `<a class="quick" href="/poems" data-link>${icons.book}Your poems</a>${home ? '' : `<button class="quick" data-action="help">${icons.help}How to play</button>`}` : ''}
       <button class="icon-btn" data-action="theme" aria-label="Theme: ${THEME_NAME[state.theme]}" title="Theme: ${THEME_NAME[state.theme]}">${THEME_ICON[state.theme]}</button>
       <button class="icon-btn" data-action="sound" aria-pressed="${state.muted}" aria-label="${state.muted ? 'Enable sound' : 'Mute sound'}" title="${state.muted ? 'Sound off' : 'Sound on'}">${state.muted ? icons.soundOff : icons.soundOn}</button>
       <div class="menu-wrap">
@@ -78,48 +74,63 @@ function landing(state: State): string {
         : '';
   const picker = EMBLEMS.map(
     (id) =>
-      `<button type="button" class="emblem-option" role="radio" aria-checked="${state.emblem === id}" aria-label="${emblemName(id)}" tabindex="${state.emblem === id ? 0 : -1}" data-action="emblem" data-emblem="${id}">${emblem(id)}</button>`
+      `<button type="button" class="emblem-option face" role="radio" aria-checked="${state.emblem === id}" aria-label="${emblemName(id)}" tabindex="${state.emblem === id ? 0 : -1}" data-action="emblem" data-emblem="${id}">${emblem(id)}</button>`
   ).join('');
-  return `<main class="screen landing" data-key="landing">
-    <div class="spread spread-landing">
-      <div class="poster">
-        <div class="welcome">
-          <p class="edition">A Misty Step game<span></span>2–8 writers</p>
-          <h1 class="display">${code ? 'Join the <em>flock.</em>' : 'Pass a line. <br>Give it <em>wings.</em>'}</h1>
-          <p>Write one line at a time. See only the line before yours. After nine rounds, read aloud.</p>
+  const joining = state.route.name === 'landing' && state.route.joining;
+  const buttons = joining
+    ? `<form id="join" class="join" data-form="join" novalidate>
+        <div class="field${nudge(state, 'code')}">
+          <label for="room-code">Room code</label>
+          <input id="room-code" class="input code-input" type="text" name="code" placeholder="ABCD" value="${esc(code)}" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" data-input="code" aria-invalid="${Boolean(state.errors.code)}" aria-describedby="room-code-error" />
+          <p class="field-error" id="room-code-error" role="alert">${esc(state.errors.code ?? '')}</p>
         </div>
-        ${flight('cover')}
-      </div>
-      <section class="col-actions" aria-label="Rooms">
-        <div class="field${nudge(state, 'penName')}">
-          <label for="pen-name">Pen name</label><span class="pen-icon">${icons.pen}</span>
-          <input id="pen-name" class="input" type="text" name="penName" placeholder="Your name" value="${esc(state.penName)}" maxlength="40" autocomplete="nickname" autocapitalize="words" spellcheck="false" ${code ? 'form="join" enterkeyhint="go"' : 'enterkeyhint="done"'} data-input="pen-name" aria-invalid="${Boolean(state.errors.penName)}" aria-describedby="pen-name-error" />
-          <p class="field-error" id="pen-name-error" role="alert">${esc(state.errors.penName ?? '')}</p>
+        <button class="btn btn-primary" data-action="join" type="submit" ${disabled ? 'disabled' : ''}>${state.entryBusy === 'join' ? 'Joining…' : 'Join'}</button>
+      </form>`
+    : `<div class="entry-actions">
+      <button class="btn btn-primary" data-action="create" ${disabled ? 'disabled' : ''}>${state.entryBusy === 'create' ? 'Opening…' : 'New room'}</button>
+      <button class="btn btn-secondary" data-action="join-form" ${state.entryBusy ? 'disabled' : ''}>Join</button>
+      </div>`;
+  const stripe = '<span class="b-line" aria-hidden="true"></span>';
+  return `<main class="screen landing b-home" data-key="landing">
+      <section class="b-world" aria-label="Linejam">
+        ${valley('home')}
+        <div class="b-intro"><h1>${wordmark()}</h1>
+          <p>${code ? 'Join room ' + esc(code) : 'A poetry game for 2–8 friends'}</p>
         </div>
-        <div class="field">
-          <div class="picker-head"><span class="label" id="emblem-label">Emblem</span><span class="stamp-name" data-key="${state.emblem}">${emblemName(state.emblem)}</span></div>
-          <div class="emblems" role="radiogroup" aria-labelledby="emblem-label">${picker}</div>
-        </div>
-        ${recovery}
-        ${
-          code
-            ? ''
-            : `<button class="btn btn-primary" data-action="create" ${disabled ? 'disabled' : ''}>${state.entryBusy === 'create' ? 'Opening…' : 'New room'}${icons.arrow}</button>
-        ${flash(state, 'create')}
-        <div class="or"><span>or</span></div>`
-        }
-        <form id="join" class="join" data-form="join" novalidate>
-          <div class="field${nudge(state, 'code')}">
-            <label for="room-code">Room code</label>
-            <input id="room-code" class="input code-input" type="text" name="code" placeholder="ABCD" value="${esc(code)}" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" data-input="code" aria-invalid="${Boolean(state.errors.code)}" aria-describedby="room-code-error" />
-            <p class="field-error" id="room-code-error" role="alert">${esc(state.errors.code ?? '')}</p>
-          </div>
-          <button class="btn ${code ? 'btn-primary' : 'btn-secondary'}" type="submit" ${disabled ? 'disabled' : ''}>${state.entryBusy === 'join' ? 'Joining…' : 'Join'}</button>
-        </form>
-        <button class="learn" data-action="help">${icons.help}How to play</button>
       </section>
-    </div>
-  </main>`;
+      <section class="b-deck" aria-label="Rooms">
+        <i class="b-screw" aria-hidden="true"></i><i class="b-screw" aria-hidden="true"></i>
+        <div class="b-keys">
+          <div class="field namebox${nudge(state, 'penName')}">
+            <label for="pen-name">Pen name</label>
+            <input id="pen-name" class="input" type="text" name="penName" placeholder="Your name" value="${esc(state.penName)}" maxlength="40" autocomplete="nickname" autocapitalize="words" spellcheck="false" ${joining ? 'form="join" enterkeyhint="go"' : 'enterkeyhint="done"'} data-input="pen-name" aria-invalid="${Boolean(state.errors.penName)}" aria-describedby="pen-name-error" />
+            <p class="field-error" id="pen-name-error" role="alert">${esc(state.errors.penName ?? '')}</p>
+          </div>
+          <div class="field faces">
+            <div class="picker-head"><span id="emblem-label">Emblem</span><span class="stamp-name" data-key="${state.emblem}">${emblemName(state.emblem)}</span></div>
+            <div class="emblems" role="radiogroup" aria-labelledby="emblem-label">${picker}</div>
+          </div>
+          ${buttons}
+        </div>
+        ${recovery}${flash(state, 'create')}
+        <div class="b-tip">${stripe}${joining ? (code ? '<a class="learn" href="/" data-link>Back</a>' : '<button class="learn" data-action="join-form">Back</button>') : ''}
+          <button class="learn" data-action="help">How to play</button>${stripe}</div>
+      </section>
+    </main>
+    <footer class="studio-end">
+      <div class="studio-index">
+        <div><a class="studio-credit" href="https://mistystep.io" target="_blank" rel="noopener">
+          <img class="ms-day" width="32" height="32" src="/studio.svg" alt="" /><img class="ms-night" width="32" height="32" src="/studio-night.svg" alt="" />
+          <span>A game by <b>Misty Step</b></span>${icons.arrow}</a>
+          <h2>Pass it on.</h2></div>
+        <nav aria-label="More Linejam">
+          <button data-action="help">How to play</button>
+          <a href="/poems" data-link>Your poems</a>
+          <button data-action="to-top">Back to top</button>
+        </nav>
+      </div>
+      <div class="valley-end">${valley('footer')}</div>
+    </footer>`;
 }
 
 // ───────────────────────── lobby ─────────────────────────
@@ -158,7 +169,7 @@ function lobby(state: State, room: RoomView): string {
         ${flash(state, 'share-invite')}
       </section>
       <section class="players" aria-label="Players">
-        <h2 class="title">Gather <em>round.</em></h2>
+        <h2 class="title">Gather round.</h2>
         <div class="sheet-head">
           <p class="label">Players</p>
           <span class="count" aria-label="${room.members.length} of ${room.capacity} players">${room.members.length}/${room.capacity}</span>
@@ -244,23 +255,22 @@ function writing(state: State, room: RoomView): string {
         </div>
         <textarea id="line-input" class="line-input" name="line" rows="2" placeholder="${round === 0 ? 'One word…' : round === 8 ? 'The last word…' : 'Your line…'}" maxlength="600" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" data-input="line" aria-describedby="tally line-error" aria-invalid="${Boolean(state.lineError)}">${esc(state.draft)}</textarea>
         <p class="field-error" id="line-error" role="alert">${esc(state.lineError ?? '')}</p>
-        <div class="compose-foot">
+        <div class="compose-foot">${threadCard(state, room)}
           <button class="btn btn-primary pass${state.tally === assignment.words ? ' is-ready' : ''}" data-pass type="submit" ${tucking ? 'disabled' : ''}><span class="pass-arrow" aria-hidden="true">${mark()}</span><span>${tucking ? 'Passing…' : 'Pass it on'}</span></button>
-          <p class="hint">Tap or flick the bird</p>
+          <p class="hint">Tap or flick the heart</p>
         </div>
       </form>
     </section>`;
   }
-  return `<main class="screen writing" data-key="writing">
-    <div class="spread spread-writing">
-      <div class="poster journey">
-        ${flight(game.id, round + 1)}
-        ${threadCard(state, room)}
-      </div>
-      <div class="sheet slip">
-        <div class="col-round">
+  const partner = game.writers.find((w) => !w.isYou);
+  return `<main class="screen writing b-write" data-key="writing">
+    <div class="spread spread-writing b-unit">
+      <div class="b-monitor">
+        <div class="col-round b-rail">
           <h1 class="round label" aria-label="Round ${round + 1} of ${ROUNDS}">Round <span class="round-now" data-key="r${round}">${round + 1}</span> / ${ROUNDS}</h1>
           ${cadence(round)}
+        </div>
+        <div class="b-closeup">${valley('write', room.you.emblem, partner?.emblem)}</div>
           ${
             assignment?.previous != null
               ? `<div class="previous" data-key="prev-${round}"><h2 class="label">Passed to you</h2><p class="previous-line">${esc(assignment.previous)}</p></div>`
@@ -268,8 +278,10 @@ function writing(state: State, room: RoomView): string {
                 ? '<div class="opening"><h2 class="label">Opening line</h2><p class="previous-line">Start anywhere.</p></div>'
                 : ''
           }
-        </div>
+      </div>
+      <div class="b-letter">
         ${right}
+        ${assignment?.submitted !== null ? threadCard(state, room) : ''}
       </div>
     </div>
   </main>`;
@@ -361,7 +373,7 @@ function reading(state: State, room: RoomView): string {
         ${flash(state, 'circle')}
       </article>`
       : `<div class="handoff" data-key="turn-${turn.id}">
-        ${flight(active && !circle.canReveal ? 'listen:' + turn.id : turn.id)}<p class="label">${position}</p>
+        ${valley('listen', room.game!.writers.find((w) => w.penName === turn.readerName)?.emblem)}<p class="label">${position}</p>
         <p class="turn-name">${circle.canReveal && !takingOver ? 'Your turn' : active ? `Listen to <span>${esc(turn.readerName)}</span>` : `<span class="up-next-name">${esc(turn.readerName)}</span> is up next`}</p>
         ${
           circle.canReveal
@@ -410,7 +422,7 @@ function recap(state: State, room: RoomView): string {
       : '';
   return `<main class="screen reveal" data-key="recap">
     <div class="spread spread-reveal collection">
-      ${sheet || '<div class="handoff">' + flight('spectator') + '<h2 class="title">All poems read</h2><p class="note">The recap is private to the writers.</p></div>'}
+      ${sheet || '<div class="handoff">' + valley('listen') + '<h2 class="title">All poems read</h2><p class="note">The recap is private to the writers.</p></div>'}
       <div class="binding">
         ${rail(room, selected)}
         ${threadCard(state, room, true)}
@@ -498,7 +510,7 @@ function poemPage(state: State, view: PoemView): string {
       : '';
   return `<main class="screen poem-page" data-key="poem-page"><div class="column">
     <article class="sheet poem-sheet" aria-label="Poem">
-      ${flight(view.id)}${poemBody(view.lines)}
+      ${valley('listen')}${poemBody(view.lines)}
       ${actions}
     </article>
   </div></main>`;
