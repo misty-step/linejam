@@ -149,6 +149,24 @@ Playing never depends on that capability.
   next: under rapid concurrent submissions across a round transition, an Enter
   keypress on the next round's line is never dropped.
 
+### Hidden threads
+
+- **[L1-3.12]** In new games each writer has a different hidden thread, an
+  image to suggest without naming it. The writer can peek at it or leave it
+  folded. It never fills the draft or changes the deal or word counts.
+  Only that writer receives it during writing. A refresh keeps the same
+  thread. Preserve games already in progress without inventing a deal.
+- **[L1-3.13]** Put the threads away while people read. After the last
+  reading, writers can guess one another’s threads out loud and turn over
+  each card locally. No score, timer, enforced guess or turn to wait for.
+  Keep the answers out of spectator views, saved poems and public links.
+- **[L1-3.14]** The first word starts a poem. Show the previous line and
+  the new line as one continuous thought thereafter. Each new word fills
+  a place in the line. Keep the writer in control of the pass. On receipt
+  clearly distinguish a delivered line from an edit in progress.
+- **[L1-3.15]** The reader can enlarge their page during a performance
+  without advancing the turn. Give the listener a quiet place to look up.
+
 ### Waiting
 
 - **[L1-3.3]** Waiting is a calm pause. It shows who has submitted without leaking
@@ -266,7 +284,7 @@ Playing never depends on that capability.
 
 ### Visual identity authority
 
-- **[L1-7.1]** The locked visual identity is **Manaburn · Letters**. [`DESIGN.md`](DESIGN.md) owns it — typography, palette, color
+- **[L1-7.1]** The locked visual identity is **Manaburn · In Flight**. [`DESIGN.md`](DESIGN.md) owns it — typography, palette, color
   modes, cast emblems, motion and component craft — together with the canonical
   files under `folio/assets/`, whose exact bytes are pinned by the SHA-256
   manifest [`folio/assets/checksums.json`](folio/assets/checksums.json).
@@ -304,11 +322,12 @@ Playing never depends on that capability.
   natural variation. Sound follows a hand, never plays the poem or fills
   a silence. No typing recital, remote chatter, background or duplicate cues.
   A persistent mute works across tabs. Never depend on audio to play.
-- **[L1-7.10]** A writer can tap Pass it on, press Enter or flick the arrow
+- **[L1-7.10]** A writer can tap Pass it on, press Enter or flick the bird
   right to send the same line. A short drag returns the slip to rest. Only a
-  confirmed pass earns the folded letter and the paper and marimba cue.
-- **[L1-7.11]** A saved print carries the courier, all nine lines and
-  the names as written. The performance belongs to the humans in the room.
+  confirmed pass sends the swallow flying and sounds its wooden note.
+- **[L1-7.11]** A saved print carries the flight illustration, all nine lines
+  and the names as written. Writers can choose a colorway and inspect the
+  actual print before saving. No publication, hidden clues or account details.
 
 ## [L1-8] Production observability and automated incident triage
 

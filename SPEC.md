@@ -148,6 +148,15 @@ Detailed acceptance:
   game rather than gaining a retroactive assignment or blocking progress. They
   join normally in the next game. Spectators cannot submit, manage artifacts,
   reveal a private assigned poem or see unrevealed poem previews.
+- Each newly started game deals each frozen writer a distinct optional
+  hidden thread. Opening it and putting it away preserves the exact draft.
+  The thread stays private to that person during writing. Keep it out of
+  the reading circle. After the last reading, writers can guess aloud
+  and uncover each other’s cards one at a time without affecting other screens.
+  A room with no thread deal plays through as before.
+- Show the word-by-word fit while composing. A short drag returns, a long
+  one sends once. Either a tap or Enter still passes the line.
+- The active reader can enlarge and restore the type on their own screen.
 - During the reading circle only the active reader can see their nine lines
   and bylines. Listeners see the reader's name. Hold back every other poem,
   previous and next, from the room and archive until all readings finish.
@@ -210,6 +219,9 @@ Detailed acceptance:
   a personal favorite control. Favorites sort first, then newest poems within
   each group. The list is a bounded window, not a promise of unlimited lifetime
   history. Partial or abandoned sessions must not masquerade as poems.
+- A writer can inspect and save a complete, locally rendered print in one
+  of three inks. It contains the accepted text and exact bylines, with no
+  thread, share token or room information.
 - Opening an owned completed poem shows its full text and per-line bylines.
   A line keeps the pen name used when written, even if its author chooses
   another name in a later room. Public and archive bylines do not disclose

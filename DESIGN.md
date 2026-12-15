@@ -13,28 +13,27 @@
   [`folio/assets/checksums.json`](folio/assets/checksums.json). Where prose here
   and a canonical file disagree, the file wins.
 
-## [D1-1] Manaburn · Letters
+## [D1-1] Manaburn · In Flight
 
-- **[D1-1.1]** A pocket poetry journal doubles as an invitation. A
-  running envelope crosses the page between an editorial title and the
-  writer’s pen name. Set the courier in charcoal and vermilion on archival
-  paper, switching to warm linework and slate after dark.
-- **[D1-1.2]** The courier welcomes people, the pencil leaves room to write,
-  and the folded envelope acknowledges the pass. Save confetti for the reveal.
-  Let each poem be the loudest thing on its page.
-- **[D1-1.3]** A fine fold rule, a little halftone and the diamond rhythm
-  of the nine lines belong to the stationery. Primary actions are solid ink
-  pills. Only floating menus and dialogs get soft shadows. Avoid glows,
-  glossy effects, nesting cards and emoji decoration.
+- **[D1-1.1]** A Misty Step poetry game in the form of a moving woodcut.
+  A fork-tailed swallow, a vermilion thread and a sun over layered hills
+  carry the invitation. Ink grain and halftone give the sky depth. On
+  slate the same picture reads as moonlight.
+- **[D1-1.2]** The thread belongs to the game. It runs from a writer’s
+  hidden card through the word count to the bird under the thumb. The
+  paper opens into a large type specimen when someone reads. Settle
+  the landscape behind the listener and leave the room quiet.
+- **[D1-1.3]** Favor an unboxed spread with one writing surface. Allow
+  depth at the edge of a press, a folded card and floating controls.
+  Use the sky and ink to compose the space around people's words.
 
 ## [D1-2] Canonical assets and checksum lock
 
-- **[D1-2.1]** Source artwork lives in `folio/assets`. Use the exact SVGs of
-  the four moments, `paper-cover`, `paper-write`, `paper-pass` and
-  `paper-reveal`. Each image is decorative. The Linejam wordmark pairs upright
-  and italic type with one vermilion accent.
-- **[D1-2.2]** The manifest pins artwork, the mark, eight emblems and tokens.
-- **[D1-2.3]** The envelope mark sits beside the home link. Rasterize the same
+- **[D1-2.1]** The drawn swallow and its silhouette live in `folio/assets`.
+  Render the landscape with the same drawing code for the web and print.
+  The Linejam wordmark pairs upright and italic type with an ink accent.
+- **[D1-2.2]** The manifest pins the swallow, mark, eight emblems and tokens.
+- **[D1-2.3]** The swallow mark sits beside the home link. Rasterize the same
   mark in ink on paper for favicon frames at 16 and 32, the opaque 180px
   Apple icon and the 192px and 512px app icons. Keep the maskable mark inside
   the central 80% of its opaque 512px canvas.
@@ -67,25 +66,31 @@
 - **[D1-4.3]** Phones get one column. Wrap names and verse at 320px.
   Keep inputs at least 16px and interactive targets at least 44px square.
 - **[D1-4.4]** Desktop spreads pair the welcome illustration with entry,
-  the scannable invitation with the roster, the courier or pencil with a
-  single writing slip, and the reading order with the revealed poem.
+  the scannable invitation with the roster, a flight scene with a single writing slip, and the reading order with the revealed poem.
 - **[D1-4.5]** On a phone, keep Start game above the growing roster and
   the reader above the verse and Done reading after it. Keep the full order below it.
   Use left-aligned verse at least 20px with short bylines beside the line.
   Wrap bylines under long lines. Never shrink the verse to fit.
 
+- **[D1-4.6]** During reading, use 32–40px desktop verse at normal scale.
+  Offer larger type with a single toggle. Keep all lines in reading order.
+- **[D1-4.7]** Print the flock in a different formation for each poem. The
+  writer can try Dawn, Dusk and Midnight inks. Keep every verse and byline
+  in the print even if that requires a longer sheet.
+
 ## [D1-5] Copy
 
 - **[D1-5.1]** Let the invitation explain writing and reading in a sentence.
-  Keep the game clear of narration. Use a short optional gesture hint.
+  Keep the game clear of narration. Use a short gesture hint and explain the optional thread in play.
 - **[D1-5.2]** Keep Pen name, Emblem, New room, Room code, Join, Share invite,
   Start game, Passed to you, Pass it on, Line passed, Read aloud,
   Done reading and Play again. Keep sharing disclosures at the point of action.
 
 ## [D1-6] Motion and sound
 
-- **[D1-6.1]** The arrow follows the finger. A sent slip folds away.
-  Set out nine numbered stamps and fill them as each line lands. Use a
+- **[D1-6.1]** The bird tracks the finger and springs back on release
+  below the threshold. Its flight celebrates acceptance. The rhythm of
+  nine rounds grows to five words and falls to one. Use a
   soft paper rustle and wooden impact. Give presses, choices, writing,
   corrections and releases their own near-field sound. Keep movement
   responsive, quiet and varied. Leave space for a real voice.
