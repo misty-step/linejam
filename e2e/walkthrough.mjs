@@ -862,6 +862,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
       check((await host.locator('.word-marks .filled').count()) === words, `${config}: ink did not track the words`);
       if (round <= 1) {
         const card = host.locator('.thread-card');
+        check(await card.evaluate((button) => button.type === 'button'), `${config}: clue button could submit a draft`);
         await card.click();
         const thread = await card.locator('strong').innerText();
         if (!round) hiddenThread = thread;
@@ -879,6 +880,11 @@ async function runConfig(browser, origin, viewportName, modeName) {
           await shot(host, config, 'thread', ledger.screenshots);
         }
         await card.click();
+        check(
+          (await host.locator('[data-pass].is-ready').count()) === 1 &&
+            (await host.locator('#line-input').inputValue()) === LINES.host[round],
+          `${config}: hiding the clue passed or lost the line`
+        );
       }
       if (round === 2) {
         await audit(host, 'writing', viewportName, ledger);

@@ -207,10 +207,10 @@ function threadCard(state: State, room: RoomView, recap = false) {
   const entries = cards
     .map((w) => {
       const open = state.threadSeat === w.seat;
-      return `<button class="thread-card" data-action="thread" data-seat="${w.seat}" aria-expanded="${open}" data-key="thread-${w.seat}">
+      return `<button type="button" class="thread-card" data-action="thread" data-seat="${w.seat}" aria-expanded="${open}" data-key="thread-${w.seat}">
       ${recap ? emblem(w.emblem, { you: w.isYou }) : icons.thread}
       <span class="fold">
-        <span>${recap ? esc(w.penName) : 'Your hidden thread'}</span>
+        <span>${recap ? esc(w.penName) : 'Hidden thread'}</span>
         ${open ? `<strong data-key="answer">${esc(w.thread!)}</strong>${recap ? '' : '<small>Leave clues in your lines without naming it. The others guess after the readings.</small>'}` : ''}
       </span>
       <span class="turn-card">${open ? 'Hide' : recap ? 'Reveal' : 'Peek'}</span>
@@ -364,6 +364,8 @@ function reading(state: State, room: RoomView): string {
   const turn = active ?? circle.poems.find((p) => p.state === 'next')!;
   const position = `Poem ${turn.ord + 1} of ${circle.poems.length}`;
   const takingOver = circle.canReveal && !turn.readerIsYou;
+  const reader = room.game!.writers.find((w) => w.penName === turn.readerName && w.isYou === turn.readerIsYou);
+  const listener = turn.readerIsYou ? room.game!.writers.find((w) => !w.isYou) : room.you;
   const sheet =
     active?.readerIsYou && active.lines
       ? `<article class="sheet poem-sheet performing${state.largeType ? ' large-type' : ''}" aria-label="${position}" data-key="reading-${active.id}">
@@ -373,7 +375,7 @@ function reading(state: State, room: RoomView): string {
         ${flash(state, 'circle')}
       </article>`
       : `<div class="handoff" data-key="turn-${turn.id}">
-        ${valley('listen', room.game!.writers.find((w) => w.penName === turn.readerName)?.emblem)}<p class="label">${position}</p>
+        ${valley('listen', reader?.emblem, listener?.emblem)}<p class="label">${position}</p>
         <p class="turn-name">${circle.canReveal && !takingOver ? 'Your turn' : active ? `Listen to <span>${esc(turn.readerName)}</span>` : `<span class="up-next-name">${esc(turn.readerName)}</span> is up next`}</p>
         ${
           circle.canReveal

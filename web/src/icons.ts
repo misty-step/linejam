@@ -4,7 +4,6 @@ import { esc } from './morph.ts';
 
 // The mark and the eight cast emblems are the exact file text from
 // folio/assets (see scripts/build.mjs), wrapped only in a sizing <span>.
-// Color comes from currentColor on the wrapper.
 
 export function mark(): string {
   return `<span class="mark" aria-hidden="true">${FOLIO_SVG['mark']}</span>`;
@@ -16,7 +15,7 @@ export function emblem(id: Emblem, options: { you?: boolean; labelled?: boolean 
   return `<span class="emblem${options.you ? ' is-you' : ''}"${label}>${FOLIO_SVG[`emblem-${id}`]}</span>`;
 }
 
-// Interface glyphs: the same 24-unit grid and 1.5 stroke as the emblems.
+// Interface glyphs: 24-unit grid, 1.5 stroke.
 const glyph = (body: string) =>
   `<svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
 

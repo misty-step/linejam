@@ -1164,7 +1164,7 @@ em,
 .hint {
   text-align: center;
   font-size: 0.83rem;
-  color: var(--ink-muted);
+  color: var(--ink-secondary);
 }
 .dispatch {
   position: fixed;
