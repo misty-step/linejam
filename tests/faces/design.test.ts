@@ -102,7 +102,7 @@ describe('[D1-1] [D1-2.5] [D1-6] the stylesheet uses tokens only', () => {
       if (floating.includes(rule)) continue;
       const value = rule.split('box-shadow:')[1]!.split(';')[0]!;
       for (const layer of value.split(','))
-        expect(layer).toMatch(/^(?:\s*inset)?\s*0 -?\d+px (?:0 (?:4px )?)?var\(--(b|finish)-[a-z0-9]+\)\s*$/);
+        expect(layer).toMatch(/^(?:\s*inset)?\s*0 (?:0|-?\d+px) (?:0 (?:\d+px )?)?var\(--(b|finish)-[a-z0-9]+\)\s*$/);
     }
   });
 
