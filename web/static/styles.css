@@ -2164,11 +2164,12 @@ em,
   }
 }
 @media (max-height: 660px) and (max-width: 859px) {
-  .b-closeup {
-    max-height: 85px;
-    overflow: hidden;
-    display: flex;
-    align-items: flex-end;
+  .b-write {
+    padding-bottom: 15px;
+  }
+  .b-intro p {
+    background: var(--b-0);
+    padding: 1px 4px 3px;
   }
   .previous,
   .opening {

@@ -900,6 +900,9 @@ async function runConfig(browser, origin, viewportName, modeName) {
             id: sprite.dataset.cast,
             sprite: sprite.innerHTML,
             partner: partner.innerHTML,
+            wholeHeart:
+              document.querySelector('.b-monitor .b-heart').getBoundingClientRect().top >=
+              document.querySelector('.b-closeup').getBoundingClientRect().top,
             incoming: Boolean(document.querySelector('.b-monitor .previous-line')),
             inset: parseFloat(area.borderTopWidth) > 0 && area.backgroundColor !== 'rgba(0, 0, 0, 0)',
             controls: Boolean(
@@ -912,6 +915,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
           viewportName === 'desktop' ? compose.sideBySide : compose.stacked,
           `${config}: writing monitor and composer are not paired correctly`
         );
+        check(compose.wholeHeart, `${config}: the top of the heart is clipped`);
         check(compose.id === 'orrery' && compose.sprite === sprites.orrery, `${config}: the player's creature changed`);
         check(compose.partner === sprites.vesper, `${config}: the partner's creature changed`);
         check(
@@ -952,10 +956,11 @@ async function runConfig(browser, origin, viewportName, modeName) {
         /Ines\s*Writing/.test(waiting) && /Marlowe\s*Passed/.test(waiting),
         `${config}: waiting does not show who has submitted: ${waiting}`
       );
-      // Calm waiting: no countdown, no clock, nothing that hurries.
+      // A room code such as 272S is valid. Exclude only the code from
+      // the prose check, keeping the entire screen in the role check.
       check(
         !/\d+:\d\d|\b\d+\s*(s|sec|seconds)\b|\btimer\b|hurry|countdown|time left/i.test(
-          await host.locator('#app').innerText()
+          (await host.locator('#app').innerText()).replace(code, '')
         ),
         `${config}: waiting shows a timer`
       );
