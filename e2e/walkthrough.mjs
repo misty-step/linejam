@@ -922,6 +922,10 @@ async function runConfig(browser, origin, viewportName, modeName) {
         await shot(host, config, 'writing', ledger.screenshots);
       }
       if (round === 0 && config === 'phone-dark') {
+        check(
+          (await host.locator('.compose-foot .hint').innerText()).includes('right'),
+          `${config}: missing flick direction`
+        );
         await host.bringToFront();
         const pass = host.locator('[data-pass].is-ready');
         await pass.scrollIntoViewIfNeeded();

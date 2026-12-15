@@ -141,6 +141,7 @@ button {
 }
 
 .code-badge {
+  font-family: var(--font-mono);
   padding: 3px 8px;
   border-radius: var(--radius-tag);
   background: var(--surface-subtle);
@@ -898,7 +899,7 @@ button:enabled {
 input::placeholder,
 textarea::placeholder {
   color: var(--ink-muted);
-  opacity: 0.82;
+  opacity: 1;
 }
 .brand {
   min-width: 44px;

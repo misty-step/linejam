@@ -85,7 +85,7 @@
 
 ## [D1-6] Motion and sound
 
-- **[D1-6.1]** The pixel heart tracks the finger and springs back on release
+- **[D1-6.1]** The pixel heart tracks a rightward flick and springs back on release
   below the threshold. Celebrate only a confirmed pass. The rhythm of
   nine rounds grows to five words and falls to one. Use a
   soft paper rustle and wooden impact. Give presses, choices, writing,
@@ -101,8 +101,8 @@
 
 ## [D1-7] Interaction details and acceptance bar
 
-- **[D1-7.1]** Top bar, left to right: the `Linejam` wordmark as one home
-  button; the active room code badge (mono) during lobby and game; then the
+- **[D1-7.1]** Top bar, left to right: a single home button with the pixel
+  heart at entry and the `Linejam` wordmark elsewhere, the active room code badge (mono) during lobby and game; then the
   theme toggle, the sound mute toggle (when audio cues are enabled) and one
   compact room options menu (How to play, Your poems, and Leave / End / Close,
   each with a confirmation that has a clear safe exit). Every icon-only control

@@ -257,7 +257,7 @@ function writing(state: State, room: RoomView): string {
         <p class="field-error" id="line-error" role="alert">${esc(state.lineError ?? '')}</p>
         <div class="compose-foot">${threadCard(state, room)}
           <button class="btn btn-primary pass${state.tally === assignment.words ? ' is-ready' : ''}" data-pass type="submit" ${tucking ? 'disabled' : ''}><span class="pass-arrow" aria-hidden="true">${mark()}</span><span>${tucking ? 'Passing…' : 'Pass it on'}</span></button>
-          <p class="hint">Tap or flick the heart</p>
+          <p class="hint">Tap or flick right</p>
         </div>
       </form>
     </section>`;

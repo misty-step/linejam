@@ -889,6 +889,9 @@ root.addEventListener('input', (event) => {
       const target = state.room?.game?.assignment?.words ?? 0;
       const before = state.tally;
       state.tally = countWords(el.value);
+      // The browser owns the actual text. Rebuild the console only when
+      // a word mark, a validation message or the pass key changes.
+      if (before === state.tally && !state.lineError) return;
       state.lineError = null;
       if (state.tally > target && before <= target) nudge('compose');
       else render();
