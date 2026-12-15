@@ -15,7 +15,8 @@ import type { ArchiveEntry, PoemView, RecapView, RoomView, ShareAttempt, SubmitR
 import { morph } from './morph.ts';
 import { ApiError, NetworkError, RoomLink, api } from './net.ts';
 import { installFeedback, play, stopSound } from './sound.ts';
-import { saveImage } from './print.ts';
+import { hangPrint } from './flight.ts';
+import { printStudio, saveImage } from './print.ts';
 import { acknowledgePass, installFlick } from './flick.ts';
 import { lineBusyKey, shownPoem, type Route, type State, type Theme } from './state.ts';
 import { view } from './views.ts';
@@ -88,6 +89,8 @@ const state: State = {
   tally: 0,
   lineError: null,
   replay: null,
+  threadSeat: null,
+  largeType: false,
   shares: {},
   archive: { status: 'loading', entries: [] },
   page: { status: 'loading' },
@@ -115,6 +118,8 @@ function render(): void {
   syncCompose();
   syncReading();
   morph(root, view(state));
+  hangPrint(root);
+  if (!currentPrint()) dialogs.querySelector<HTMLDialogElement>('.studio[open]')?.close();
   document.title =
     state.route.name === 'room' && state.room && state.room.phase !== 'closed'
       ? `${state.room.code} · Linejam`
@@ -238,6 +243,7 @@ function navigate(path: string, replace = false): void {
 async function enter(): Promise<void> {
   link?.stop();
   link = null;
+  state.threadSeat = null;
   state.route = parseRoute();
   state.menuOpen = false;
   state.errors = {};
@@ -266,6 +272,12 @@ function showRoom(room: RoomView): void {
     turn(room)?.id !== turn(state.room)?.id ||
     turn(room)?.readerIsYou !== turn(state.room)?.readerIsYou;
   if (changed) state.replay = null;
+  if (
+    changed ||
+    room.game?.round !== state.room?.game?.round ||
+    room.game?.assignment?.submitted !== state.room?.game?.assignment?.submitted
+  )
+    state.threadSeat = null;
   state.room = room;
   render();
   if (changed) window.scrollTo(0, 0);
@@ -574,7 +586,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     closeMenu(true);
     await dialog({
       title: 'How to play',
-      body: `<ol class="help"><li><strong>Write</strong> one line each round. You see the line before yours, nothing else.</li><li><strong>Pass</strong> for nine rounds: <span class="mono">1 2 3 4 5 4 3 2 1</span> words.</li><li><strong>Read</strong> your poem aloud. Only you see the words. Listen to the others, then revisit the poems together.</li></ol>`,
+      body: `<ol class="help"><li><strong>Write</strong> one line each round. You see the line before yours, nothing else.</li><li><strong>Pass</strong> for nine rounds: <span class="mono">1 2 3 4 5 4 3 2 1</span> words.</li><li><strong>Hide a thread</strong> if you like. Peek at your card, then leave clues in your own lines. Guess the cards together after the readings.</li><li><strong>Read</strong> your poem aloud. Only you see the words. Listen to the others, then revisit the poems together.</li></ol>`,
       safe: 'Close',
     });
   },
@@ -645,6 +657,19 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     } catch {
       flash('share-invite', 'Not shared. Try again', 'error');
     }
+  },
+  thread(el) {
+    const seat = Number(el.dataset.seat);
+    state.threadSeat = state.threadSeat === seat ? null : seat;
+    render();
+  },
+  'type-size'() {
+    state.largeType = !state.largeType;
+    render();
+  },
+  studio() {
+    const poem = currentPrint();
+    if (poem) printStudio(poem, dialogs);
   },
   async start() {
     if (await roomAction('start', 'start')) cue('start');
@@ -731,6 +756,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     if (!poem) return;
     try {
       await saveImage(poem);
+      cue('print');
       flash('export', 'Image saved');
     } catch {
       flash('export', 'Not saved. Try again', 'error');
@@ -860,6 +886,11 @@ root.addEventListener('input', (event) => {
 
 root.addEventListener('keydown', (event) => {
   const target = event.target as HTMLElement;
+  if (event.key === 'Escape' && !state.menuOpen && state.threadSeat !== null) {
+    state.threadSeat = null;
+    render();
+    return;
+  }
   if (event.key === 'Escape' && state.menuOpen) {
     event.preventDefault();
     closeMenu(true);
@@ -896,6 +927,7 @@ root.addEventListener('keydown', (event) => {
   }
 });
 
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => hangPrint(root));
 window.addEventListener('popstate', () => void enter());
 
 // A mute change in another tab applies here too.

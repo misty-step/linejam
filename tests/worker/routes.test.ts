@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { EMBLEMS } from '../../shared/rules.ts';
 import { call } from './helpers.ts';
 
 async function sha256(bytes: ArrayBuffer): Promise<string> {
@@ -50,7 +51,9 @@ describe('[L1-5.2] the Worker serves the UI directly', () => {
 describe('[D1-2] canonical assets are served byte-exact', () => {
   it('matches every SHA-256 in folio/assets/checksums.json', async () => {
     const manifest = (await (await raw('/folio/checksums.json')).json()) as Record<string, string>;
-    expect(Object.keys(manifest)).toHaveLength(14);
+    expect(Object.keys(manifest).sort()).toEqual(
+      [...EMBLEMS.map((name) => `emblem-${name}.svg`), 'mark.svg', 'swallow.svg', 'tokens.json'].sort()
+    );
     for (const [name, expected] of Object.entries(manifest)) {
       const response = await raw(`/folio/${name}`);
       expect(response.status).toBe(200);

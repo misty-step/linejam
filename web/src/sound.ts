@@ -124,7 +124,8 @@ export function installFeedback(isMuted: () => boolean): void {
     held = false;
     locate(event);
     dragX = event.clientX;
-    void play('press');
+    const el = control(event)!;
+    void play(el.matches('[data-pass].is-ready') ? 'wing' : 'press');
   });
   // Listen to movement, never pointerover, which can also fire on a redraw
   // under a stationary cursor. Travel and time both limit repeated friction.
@@ -153,7 +154,11 @@ export function installFeedback(isMuted: () => boolean): void {
     (event) => {
       const el = control(event);
       if (!el || held || (event.detail && el.hasAttribute('data-pass'))) return;
-      if (el.matches('[data-action="theme"]')) void play('switch');
+      if (el.matches('[data-action="thread"]'))
+        void play(el.getAttribute('aria-expanded') === 'true' ? 'tuck' : 'turn');
+      else if (el.matches('.ink-choice')) void play('ink');
+      else if (el.matches('[data-action="studio"],[data-action="type-size"]')) void play('turn');
+      else if (el.matches('[data-action="theme"]')) void play('switch');
       else if (el.matches('[role="radio"]')) void play('choose');
       else if (el.matches('a, [data-action="menu"], [data-action="open-poem"], [data-action="help"]'))
         void play('page');
@@ -196,6 +201,7 @@ export function installFeedback(isMuted: () => boolean): void {
     lastStroke = event.timeStamp;
     if (fit) void play('fit');
     else if (event.inputType.startsWith('delete')) void play('erase');
+    else if (event.data === ' ') void play('space');
     else void play(el.matches('[data-input="code"]') ? 'tap' : 'pencil');
   });
 }

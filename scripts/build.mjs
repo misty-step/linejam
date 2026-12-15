@@ -119,7 +119,7 @@ const svgEntries = Object.entries(assets)
   .join('\n');
 await writeFile(
   join(generated, 'folio.ts'),
-  `// Generated from folio/assets/*.svg by scripts/build.mjs. Do not edit.\nexport const FOLIO_SVG: Record<string, string> = {\n${svgEntries}\n};\n`
+  `// Generated from folio/assets/*.svg by scripts/build.mjs. Do not edit.\nexport const EDITIONS = ${JSON.stringify(tokens.editions)};\nexport const FOLIO_SVG: Record<string, string> = {\n${svgEntries}\n};\n`
 );
 
 // ── 4. Raster icons, all derived from mark.svg: ink on archival paper ──

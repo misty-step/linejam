@@ -11,6 +11,18 @@ function knock(hz: number, level: number, duration: number, delay = 0, bend = 1.
 
 // Light contacts dry up quickly. Deeper ones let the wood ring out a little.
 export const contacts = {
+  turn: [sweep(720, 3200, 0.069, 96), sweep(3000, 680, 0.058, 82, 47), knock(285, 0.043, 100, 62)],
+  tuck: [sweep(2400, 570, 0.068, 90), knock(178, 0.052, 78, 61)],
+  ink: [sweep(3400, 1500, 0.046, 75), knock(417, 0.034, 109, 15), knock(1230, 0.009, 53, 22)],
+  print: [
+    sweep(820, 3500, 0.092, 128),
+    knock(144, 0.09, 144, 100, 1.54),
+    sweep(3900, 1180, 0.076, 107, 120),
+    knock(413, 0.033, 113, 149),
+  ],
+  spring: [sweep(3600, 820, 0.053, 77), knock(220, 0.035, 66, 40, 0.74)],
+  space: [sweep(2900, 1050, 0.034, 51), knock(405, 0.019, 63)],
+  wing: [sweep(620, 2400, 0.07, 102), sweep(2250, 500, 0.04, 95, 49)],
   brush: [sweep(950, 2600, 0.036, 54)],
   press: [knock(182, 0.036, 52, 0, 1.8), sweep(910, 540, 0.05, 35)],
   tap: [knock(475, 0.034, 53), sweep(2900, 900, 0.042, 46)],

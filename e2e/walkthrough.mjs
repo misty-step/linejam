@@ -33,7 +33,7 @@ const MODES = {
   reduced: { colorScheme: 'light', reducedMotion: 'reduce' },
 };
 const RECORD = new Set(['desktop-light', 'phone-light']);
-const SPREADS = { landing: 1040, lobby: 960, writing: 1040, reveal: 1040 };
+const SPREADS = { landing: 1160, lobby: 960, writing: 1120, reveal: 1120 };
 
 const tokens = JSON.parse(readFileSync(join(root, 'folio/assets/tokens.json'), 'utf8'));
 const checksums = JSON.parse(readFileSync(join(root, 'folio/assets/checksums.json'), 'utf8'));
@@ -656,6 +656,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
     step('host started the game with 2 players');
 
     const pages = { host, guest };
+    let hiddenThread;
     const hidden = []; // every line accepted so far
     for (let round = 0; round < 9; round++) {
       const words = [1, 2, 3, 4, 5, 4, 3, 2, 1][round];
@@ -738,6 +739,27 @@ async function runConfig(browser, origin, viewportName, modeName) {
         (await host.locator('#tally').innerText()) === `${words}/${words}`,
         `${config}: tally is not ${words}/${words}`
       );
+      check((await host.locator('.word-marks .filled').count()) === words, `${config}: ink did not track the words`);
+      if (round <= 1) {
+        const card = host.locator('.thread-card');
+        await card.click();
+        const thread = await card.locator('strong').innerText();
+        if (!round) hiddenThread = thread;
+        check(thread === hiddenThread, `${config}: card changed between rounds or on reload`);
+        check(
+          (await host.locator('#line-input').inputValue()) === LINES.host[round],
+          `${config}: peeking disturbed draft`
+        );
+        check(
+          (await guest.locator('.thread-card strong').count()) === 0,
+          `${config}: peek opened another player's clue`
+        );
+        if (!round && modeName === 'light') {
+          await audit(host, 'thread', viewportName, ledger);
+          await shot(host, config, 'thread', ledger.screenshots);
+        }
+        await card.click();
+      }
       if (round === 2) {
         await audit(host, 'writing', viewportName, ledger);
         // One sheet is the composer: the textarea inside has no border or box of its own.
@@ -1032,13 +1054,25 @@ async function runConfig(browser, origin, viewportName, modeName) {
       `${config}: verse is ${verse.family}, ${verse.align}`
     );
     if (viewportName === 'desktop')
-      check(verse.size >= 24 && verse.size <= 26, `${config}: desktop verse is ${verse.size}px, expected 24–26px`);
+      check(verse.size >= 32 && verse.size <= 40, `${config}: desktop verse is ${verse.size}px, expected 32–40px`);
     else check(verse.size >= 20, `${config}: phone verse is ${verse.size}px, expected >= 20px`);
     ledger.verse = verse;
     step(
       `reading circle: ${firstReader} revealed poem 1 — nine lines together with bylines; rail shows reading now / up next`
     );
 
+    const typeButton = speaker.locator('[data-action="type-size"]');
+    await typeButton.click();
+    const enlarged = await speaker
+      .locator('.verse')
+      .first()
+      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+    check(
+      enlarged > verse.size && (await speaker.locator('.verse').count()) === 9,
+      `${config}: reading size did not increase`
+    );
+    await audit(speaker, 'large type', viewportName, ledger);
+    await typeButton.click();
     await speaker.locator(done).click();
     await audience.locator(open).waitFor();
     await speaker.locator('.verse').first().waitFor({ state: 'detached' });
@@ -1061,6 +1095,11 @@ async function runConfig(browser, origin, viewportName, modeName) {
       for (const frame of ledger.frames[name]) {
         if (frame === 'pong') continue;
         const game = JSON.parse(frame).state.game;
+        for (const w of game?.writers ?? []) {
+          const cardAllowed =
+            name !== 'spectator' && (game.status === 'complete' || (game.status === 'writing' && w.isYou));
+          check(cardAllowed === Boolean(w.thread), `${config}: unexpected thread visibility for ${name}`);
+        }
         if (!game?.circle) continue;
         for (const entry of game.circle.poems) {
           const allowed =
@@ -1074,6 +1113,33 @@ async function runConfig(browser, origin, viewportName, modeName) {
     }
     check((await host.locator('[data-action="play-poem"]').count()) === 0, `${config}: poem playback remains`);
     step('only the active reader got verse on either turn, then the writers got their private recap');
+
+    check(
+      (await spectator.locator('.thread-card,[data-action=studio]').count()) === 0,
+      `${config}: spectator received keepsakes`
+    );
+    const cards = host.locator('.guesses .thread-card');
+    check((await cards.count()) === 2, `${config}: reveal cards missing`);
+    const myCard = cards.filter({ hasText: 'Marlowe' });
+    await myCard.click();
+    check((await myCard.locator('strong').innerText()) === hiddenThread, `${config}: wrong thread at recap`);
+    check((await guest.locator('.guesses strong').count()) === 0, `${config}: reveal crossed devices`);
+    await myCard.click();
+    await host.locator('[data-action=studio]').click();
+    const studio = host.locator('.studio[open]');
+    await studio.locator('canvas').waitFor();
+    const palette = new Set();
+    for (const ink of ['Dawn', 'Dusk', 'Midnight']) {
+      await studio.getByRole('button', { name: ink }).click();
+      await studio.locator('[data-save]:enabled').waitFor();
+      const preview = studio.locator('canvas');
+      palette.add(await preview.evaluate((el) => el.getContext('2d').getImageData(1, 1, 1, 1).data.join(',')));
+    }
+    check(palette.size === 3, `${config}: print inks did not change`);
+    await audit(host, 'studio', viewportName, ledger);
+    if (modeName === 'light') await shot(host, config, 'studio', ledger.screenshots);
+    await studio.locator('[data-close]').click();
+    step('private threads survived refresh, large type stayed private, writer previewed three print inks');
 
     // ── Heart (a private save) ──
     await host.locator('.poem-actions [data-action="share"]').waitFor();
