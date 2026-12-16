@@ -110,7 +110,10 @@ describe('[D1-1] [D1-2.5] [D1-6] the stylesheet uses tokens only', () => {
     const html = read('web/static/index.html');
     expect(html).toContain(`content="${tokens.light.bg}" media="(prefers-color-scheme: light)"`);
     expect(html).toContain(`content="${tokens.dark.bg}" media="(prefers-color-scheme: dark)"`);
-    expect(html).not.toMatch(/https?:\/\//);
+    // Social previews require an absolute URL. Only the first-party poster is allowed.
+    const poster = '<meta property="og:image" content="https://linejam.mistystep.io/film/cover.png" />';
+    expect(html).toContain(poster);
+    expect(html.replace(poster, '')).not.toMatch(/https?:\/\//);
     expect(html).not.toMatch(/<style|style=|onclick=|<script>(?!<)/);
   });
 });
