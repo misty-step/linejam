@@ -2363,3 +2363,205 @@ em,
     transform: none !important;
   }
 }
+
+/* The same play key on the room deck and in the midnight scene. */
+.watch {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  padding: 0 6px;
+  white-space: nowrap;
+  font: 600 17px/1 var(--font-display);
+  cursor: pointer;
+  border-radius: var(--radius-control);
+}
+.watch:hover {
+  background: var(--surface-subtle);
+}
+.watch:active {
+  transform: translateY(2px);
+}
+.runtime {
+  font: 500 13px/1 var(--font-mono);
+  border-left: 1px solid currentColor;
+  padding-left: 8px;
+}
+.b-tip:has(.watch) {
+  gap: clamp(6px, 1.6vw, 24px);
+}
+@media (max-width: 450px) {
+  .b-tip:has(.watch) .b-line {
+    display: none;
+  }
+  .watch {
+    font-size: 16px;
+  }
+}
+@media (max-width: 352px) {
+  .watch .runtime {
+    display: none;
+  }
+}
+.film-scene {
+  color: var(--finish-count);
+  background:
+    linear-gradient(90deg, var(--scrim), transparent 72%),
+    var(--gold-ink) url('/film/sky.png') center/100% 100% no-repeat;
+  image-rendering: pixelated;
+  border-block: 4px solid var(--b-edge);
+}
+.film-stage {
+  width: min(86%, 1170px);
+  margin: auto;
+  display: grid;
+  grid-template-columns: 56% 44%;
+  align-items: center;
+  padding: clamp(48px, 5vw, 84px) 0 clamp(64px, 6vw, 104px);
+}
+.film-poem {
+  font: 400 min(5.2vw, 70px)/1.13 var(--font-serif);
+  color: var(--finish-count);
+}
+.film-poem i {
+  color: var(--gold);
+}
+.film-poem > span {
+  display: flex;
+  gap: 0.36em;
+  align-items: center;
+}
+.film-poem .emblem,
+.film-poem .emblem svg {
+  width: 0.7em;
+  height: 0.7em;
+}
+.film-pitch {
+  margin: 24px 0;
+  max-width: 40ch;
+  font-size: clamp(16px, 1.35vw, 20px);
+}
+.film-art {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  padding-top: 7%;
+}
+.film-moon {
+  position: absolute;
+  width: 20%;
+  height: auto;
+  right: 0;
+  top: -4%;
+}
+.film-call {
+  width: 71%;
+  height: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .film-stage:has(button:is(:hover, :focus-visible)) .film-call {
+    animation: ring var(--screen) steps(3) 2;
+  }
+}
+@keyframes ring {
+  25% {
+    transform: rotate(-3deg);
+  }
+  75% {
+    transform: rotate(3deg);
+  }
+}
+@media (max-width: 700px) {
+  .film-scene {
+    background-size:
+      100% 100%,
+      auto 100%;
+  }
+  .film-stage {
+    width: min(88%, 460px);
+    grid-template-columns: 1fr;
+    padding: 38px 0;
+    gap: 24px;
+  }
+  .film-poem {
+    font-size: min(9vw, 47px);
+  }
+  .film-pitch {
+    margin: 18px 0;
+  }
+  .film-art {
+    padding-top: 0;
+  }
+  .film-call {
+    width: 54%;
+  }
+  .film-moon {
+    width: 16%;
+    right: 2%;
+    top: 5%;
+  }
+}
+html:has(.cinema[open]) {
+  overflow: hidden;
+}
+.cinema {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--finish-count);
+  max-width: 100vw;
+  max-height: 100dvh;
+}
+.cinema::backdrop {
+  background: var(--gold-ink);
+  opacity: 0.96;
+}
+.screening {
+  width: min(96vw, 1280px, calc((100dvh - 76px) * 16 / 9));
+}
+.screening:has(.tall) {
+  width: min(100vw, 720px, calc((100dvh - 76px) * 9 / 16));
+}
+.cinema-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px;
+}
+.cinema-bar button {
+  padding: 0 8px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  font: 600 17px var(--font-display);
+  cursor: pointer;
+}
+.cinema-bar button:hover {
+  text-decoration: underline;
+}
+.cinema-bar .play-game {
+  color: var(--gold);
+}
+.cinema :focus-visible,
+.film-scene :focus-visible {
+  outline-color: var(--finish-glint);
+}
+.cinema video {
+  width: 100%;
+  aspect-ratio: 16/9;
+  vertical-align: top;
+  background: var(--gold-ink);
+}
+.cinema .tall {
+  aspect-ratio: 9/16;
+}
+.cinema p {
+  padding: 24px;
+  text-align: center;
+}
+.cinema a {
+  color: var(--gold);
+}

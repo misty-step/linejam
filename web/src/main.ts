@@ -18,6 +18,7 @@ import { installFeedback, play, stopSound } from './sound.ts';
 import { printStudio, saveImage } from './print.ts';
 import { acknowledgePass, installFlick } from './flick.ts';
 import { lineBusyKey, shownPoem, type Route, type State, type Theme } from './state.ts';
+import { showTrailer } from './trailer.ts';
 import { view } from './views.ts';
 
 const root = document.getElementById('app')!;
@@ -121,6 +122,8 @@ function render(): void {
   syncCompose();
   syncReading();
   morph(root, view(state));
+  if (state.route.name !== 'landing' || state.route.joining)
+    dialogs.querySelector<HTMLDialogElement>('.cinema[open]')?.close();
   if (!currentPrint()) dialogs.querySelector<HTMLDialogElement>('.studio[open]')?.close();
   document.title =
     state.route.name === 'room' && state.room && state.room.phase !== 'closed'
@@ -583,6 +586,9 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     state.menuOpen = !state.menuOpen;
     render();
     if (state.menuOpen) (root.querySelector('.menu-item') as HTMLElement | null)?.focus();
+  },
+  trailer() {
+    showTrailer(dialogs, state.muted);
   },
   async help() {
     closeMenu(true);

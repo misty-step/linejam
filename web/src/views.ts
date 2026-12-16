@@ -62,6 +62,29 @@ function topbar(state: State): string {
 
 // ───────────────────────── landing ─────────────────────────
 
+const trailerLabel = (label: string) =>
+  `<svg width="14" height="16" viewBox="0 0 7 8" fill="currentColor" aria-hidden="true"><path d="M0 0h2v1h2v1h1v1h2v2H5v1H4v1H2v1H0z"/></svg>${label}<span class="runtime">0:36</span>`;
+
+function preview(): string {
+  return `<section class="film-scene" aria-label="Linejam trailer">
+    <div class="film-stage">
+      <div class="film-invite">
+        <p class="film-poem">
+          <span>${emblem('vesper')}<i>Yesterday</i></span>
+          <span>${emblem('loom')}the laundromat</span>
+          <span>${emblem('vesper')}swallowed my sweater</span>
+        </p>
+        <p class="film-pitch">Each friend sees just the last line. Nine rounds later, everyone has a poem to read aloud.</p>
+        <button class="btn btn-primary" aria-label="See how it ends · Watch trailer, 36 seconds" data-action="trailer" aria-haspopup="dialog">${trailerLabel('See how it ends')}</button>
+      </div>
+      <div class="film-art" aria-hidden="true">
+        <img class="film-moon" src="/film/moon.png" alt="" width="170" height="170" loading="lazy" />
+        <img class="film-call" src="/film/call.png" alt="" width="392" height="460" loading="lazy" />
+      </div>
+    </div>
+  </section>`;
+}
+
 function landing(state: State): string {
   const code = state.route.name === 'landing' ? state.route.code : '';
   const guestBlocked = state.guest.status === 'invalid' || state.guest.status === 'offline';
@@ -113,10 +136,11 @@ function landing(state: State): string {
           ${buttons}
         </div>
         ${recovery}${flash(state, 'create')}
-        <div class="b-tip">${stripe}${joining ? (code ? '<a class="learn" href="/" data-link>Back</a>' : '<button class="learn" data-action="join-form">Back</button>') : ''}
+        <div class="b-tip">${stripe}${joining ? (code ? '<a class="learn" href="/" data-link>Back</a>' : '<button class="learn" data-action="join-form">Back</button>') : `<button class="watch" data-action="trailer" aria-haspopup="dialog">${trailerLabel('Watch trailer')}</button>`}
           <button class="learn" data-action="help">How to play</button>${stripe}</div>
       </section>
     </main>
+    ${joining ? '' : preview()}
     <footer class="studio-end">
       <div class="studio-index">
         <div><a class="studio-credit" href="https://mistystep.io" target="_blank" rel="noopener">

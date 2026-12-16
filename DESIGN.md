@@ -25,6 +25,11 @@
 - **[D1-1.3]** End the welcome page below the first viewport with an
   illustrated valley, a different pair of creatures, the Misty Step credit
   and studio link, help, archive and a way back up. Keep play uncluttered.
+- **[D1-1.4]** Give the 36-second trailer a pixel play key beside How to
+  play. Below the entry deck, set the first three lines of the sweater poem
+  against the film's midnight sky with the ringing laundromat. Open the film
+  in a dark, quiet player with its own portrait and landscape compositions.
+  Keep the invitation flow and the game free of promotion.
 
 ## [D1-2] Canonical assets and checksum lock
 

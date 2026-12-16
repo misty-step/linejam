@@ -7,10 +7,10 @@ async function sha256(bytes: ArrayBuffer): Promise<string> {
   return [...digest].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-async function raw(path: string, accept = '*/*'): Promise<Response> {
+async function raw(path: string, accept = '*/*', range?: string): Promise<Response> {
   const { exports } = await import('cloudflare:workers');
   const worker = (exports as unknown as { default: { fetch(request: Request): Promise<Response> } }).default;
-  return worker.fetch(new Request(`http://linejam.test${path}`, { headers: { accept } }));
+  return worker.fetch(new Request(`http://linejam.test${path}`, { headers: { accept, ...(range ? { range } : {}) } }));
 }
 
 describe('[L1-5.5] retired release feeds', () => {
@@ -90,5 +90,20 @@ describe('[D1-2] canonical assets are served byte-exact', () => {
       expect(font.status).toBe(200);
       expect(new TextDecoder().decode((await font.arrayBuffer()).slice(0, 4))).toBe('wOF2');
     }
+  });
+});
+
+describe('[L1-2.5a] trailer playback', () => {
+  it.each(['wide', 'tall'])('can seek in the %s film', async (cut) => {
+    const path = `/film/${cut}.mp4`;
+    const request = (range: string) => raw(path, 'video/mp4', range);
+    const probe = await request('bytes=0-1');
+    expect(probe.status).toBe(206);
+    expect(probe.headers.get('content-type')).toContain('video/mp4');
+    expect(probe.headers.get('content-range')).toMatch(/^bytes 0-1\/\d+$/);
+    expect((await probe.arrayBuffer()).byteLength).toBe(2);
+    expect(await (await request('bytes=4-7')).text()).toBe('ftyp');
+    expect((await (await request('bytes=-256')).arrayBuffer()).byteLength).toBe(256);
+    expect((await request('bytes=999999999-')).status).toBe(416);
   });
 });

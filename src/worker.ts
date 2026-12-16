@@ -10,6 +10,8 @@ import {
   signGuestToken,
   verifyGuestToken,
 } from './auth.ts';
+import { TRAILER_BYTES } from './generated/release.ts';
+import { trailerResponse } from './trailer.ts';
 import type { Env } from './env.ts';
 import { Reject, failure, json, unwrap, type Result } from './http.ts';
 import {
@@ -304,6 +306,8 @@ async function page(request: Request, env: Env, url: URL): Promise<Response> {
 
   if (!PAGES.some((pattern) => pattern.test(url.pathname))) {
     const asset = await env.ASSETS.fetch(request);
+    const filmSize = TRAILER_BYTES[url.pathname];
+    if (filmSize) return trailerResponse(request, asset, filmSize);
     if (asset.status !== 404) return asset;
     // Includes the retired /changelog, /releases and /releases.xml.
     return request.method === 'GET' && (request.headers.get('accept') ?? '').includes('text/html')

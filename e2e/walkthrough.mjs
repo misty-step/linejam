@@ -572,6 +572,25 @@ async function runConfig(browser, origin, viewportName, modeName) {
     const set = mode.colorScheme === 'dark' ? tokens.dark : tokens.light;
     const sprites = await auditWelcome(host, config, set);
     await auditKeys(host, config, set);
+    check(
+      await host.evaluate(() => !performance.getEntriesByType('resource').some((r) => r.name.endsWith('.mp4'))),
+      `${config}: loaded video before request`
+    );
+    await host.locator('.watch').click();
+    await host.waitForFunction(() => document.querySelector('video')?.currentTime > 0.1);
+    const film = host.locator('video');
+    const cut = viewport.height >= viewport.width ? 'tall' : 'wide';
+    check(
+      await film.evaluate((v, name) => v.currentSrc.endsWith(`/film/${name}.mp4`) && v.textTracks.length === 1, cut),
+      `${config}: trailer cut or captions`
+    );
+    await host.keyboard.press('Escape');
+    await film.waitFor({ state: 'detached' });
+    check(
+      (await host.locator('[data-emblem="orrery"]').getAttribute('aria-checked')) === 'true',
+      `${config}: lost emblem after trailer`
+    );
+    await host.evaluate(() => window.scrollTo(0, 0));
     const screenMotion = await motionFacts(host, '.screen');
     if (mode.reducedMotion === 'reduce') {
       const animations = await host
