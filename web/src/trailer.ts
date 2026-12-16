@@ -18,8 +18,14 @@ export function showTrailer(host: HTMLElement, muted: boolean): void {
     </div>`;
   const video = modal.querySelector('video')!;
   video.muted = muted;
+  // The gold key settles into position after the last wipe. Keep the same
+  // keyboard target on the closing scene, and restore it above the film on replay.
+  const syncKey = () => modal.classList.toggle('end-card', video.currentTime >= 32.84 && !video.error);
+  video.addEventListener('timeupdate', syncKey);
+  video.addEventListener('seeking', syncKey);
   video.addEventListener('error', () => {
     if (!modal.open) return;
+    syncKey();
     video.hidden = true;
     modal.querySelector('p')!.hidden = false;
   });

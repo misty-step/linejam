@@ -2565,3 +2565,38 @@ html:has(.cinema[open]) {
 .cinema a {
   color: var(--gold);
 }
+
+/* Place the real key over the film's closing key in each composition. */
+.screening {
+  position: relative;
+  container-type: inline-size;
+}
+.cinema-bar {
+  height: 52px;
+}
+.end-card .play-game {
+  position: absolute;
+  top: calc(52px + 23.9cqw);
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 49%;
+  height: 7.3cqw;
+  z-index: 1;
+  font-size: clamp(15px, 3.8cqw, 48px);
+  color: var(--gold-ink);
+  background: var(--gold);
+  border: max(2px, 0.38cqw) solid var(--gold-ink);
+  border-radius: var(--radius-control);
+  box-shadow:
+    inset 0 3px 0 var(--finish-glint),
+    inset 0 -4px 0 var(--finish-ochre);
+}
+.end-card .screening:has(.tall) .play-game {
+  top: calc(52px + 67.8cqw);
+  width: 85%;
+  height: 15cqw;
+  font-size: clamp(15px, 7.2cqw, 48px);
+}
+.end-card .play-game:active {
+  transform: translate(-50%, calc(-50% + 2px));
+}

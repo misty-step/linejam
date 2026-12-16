@@ -29,6 +29,7 @@
   play. Below the entry deck, set the first three lines of the sweater poem
   against the film's midnight sky with the ringing laundromat. Open the film
   in a dark, quiet player with its own portrait and landscape compositions.
+  Let the film's final gold key take the viewer back to the room controls.
   Keep the invitation flow and the game free of promotion.
 
 ## [D1-2] Canonical assets and checksum lock
