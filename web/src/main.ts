@@ -259,7 +259,9 @@ async function enter(): Promise<void> {
   state.replay = null;
   state.page = { status: 'loading' };
   render();
-  window.scrollTo(0, 0);
+  const trailer = location.hash === '#trailer' && document.getElementById('trailer');
+  if (trailer) trailer.scrollIntoView();
+  else window.scrollTo(0, 0);
   const route = state.route;
   if (route.name === 'room') await enterRoom(route.code);
   else if (route.name === 'poems') await loadArchive();

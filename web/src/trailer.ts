@@ -11,7 +11,7 @@ export function showTrailer(host: HTMLElement, muted: boolean): void {
         <button class="leave-film" aria-label="Close trailer" autofocus>✕ <span>Close</span></button>
         <button class="play-game">Play Linejam →</button>
       </div>
-      <video class="${tall ? 'tall' : 'wide'}" playsinline controls aria-label="A Warmer Shade of Blue">
+      <video class="${tall ? 'tall' : 'wide'}" playsinline controls poster="${tall ? '/film/vertical.png' : '/film/cover.png'}" aria-label="A Warmer Shade of Blue">
         <track kind="captions" srclang="en" label="English" src="/film/en.vtt">
       </video>
       <p role="alert" hidden>Couldn’t play the trailer. <a href="${src}">Open the film directly</a></p>

@@ -95,7 +95,8 @@ Playing never depends on that capability.
   links the guest's history, room seats and host authority to the account
   without duplicating anything. When accounts are not connected, account pages
   say so instead of pretending sign-in works, and guests can still play.
-- **[L1-2.5a]** Visitors can watch the Linejam trailer from home. Fetch video
+- **[L1-2.5a]** Visitors can watch the Linejam trailer from home or follow a
+  direct link to the illustrated scene at `/#trailer`. Fetch video
   only on request. Respect mute, offer captions and let people return to
   their entry with their name and emblem intact.
 

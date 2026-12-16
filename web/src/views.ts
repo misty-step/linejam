@@ -66,7 +66,7 @@ const trailerLabel = (label: string) =>
   `<svg width="14" height="16" viewBox="0 0 7 8" fill="currentColor" aria-hidden="true"><path d="M0 0h2v1h2v1h1v1h2v2H5v1H4v1H2v1H0z"/></svg>${label}<span class="runtime">0:36</span>`;
 
 function preview(): string {
-  return `<section class="film-scene" aria-label="Linejam trailer">
+  return `<section id="trailer" class="film-scene" aria-label="Linejam trailer">
     <div class="film-stage">
       <div class="film-invite">
         <p class="film-poem">
