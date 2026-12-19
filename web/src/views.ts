@@ -614,7 +614,7 @@ function accountScreen(state: State): string {
     ? `<div class="account-sent" role="status" data-key="mail-sent">
         <h2 class="account-subhead">Check your email</h2>
         <p class="note">We sent a one-tap sign-in link to <strong>${esc(state.accountMailSent)}</strong>. Open it in this browser within 10 minutes to finish signing in.</p>
-        <button class="btn btn-quiet" type="button" data-action="reset-email">Use a different email</button>
+        <button class="btn btn-secondary" type="button" data-action="reset-email">Use a different email</button>
       </div>`
     : acct.signIn.email
       ? `<form class="account-form" data-form="magic-link" novalidate>
