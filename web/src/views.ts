@@ -554,7 +554,7 @@ function accountScreen(state: State): string {
       <h1 class="title">Account</h1>
       <p class="note">Your pen name, emblem, and poem archive follow you across phones and laptops.</p>
       ${notice}${error}
-      <section class="sheet account-card" aria-label="Profile">
+      <section class="sheet account-card" aria-label="Account details">
         <div class="account-summary">
           ${emblem(state.emblem, { you: true })}
           <div class="account-identity">
@@ -570,7 +570,7 @@ function accountScreen(state: State): string {
             <p class="field-error" id="account-pen-name-error" role="alert">${esc(state.errors.penName ?? '')}</p>
           </div>
           <div class="field faces">
-            <div class="picker-head"><span id="account-emblem-label" class="label">Emblem</span><span class="stamp-name" data-key="${state.emblem}">${emblemName(state.emblem)}</span></div>
+            <div class="picker-head"><span id="account-emblem-label">Emblem</span><span class="stamp-name" data-key="${state.emblem}">${emblemName(state.emblem)}</span></div>
             <div class="emblems" role="radiogroup" aria-labelledby="account-emblem-label">${picker}</div>
           </div>
           <div class="account-row-actions">
@@ -578,14 +578,13 @@ function accountScreen(state: State): string {
             ${flash(state, 'account-profile')}
           </div>
         </form>
-      </section>
-      <section class="sheet account-card" aria-label="Sign-in methods">
+        <hr class="rule" />
         <div class="account-method">
           <div>
             <h2 class="account-subhead">Passkeys</h2>
             <p class="note">${esc(passkeyNote)}</p>
           </div>
-          <button class="btn btn-secondary" type="button" data-action="passkey-add" ${busyPasskey ? 'disabled' : ''}>${icons.key}${busyPasskey ? 'Adding…' : acct.user.passkeys > 0 ? 'Add another passkey' : 'Add a passkey'}</button>
+          <button class="btn btn-secondary" type="button" data-action="passkey-add" ${busyPasskey ? 'disabled' : ''}>${icons.key}${busyPasskey ? 'Adding…' : acct.user.passkeys > 0 ? 'Add passkey' : 'Add a passkey'}</button>
         </div>
         ${flash(state, 'account-passkey')}
         <hr class="rule" />
