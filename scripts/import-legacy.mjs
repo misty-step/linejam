@@ -25,13 +25,10 @@ function table(dir, name) {
     .map((line) => JSON.parse(line));
 }
 
-/** Legacy users were guests (`guestId`) or accounts (`clerkUserId`). */
+/** Legacy users were guests (`guestId`). */
 function principal(user) {
   if (!user) return null;
   if (user.guestId) return user.guestId;
-  // Accounts are not connected in the recompile; the participation is kept
-  // under a namespaced principal so nothing is dropped and nothing is guessable.
-  if (user.clerkUserId) return `account:${user.clerkUserId}`;
   return null;
 }
 

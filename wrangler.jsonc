@@ -18,6 +18,15 @@
     "html_handling": "none",
     "not_found_handling": "none",
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "linejam-auth",
+      "database_id": "65e93175-3ed4-4ab5-a328-0309b81b9519",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "send_email": [{ "name": "EMAIL" }],
   "durable_objects": {
     "bindings": [
       { "name": "ROOM", "class_name": "RoomDO" },
@@ -35,13 +44,27 @@
   // Secrets, bound with `wrangler secret put` (never committed):
   //   GUEST_TOKEN_SECRET  signs guest credentials; the Worker refuses to issue
   //                       or accept credentials without it.
+  //   BETTER_AUTH_SECRET  signs optional player account sessions; unset = accounts off.
   //   LINEJAM_ADMIN_KEY   enables the operator import route; unset = 401.
   //   SENTRY_DSN          forwards scrubbed errors to Sentry; unset = no-op.
-  "vars": { "LINEJAM_ENVIRONMENT": "local", "RETENTION_GC_ENABLED": "1" },
+  "vars": {
+    "LINEJAM_ENVIRONMENT": "local",
+    "RETENTION_GC_ENABLED": "1",
+    "EMAIL_FROM": "linejam@forms.mistystep.io",
+  },
   "env": {
     "production": {
       "name": "linejam",
       "routes": [{ "pattern": "linejam.mistystep.io", "custom_domain": true }],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "linejam-auth",
+          "database_id": "65e93175-3ed4-4ab5-a328-0309b81b9519",
+          "migrations_dir": "migrations",
+        },
+      ],
+      "send_email": [{ "name": "EMAIL", "remote": true }],
       "durable_objects": {
         "bindings": [
           { "name": "ROOM", "class_name": "RoomDO" },
@@ -51,7 +74,11 @@
       },
       // Retention deletion stays dry-run in production until an operator
       // enables it on purpose; the sweep still reports what is eligible.
-      "vars": { "LINEJAM_ENVIRONMENT": "production", "RETENTION_GC_ENABLED": "0" },
+      "vars": {
+        "LINEJAM_ENVIRONMENT": "production",
+        "RETENTION_GC_ENABLED": "0",
+        "EMAIL_FROM": "linejam@forms.mistystep.io",
+      },
     },
   },
 }

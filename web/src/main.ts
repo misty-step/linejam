@@ -11,7 +11,18 @@ import {
   normalizePenName,
   type Emblem,
 } from '../../shared/rules.ts';
-import type { ArchiveEntry, PoemView, RecapView, RoomView, ShareAttempt, SubmitResult } from '../../shared/types.ts';
+import type {
+  AccountProfile,
+  AccountView,
+  ArchiveEntry,
+  PoemView,
+  RecapView,
+  RoomView,
+  ShareAttempt,
+  SubmitResult,
+} from '../../shared/types.ts';
+
+const authClient = () => import('./account-client.ts');
 import { morph } from './morph.ts';
 import { ApiError, NetworkError, RoomLink, api } from './net.ts';
 import { installFeedback, play, stopSound } from './sound.ts';
@@ -77,6 +88,18 @@ const savedEmblem = read(localStorage, 'linejam:emblem');
 const state: State = {
   route: parseRoute(),
   guest: { status: 'checking', guestId: null },
+  account: {
+    status: 'checking',
+    signIn: { enabled: false, email: false },
+    user: null,
+    profile: null,
+    archiveCount: 0,
+    guestLinked: false,
+  },
+  accountEmail: '',
+  accountMailSent: null,
+  accountNotice: null,
+  accountError: null,
   theme: savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'system',
   muted: read(localStorage, 'linejam:muted') === '1',
   menuOpen: false,
@@ -237,6 +260,79 @@ async function ensureGuest(fresh = false): Promise<void> {
   state.guest = { status: 'ready', guestId: guest.guestId };
 }
 
+// ───────────────────────── optional accounts ─────────────────────────
+
+async function loadAccount(detail = false, options: { syncFromAccount?: boolean } = {}): Promise<AccountView | null> {
+  try {
+    const data = await api<AccountView>('GET', detail ? '/api/account?detail=1' : '/api/account');
+    const wasSignedIn = state.account.user !== null;
+    state.account = {
+      status: 'ready',
+      signIn: data.signIn,
+      user: data.user,
+      profile: data.profile,
+      archiveCount: data.archiveCount,
+      guestLinked: data.guestLinked,
+    };
+    if (data.user) {
+      if (data.guestId && state.guest.status !== 'ready') {
+        state.guest = { status: 'ready', guestId: data.guestId };
+      }
+      const syncFromAccount = options.syncFromAccount || !wasSignedIn;
+      if (data.profile) {
+        if (data.profile.penName && (syncFromAccount || !state.penName)) {
+          state.penName = data.profile.penName;
+          write(localStorage, 'linejam:penName', data.profile.penName);
+        }
+        if (data.profile.emblem && (syncFromAccount || !read(localStorage, 'linejam:emblem'))) {
+          state.emblem = data.profile.emblem;
+          write(localStorage, 'linejam:emblem', data.profile.emblem);
+        }
+      } else if (state.penName) {
+        // First sign-in after playing as a guest: keep the player's current pen name and emblem.
+        void api<{ profile: AccountProfile }>('PUT', '/api/account/profile', {
+          penName: state.penName,
+          emblem: state.emblem,
+        })
+          .then(({ profile }) => {
+            if (state.account.user) {
+              state.account.profile = profile;
+              render();
+            }
+          })
+          .catch(() => undefined);
+      }
+    }
+    return data;
+  } catch {
+    state.account = {
+      ...state.account,
+      status: 'error',
+    };
+    return null;
+  }
+}
+
+async function enterAccount(): Promise<void> {
+  const params = new URL(location.href).searchParams;
+  const signedInCallback = params.get('signed-in') === '1';
+  const authError = params.get('auth-error') ?? params.get('error');
+  if (signedInCallback || authError) {
+    history.replaceState(null, '', '/account');
+  }
+  state.accountMailSent = null;
+  state.accountError = authError ? 'That sign-in link expired or was already used. Request a fresh one below.' : null;
+  state.accountNotice = null;
+  const data = await loadAccount(true, { syncFromAccount: signedInCallback });
+  if (signedInCallback && data?.user) {
+    state.accountNotice =
+      data.guestLinked || data.archiveCount > 0
+        ? 'You are signed in. Your poems and profile now follow you across devices.'
+        : 'You are signed in. Your profile and future poems now follow you across devices.';
+  }
+  render();
+}
+
 // ───────────────────────── navigation ─────────────────────────
 
 function navigate(path: string, replace = false): void {
@@ -265,6 +361,7 @@ async function enter(): Promise<void> {
   if (route.name === 'room') await enterRoom(route.code);
   else if (route.name === 'poems') await loadArchive();
   else if (route.name === 'poem' || route.name === 'recap') await loadPage();
+  else if (route.name === 'account') await enterAccount();
 }
 
 function accept(room: RoomView): void {
@@ -333,7 +430,8 @@ async function enterRoom(code: string): Promise<void> {
 
 async function loadArchive(): Promise<void> {
   if (state.guest.status === 'checking') await loadGuest();
-  if (state.guest.status !== 'ready') return render();
+  if (state.guest.status !== 'ready' && state.account.status === 'checking') await loadAccount(false);
+  if (state.guest.status !== 'ready' && !state.account.user) return render();
   state.archive = { status: 'loading', entries: [] };
   render();
   try {
@@ -512,6 +610,17 @@ async function enterGame(kind: 'create' | 'join'): Promise<void> {
         : await api<RoomView>('POST', `/api/rooms/${code}/join`, body);
     cue('join');
     state.entryBusy = null;
+    if (
+      state.account.user &&
+      (state.account.profile?.penName !== penName || state.account.profile?.emblem !== state.emblem)
+    ) {
+      // Quietly sync the signed-in player's latest pen name/emblem without adding latency to room entry.
+      void api<{ profile: AccountProfile }>('PUT', '/api/account/profile', { penName, emblem: state.emblem })
+        .then(({ profile }) => {
+          state.account.profile = profile;
+        })
+        .catch(() => undefined);
+    }
     navigate(`/room/${room.code}`);
   } catch (error) {
     state.entryBusy = null;
@@ -784,7 +893,147 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
   },
   'load-archive': () => loadArchive(),
   'load-page': loadPage,
+  async 'load-account'() {
+    state.account.status = 'checking';
+    render();
+    await loadAccount(true);
+    render();
+  },
+  'reset-email'() {
+    state.accountMailSent = null;
+    state.accountError = null;
+    render();
+    document.getElementById('account-email')?.focus();
+  },
+  async 'passkey-sign-in'() {
+    state.accountError = null;
+    state.accountNotice = null;
+    await busy('account-passkey', async () => {
+      try {
+        const { signInWithPasskey } = await authClient();
+        await signInWithPasskey();
+        const data = await loadAccount(true, { syncFromAccount: true });
+        if (data?.user) {
+          state.accountNotice = 'Signed in with your passkey.';
+          cue('success');
+        }
+      } catch (error) {
+        state.accountError = error instanceof Error ? error.message : 'Passkey sign-in failed. Try again.';
+        cue('error');
+      }
+    });
+  },
+  async 'passkey-create'() {
+    state.accountError = null;
+    state.accountNotice = null;
+    await busy('account-passkey', async () => {
+      try {
+        const { createAccountWithPasskey } = await authClient();
+        await createAccountWithPasskey();
+        const data = await loadAccount(true, { syncFromAccount: true });
+        if (data?.user) {
+          state.accountNotice =
+            data.guestLinked || data.archiveCount > 0
+              ? 'Account created with your passkey. Your saved poems are now linked.'
+              : 'Account created with your passkey.';
+          cue('success');
+        }
+      } catch (error) {
+        state.accountError = error instanceof Error ? error.message : 'Could not create a passkey. Try again.';
+        cue('error');
+      }
+    });
+  },
+  async 'passkey-add'() {
+    state.accountError = null;
+    await busy('account-passkey', async () => {
+      try {
+        const { addPasskey } = await authClient();
+        await addPasskey();
+        await loadAccount(true);
+        flash('account-passkey', 'Passkey added');
+      } catch (error) {
+        flash('account-passkey', error instanceof Error ? error.message : 'Could not add a passkey', 'error');
+      }
+    });
+  },
+  async 'sign-out'() {
+    state.accountError = null;
+    state.accountNotice = null;
+    await busy('account-sign-out', async () => {
+      try {
+        await api('POST', '/api/account/sign-out');
+        state.account.user = null;
+        state.account.profile = null;
+        state.account.guestLinked = false;
+        state.archive = { status: 'loading', entries: [] };
+        await loadAccount(true);
+        state.accountNotice = 'Signed out. Your poems stay safely in your account.';
+        cue('tap');
+      } catch (error) {
+        state.accountError = describe(error);
+        cue('error');
+      }
+    });
+  },
 };
+
+async function submitMagicLink(): Promise<void> {
+  const input = document.getElementById('account-email') as HTMLInputElement | null;
+  const email = (input?.value ?? state.accountEmail).trim();
+  state.accountEmail = email;
+  state.accountError = null;
+  state.accountNotice = null;
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    state.accountError = 'Enter a valid email address.';
+    nudge('accountEmail');
+    input?.focus();
+    return;
+  }
+  await busy('account-email', async () => {
+    try {
+      const { sendMagicLink } = await authClient();
+      await sendMagicLink(email);
+      state.accountMailSent = email;
+      cue('success');
+    } catch (error) {
+      state.accountError = error instanceof Error ? error.message : 'Could not send the sign-in link.';
+      cue('error');
+    }
+  });
+}
+
+async function submitProfile(): Promise<void> {
+  const input = document.getElementById('account-pen-name') as HTMLInputElement | null;
+  const penName = normalizePenName(input?.value ?? state.penName);
+  state.errors = {};
+  if (!penName) {
+    state.errors.penName = 'Enter a pen name';
+    nudge('penName');
+    input?.focus();
+    return;
+  }
+  await busy('account-profile', async () => {
+    try {
+      const { profile } = await api<{ profile: AccountProfile }>('PUT', '/api/account/profile', {
+        penName,
+        emblem: state.emblem,
+      });
+      state.penName = profile.penName;
+      write(localStorage, 'linejam:penName', profile.penName);
+      write(localStorage, 'linejam:emblem', state.emblem);
+      state.account.profile = profile;
+      flash('account-profile', 'Profile saved');
+    } catch (error) {
+      if (error instanceof ApiError && (error.code === 'pen_name_required' || error.code === 'pen_name_too_long')) {
+        state.errors.penName = error.message;
+        nudge('penName');
+      } else {
+        flash('account-profile', describe(error), 'error');
+      }
+    }
+  });
+}
 
 /** True while the assignment on screen is still `busyKey`'s. */
 function onAssignment(busyKey: string): boolean {
@@ -870,6 +1119,8 @@ root.addEventListener('submit', (event) => {
   const form = (event.target as HTMLElement).dataset.form;
   if (form === 'join') void enterGame('join');
   else if (form === 'line') void submitLine();
+  else if (form === 'magic-link') void submitMagicLink();
+  else if (form === 'profile') void submitProfile();
 });
 
 root.addEventListener('input', (event) => {
@@ -878,6 +1129,13 @@ root.addEventListener('input', (event) => {
     case 'pen-name':
       if (state.errors.penName) {
         state.errors.penName = undefined;
+        render();
+      }
+      break;
+    case 'account-email':
+      state.accountEmail = el.value;
+      if (state.accountError) {
+        state.accountError = null;
         render();
       }
       break;
@@ -972,6 +1230,7 @@ window.addEventListener('storage', (event) => {
 });
 
 render();
+void loadAccount(state.route.name === 'account').then(() => render());
 void loadGuest().then(() => {
   render();
   return enter();

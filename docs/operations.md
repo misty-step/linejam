@@ -6,13 +6,15 @@ Secret changes, data imports and destructive operations stay separately gated.
 
 ## Secrets and variables
 
-| Name                   | Kind   | Purpose                                                                                    |
-| ---------------------- | ------ | ------------------------------------------------------------------------------------------ |
-| `GUEST_TOKEN_SECRET`   | secret | Signs guest credentials. At least 32 characters. Without it the Worker answers `503`.      |
-| `LINEJAM_ADMIN_KEY`    | secret | Enables `POST /api/admin/import`. Unset (or under 32 characters) means the route is `401`. |
-| `RETENTION_GC_ENABLED` | var    | `"1"` lets the daily sweep delete eligible poems. Production ships `"0"`: report only.     |
-| `LINEJAM_ENVIRONMENT`  | var    | Reported by `/api/health` and tagged on every Sentry event.                                |
-| `SENTRY_DSN`           | secret | Sentry project `linejam`. Bound: errors are forwarded. Unbound: forwarding is a no-op.     |
+| Name                   | Kind   | Purpose                                                                                         |
+| ---------------------- | ------ | ----------------------------------------------------------------------------------------------- |
+| `GUEST_TOKEN_SECRET`   | secret | Signs guest credentials. At least 32 characters. Without it the Worker answers `503`.           |
+| `BETTER_AUTH_SECRET`   | secret | Signs optional Better Auth player sessions. At least 32 characters. Unset = accounts off.       |
+| `EMAIL_FROM`           | var    | Sender address for Cloudflare Email Sending (`linejam@forms.mistystep.io`) magic sign-in links. |
+| `LINEJAM_ADMIN_KEY`    | secret | Enables `POST /api/admin/import`. Unset (or under 32 characters) means the route is `401`.      |
+| `RETENTION_GC_ENABLED` | var    | `"1"` lets the daily sweep delete eligible poems. Production ships `"0"`: report only.          |
+| `LINEJAM_ENVIRONMENT`  | var    | Reported by `/api/health` and tagged on every Sentry event.                                     |
+| `SENTRY_DSN`           | secret | Sentry project `linejam`. Bound: errors are forwarded. Unbound: forwarding is a no-op.          |
 
 Bind secrets with `wrangler secret put <NAME> --env production`. Keep
 `GUEST_TOKEN_SECRET` at its existing production value: it is what makes guest
@@ -22,7 +24,7 @@ of a normal release.
 ## Deploy
 
 ```sh
-pnpm deploy:production   # wrangler deploy --env production
+pnpm deploy:production   # applies D1 migrations to linejam-auth, then wrangler deploy --env production
 ```
 
 `wrangler` runs `scripts/build.mjs` first; a folio checksum mismatch stops the

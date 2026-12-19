@@ -1,5 +1,20 @@
 import { allocateRoomCode, parseRoomCode } from 'parlor/packages/core/src/index.ts';
 import { normalizeCode } from '../shared/rules.ts';
+import {
+  accountPrincipal,
+  authFor,
+  countPasskeys,
+  displayEmail,
+  isGuestLinkedTo,
+  proxyRequest,
+  publicOrigin,
+  readProfile,
+  readSession,
+  recordGuestLink,
+  removeGuestLink,
+  saveProfile,
+  signInCapabilities,
+} from './account.ts';
 import type { ShareKind } from './archive.ts';
 import {
   guestCookie,
@@ -125,15 +140,117 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext):
   }
 
   // A cross-site page cannot drive a player's session.
-  if (method !== 'GET') {
+  if (method !== 'GET' && method !== 'HEAD') {
     const origin = request.headers.get('origin');
-    if (origin && origin !== url.origin) throw new Reject(403, 'cross_origin', 'Cross-origin request refused');
+    const allowedOrigin = publicOrigin(request, env);
+    if (origin && origin !== url.origin && origin !== allowedOrigin) {
+      throw new Reject(403, 'cross_origin', 'Cross-origin request refused');
+    }
   }
 
   if (is('POST', 'telemetry', 'error')) return telemetry(request, env, ctx);
 
+  // ── optional passwordless accounts (Better Auth + D1; never on RoomDO hot-paths) ──
+  if (segments[0] === 'auth') {
+    const auth = await authFor(request, env);
+    return auth.handler(proxyRequest(request, env));
+  }
+
   const archive = () => env.ARCHIVE.get(env.ARCHIVE.idFromName('archive'));
   const room = (code: string) => env.ROOM.get(env.ROOM.idFromName(code));
+  const origin = publicOrigin(request, env);
+
+  const optionalGuestId = async (): Promise<string | null> => {
+    const token = presentedToken(request);
+    if (!token || !env.GUEST_TOKEN_SECRET) return null;
+    try {
+      return (await verifyGuestToken(requireSecret(env.GUEST_TOKEN_SECRET), token, now)).guestId;
+    } catch {
+      return null;
+    }
+  };
+
+  const ensureLinked = async (userId: string, guestId: string): Promise<boolean> => {
+    if (!env.DB) return false;
+    if (await isGuestLinkedTo(env.DB, guestId, userId)) return false;
+    unwrap(await archive().linkGuest({ guestId, accountId: accountPrincipal(userId) }));
+    await recordGuestLink(env.DB, guestId, userId);
+    return true;
+  };
+
+  if (segments[0] === 'account') {
+    if (is('GET', 'account')) {
+      const signIn = signInCapabilities(env);
+      const detail = url.searchParams.get('detail') === '1';
+      let guestId = await optionalGuestId();
+      const session = signIn.enabled ? await readSession(request, env) : null;
+      if (!session) {
+        const archiveCount = detail && guestId ? unwrap(await archive().countFor({ guestId })) : 0;
+        return json({ signIn, user: null, profile: null, archiveCount, guestLinked: false, guestId });
+      }
+      const acct = accountPrincipal(session.id);
+      const headers: Record<string, string> = {};
+      let guestLinked = false;
+      if (!guestId && env.GUEST_TOKEN_SECRET) {
+        const secret = requireSecret(env.GUEST_TOKEN_SECRET);
+        guestId = crypto.randomUUID();
+        const token = await signGuestToken(secret, guestId, now);
+        headers['set-cookie'] = guestCookie(request, token, origin);
+        await ensureLinked(session.id, guestId);
+      } else if (guestId) {
+        guestLinked = await ensureLinked(session.id, guestId);
+      }
+      const [profile, passkeys, archiveCount] = await Promise.all([
+        readProfile(env.DB!, session.id),
+        countPasskeys(env.DB!, session.id),
+        detail ? archive().countFor({ guestId: acct }).then(unwrap) : Promise.resolve(0),
+      ]);
+      return json(
+        {
+          signIn,
+          user: {
+            id: session.id,
+            email: displayEmail(session.email),
+            createdAt: session.createdAt.getTime(),
+            passkeys,
+          },
+          profile,
+          archiveCount,
+          guestLinked,
+          guestId,
+        },
+        200,
+        headers
+      );
+    }
+    if (is('PUT', 'account', 'profile')) {
+      if (!signInCapabilities(env).enabled) throw new Reject(503, 'accounts_unavailable', 'Accounts are not connected');
+      const session = await readSession(request, env);
+      if (!session) throw new Reject(401, 'unauthorized', 'Sign in first');
+      const input = await body(request);
+      const profile = await saveProfile(env.DB!, session.id, { penName: input.penName, emblem: input.emblem });
+      return json({ profile });
+    }
+    if (is('POST', 'account', 'sign-out')) {
+      const auth = await authFor(request, env);
+      const session = await readSession(request, env);
+      const guestId = await optionalGuestId();
+      if (session && guestId) {
+        unwrap(await archive().unlinkGuest({ guestId, accountId: accountPrincipal(session.id) }));
+        await removeGuestLink(env.DB!, guestId, session.id);
+      }
+      const headers = new Headers({
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+      });
+      if (session) {
+        const out = await auth.api.signOut({ headers: request.headers, asResponse: true });
+        for (const cookie of out.headers.getSetCookie()) headers.append('set-cookie', cookie);
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200, headers });
+    }
+    throw new Reject(404, 'not_found', 'Not found');
+  }
 
   // ── guest identity ──
   if (is('POST', 'guest')) {
@@ -145,11 +262,11 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext):
       // silently replaced by a different writer.
       const identity = await verifyGuestToken(secret, presented, now);
       const token = shouldRenew(identity, now) ? await signGuestToken(secret, identity.guestId, now) : presented;
-      return json({ guestId: identity.guestId, token }, 200, { 'set-cookie': guestCookie(request, token) });
+      return json({ guestId: identity.guestId, token }, 200, { 'set-cookie': guestCookie(request, token, origin) });
     }
     const guestId = crypto.randomUUID();
     const token = await signGuestToken(secret, guestId, now);
-    return json({ guestId, token }, 201, { 'set-cookie': guestCookie(request, token) });
+    return json({ guestId, token }, 201, { 'set-cookie': guestCookie(request, token, origin) });
   }
   if (is('GET', 'guest')) {
     // Asking "who am I" is not an error for a first-time visitor: the answer is
@@ -166,27 +283,41 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext):
     if (shouldRenew(identity, now) && !request.headers.get('authorization')) {
       headers['set-cookie'] = guestCookie(
         request,
-        await signGuestToken(requireSecret(env.GUEST_TOKEN_SECRET), identity.guestId, now)
+        await signGuestToken(requireSecret(env.GUEST_TOKEN_SECRET), identity.guestId, now),
+        origin
       );
     }
     return json({ status: 'ready', guestId: identity.guestId }, 200, headers);
   }
 
-  // ── public reads through a share link (no identity needed) ──
-  const shareToken = url.searchParams.get('share');
-  if (is('GET', 'poems', null) || is('GET', 'recaps', null)) {
-    // A reader with no credential, or a lapsed one, is simply not a participant.
-    const guestId = await requireGuest(request, env.GUEST_TOKEN_SECRET, now).then(
+  // Archive principal: signed-in account if a Better Auth session cookie is present
+  // (auto-linking the browser's guest id if not yet linked); otherwise pure guest token
+  // with zero D1 queries.
+  const archivePrincipal = async (required: boolean): Promise<string | null> => {
+    const session = await readSession(request, env);
+    if (session) {
+      const guestId = await optionalGuestId();
+      if (guestId) await ensureLinked(session.id, guestId);
+      return accountPrincipal(session.id);
+    }
+    if (required) return (await requireGuest(request, env.GUEST_TOKEN_SECRET, now)).guestId;
+    return requireGuest(request, env.GUEST_TOKEN_SECRET, now).then(
       (identity) => identity.guestId,
       (error: unknown) => {
         if (error instanceof Reject && error.status === 401) return null;
         throw error;
       }
     );
+  };
+
+  // ── public reads through a share link (no identity needed) ──
+  const shareToken = url.searchParams.get('share');
+  if (is('GET', 'poems', null) || is('GET', 'recaps', null)) {
+    const principal = await archivePrincipal(false);
     const id = decodeURIComponent(segments[1]!);
     return segments[0] === 'poems'
-      ? send(await archive().poem({ guestId, poemId: id, shareToken }))
-      : send(await archive().recap({ guestId, gameId: id, shareToken }));
+      ? send(await archive().poem({ guestId: principal, poemId: id, shareToken }))
+      : send(await archive().recap({ guestId: principal, gameId: id, shareToken }));
   }
 
   // ── operator import of pre-recompile data ──
@@ -197,71 +328,77 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext):
     return json(await archive().importLegacy(await body(request)));
   }
 
-  const { guestId } = await requireGuest(request, env.GUEST_TOKEN_SECRET, now);
-
-  // ── rooms ──
-  if (is('POST', 'rooms')) {
-    const input = await body(request);
-    // The object's atomic create is the reservation. A separate availability
-    // probe would race another creator between checking and claiming the code.
-    let created: Response | undefined;
-    const allocation = await allocateRoomCode({
-      maxAttempts: 12,
-      async isAvailable(code) {
-        const result = await room(code).create({ code, guestId, penName: input.penName, emblem: input.emblem });
-        if (!result.ok && result.code === 'code_taken') return false;
-        created = send(result, 201);
-        return true;
-      },
-    });
-    if (allocation.ok && created) return created;
-    throw new Reject(503, 'no_code_available', 'Try again');
-  }
-  if (segments[0] === 'rooms' && segments[1]) {
-    const code = roomCode(segments[1]);
-    const stub = room(code);
-    if (is('GET', 'rooms', null)) {
-      const since = url.searchParams.get('v');
-      const view = unwrap(await stub.state({ guestId, since: since === null ? null : Number(since) }));
-      return view === null ? new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } }) : json(view);
-    }
-    if (is('GET', 'rooms', null, 'ws')) {
-      if (request.headers.get('upgrade') !== 'websocket') throw new Reject(426, 'bad_request', 'Expected a WebSocket');
-      const headers = new Headers(request.headers);
-      headers.set('x-linejam-guest', guestId);
-      return stub.fetch(new Request(request, { headers }));
-    }
-    if (is('GET', 'rooms', null, 'assignment')) return send(await stub.assignment({ guestId }));
-    if (method === 'POST' && segments.length === 3) {
+  // ── rooms (strictly off D1: pure signed guest token + RoomDO SQLite only) ──
+  if (segments[0] === 'rooms') {
+    const { guestId } = await requireGuest(request, env.GUEST_TOKEN_SECRET, now);
+    if (is('POST', 'rooms')) {
       const input = await body(request);
-      switch (segments[2]) {
-        case 'join':
-          return send(await stub.join({ guestId, penName: input.penName, emblem: input.emblem }));
-        case 'start':
-          return send(await stub.start({ guestId }));
-        case 'lines':
-          return send(
-            await stub.submit({ guestId, poemId: input.poemId, lineIndex: input.lineIndex, text: input.text })
-          );
-        case 'reveal':
-          return send(await stub.reveal({ guestId, poemId: input.poemId }));
-        case 'finish-reading':
-          return send(await stub.finishReading({ guestId, poemId: input.poemId }));
-        case 'end':
-          return send(await stub.endGame({ guestId }));
-        case 'lobby':
-          return send(await stub.toLobby({ guestId }));
-        case 'close':
-          return send(await stub.close({ guestId }));
-        case 'leave':
-          return send(await stub.leave({ guestId }));
+      // The object's atomic create is the reservation. A separate availability
+      // probe would race another creator between checking and claiming the code.
+      let created: Response | undefined;
+      const allocation = await allocateRoomCode({
+        maxAttempts: 12,
+        async isAvailable(code) {
+          const result = await room(code).create({ code, guestId, penName: input.penName, emblem: input.emblem });
+          if (!result.ok && result.code === 'code_taken') return false;
+          created = send(result, 201);
+          return true;
+        },
+      });
+      if (allocation.ok && created) return created;
+      throw new Reject(503, 'no_code_available', 'Try again');
+    }
+    if (segments[1]) {
+      const code = roomCode(segments[1]);
+      const stub = room(code);
+      if (is('GET', 'rooms', null)) {
+        const since = url.searchParams.get('v');
+        const view = unwrap(await stub.state({ guestId, since: since === null ? null : Number(since) }));
+        return view === null
+          ? new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
+          : json(view);
+      }
+      if (is('GET', 'rooms', null, 'ws')) {
+        if (request.headers.get('upgrade') !== 'websocket')
+          throw new Reject(426, 'bad_request', 'Expected a WebSocket');
+        const headers = new Headers(request.headers);
+        headers.set('x-linejam-guest', guestId);
+        return stub.fetch(new Request(request, { headers }));
+      }
+      if (is('GET', 'rooms', null, 'assignment')) return send(await stub.assignment({ guestId }));
+      if (method === 'POST' && segments.length === 3) {
+        const input = await body(request);
+        switch (segments[2]) {
+          case 'join':
+            return send(await stub.join({ guestId, penName: input.penName, emblem: input.emblem }));
+          case 'start':
+            return send(await stub.start({ guestId }));
+          case 'lines':
+            return send(
+              await stub.submit({ guestId, poemId: input.poemId, lineIndex: input.lineIndex, text: input.text })
+            );
+          case 'reveal':
+            return send(await stub.reveal({ guestId, poemId: input.poemId }));
+          case 'finish-reading':
+            return send(await stub.finishReading({ guestId, poemId: input.poemId }));
+          case 'end':
+            return send(await stub.endGame({ guestId }));
+          case 'lobby':
+            return send(await stub.toLobby({ guestId }));
+          case 'close':
+            return send(await stub.close({ guestId }));
+          case 'leave':
+            return send(await stub.leave({ guestId }));
+        }
       }
     }
+    throw new Reject(404, 'not_found', 'Not found');
   }
 
-  // ── archive, favorites, sharing ──
-  if (is('GET', 'poems')) return send(await archive().list({ guestId }));
-  if (is('GET', 'favorites')) return send(await archive().favorites({ guestId }));
+  // ── archive, favorites, sharing (signed-in account or guest) ──
+  const principal = (await archivePrincipal(true))!;
+  if (is('GET', 'poems')) return send(await archive().list({ guestId: principal }));
+  if (is('GET', 'favorites')) return send(await archive().favorites({ guestId: principal }));
   const kind: ShareKind | null = segments[0] === 'poems' ? 'poem' : segments[0] === 'recaps' ? 'recap' : null;
   if (kind && segments[1] && method !== 'GET') {
     const id = decodeURIComponent(segments[1]);
@@ -269,21 +406,23 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext):
       const input = await body(request);
       const on = typeof input.on === 'boolean' ? input.on : null;
       const token = typeof input.share === 'string' ? input.share : null;
-      return send(await archive().setFavorite({ guestId, poemId: id, on, shareToken: token }));
+      return send(await archive().setFavorite({ guestId: principal, poemId: id, on, shareToken: token }));
     }
     if (is('POST', segments[0]!, null, 'share')) {
       await body(request);
-      return send(await archive().beginShare({ guestId, kind, id }), 201);
+      return send(await archive().beginShare({ guestId: principal, kind, id }), 201);
     }
     if (is('POST', segments[0]!, null, 'share', 'confirm')) {
       const input = await body(request);
-      return send(await archive().confirmShare({ guestId, kind, id, token: input.token }));
+      return send(await archive().confirmShare({ guestId: principal, kind, id, token: input.token }));
     }
     if (is('POST', segments[0]!, null, 'share', 'cancel')) {
       const input = await body(request);
-      return send(await archive().cancelShare({ guestId, token: input.token }));
+      return send(await archive().cancelShare({ guestId: principal, token: input.token }));
     }
-    if (is('DELETE', segments[0]!, null, 'share')) return send(await archive().revokeShare({ guestId, kind, id }));
+    if (is('DELETE', segments[0]!, null, 'share')) {
+      return send(await archive().revokeShare({ guestId: principal, kind, id }));
+    }
   }
 
   throw new Reject(404, 'not_found', 'Not found');

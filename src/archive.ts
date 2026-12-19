@@ -1,5 +1,12 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { ArchiveEntry, FavoriteEntry, PoemLine, PoemView, RecapView, ShareAttempt } from '../shared/types.ts';
+import {
+  CONTINUITY_SCHEMA,
+  applyGuestLink,
+  applyGuestUnlink,
+  expandFavoriteSeats,
+  resolveArchiveOwner,
+} from './archive-continuity.ts';
 import type { Env } from './env.ts';
 import { Reject, attempt, attemptAsync, type Result } from './http.ts';
 import { exceptionCapture, report } from './telemetry.ts';
@@ -67,7 +74,8 @@ export interface LegacyBatch {
   shares?: { kind: ShareKind; targetId: string; token: string | null; createdBy: string; activatedAt: number }[];
 }
 
-const SCHEMA = `
+const SCHEMA =
+  `
 CREATE TABLE IF NOT EXISTS games (
   id TEXT PRIMARY KEY,
   room_code TEXT,
@@ -124,7 +132,7 @@ CREATE TABLE IF NOT EXISTS shares (
   ended_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS shares_by_target ON shares (kind, target_id, created_at);
-`;
+` + CONTINUITY_SCHEMA;
 
 function shareToken(): string {
   const raw = crypto.getRandomValues(new Uint8Array(24));
@@ -225,6 +233,10 @@ export class ArchiveDO extends DurableObject<Env> {
 
   // ───────────────────────── intake from rooms ─────────────────────────
 
+  private resolveOwner(guestId: string): string {
+    return resolveArchiveOwner(this.sql, guestId);
+  }
+
   private insertGame(input: ArchiveGameInput): void {
     this.sql.exec(
       'INSERT OR IGNORE INTO games (id, room_code, completed_at, writers_json) VALUES (?, ?, ?, ?)',
@@ -234,7 +246,8 @@ export class ArchiveDO extends DurableObject<Env> {
       JSON.stringify(input.writers)
     );
     for (const guestId of input.participants) {
-      this.sql.exec('INSERT OR IGNORE INTO participants (game_id, guest_id) VALUES (?, ?)', input.gameId, guestId);
+      const owner = this.resolveOwner(guestId);
+      this.sql.exec('INSERT OR IGNORE INTO participants (game_id, guest_id) VALUES (?, ?)', input.gameId, owner);
     }
     for (const poem of input.poems) {
       this.sql.exec(
@@ -275,6 +288,52 @@ export class ArchiveDO extends DurableObject<Env> {
     if ((await this.ctx.storage.getAlarm()) === null) {
       await this.ctx.storage.setAlarm(Date.now() + SWEEP_INTERVAL_MS);
     }
+  }
+
+  // ───────────────────────── account linking ─────────────────────────
+
+  /**
+   * Links a browser's guest identity to an optional player account and transfers
+   * its archived poems, favorites and pending share ownership atomically with
+   * zero duplicate hearts or rows.
+   */
+  linkGuest(input: {
+    guestId: string;
+    accountId: string;
+  }): Result<{ migratedGames: number; migratedFavorites: number }> {
+    return attempt(() => {
+      if (!input.guestId || !input.accountId.startsWith('account:')) {
+        throw new Reject(400, 'bad_request', 'Invalid link request');
+      }
+      let summary = { migratedGames: 0, migratedFavorites: 0 };
+      this.ctx.storage.transactionSync(() => {
+        summary = applyGuestLink(this.sql, input.guestId, input.accountId, Date.now());
+      });
+      return summary;
+    });
+  }
+
+  /** Stops future games from this browser from attributing to the signed-out account. */
+  unlinkGuest(input: { guestId: string; accountId: string }): Result<{ unlinked: boolean }> {
+    return attempt(() => {
+      applyGuestUnlink(this.sql, input.guestId, input.accountId);
+      return { unlinked: true };
+    });
+  }
+
+  /** Readable poem count for an archive principal (guest or account). */
+  countFor(input: { guestId: string }): Result<number> {
+    return attempt(() => {
+      const row = this.one<{ n: number }>(
+        `SELECT COUNT(*) AS n
+           FROM participants pa
+           JOIN poems p ON p.game_id = pa.game_id
+           JOIN readable_games g ON g.id = p.game_id
+          WHERE pa.guest_id = ?`,
+        input.guestId
+      );
+      return row?.n ?? 0;
+    });
   }
 
   // ───────────────────────── private archive ─────────────────────────
@@ -418,10 +477,11 @@ export class ArchiveDO extends DurableObject<Env> {
   private async tellRoom(poem: PoemRow): Promise<void> {
     const game = this.one<GameRow>('SELECT * FROM games WHERE id = ?', poem.game_id);
     if (!game?.room_code) return;
-    const guestIds = this.all<{ guest_id: string }>('SELECT guest_id FROM favorites WHERE poem_id = ?', poem.id).map(
-      (r) => r.guest_id
-    );
-    await this.env.ROOM.get(this.env.ROOM.idFromName(game.room_code)).heartsChanged({ poemId: poem.id, guestIds });
+    const guestIds = expandFavoriteSeats(this.sql, poem.id);
+    await this.env.ROOM.get(this.env.ROOM.idFromName(game.room_code)).heartsChanged({
+      poemId: poem.id,
+      guestIds,
+    });
   }
 
   favorites(input: { guestId: string }): Result<FavoriteEntry[]> {

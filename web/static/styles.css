@@ -942,7 +942,7 @@ textarea::placeholder {
   width: 20px;
   height: 20px;
 }
-.quick + .quick {
+.topbar-actions > .quick:has(+ .icon-btn) {
   margin-right: 14px;
 }
 .title {
@@ -2599,4 +2599,174 @@ html:has(.cinema[open]) {
 }
 .end-card .play-game:active {
   transform: translate(-50%, calc(-50% + 2px));
+}
+
+/* ── optional accounts: quiet header control and Pixel Pass account cards ── */
+
+.quick-account .emblem svg {
+  width: 22px;
+  height: 22px;
+}
+
+.quick-label {
+  max-width: 148px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.archive-sync {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  width: 100%;
+  padding-top: 8px;
+}
+
+.account-screen {
+  justify-content: flex-start;
+}
+
+.account-column {
+  max-width: 560px;
+  gap: 20px;
+}
+
+.account-card {
+  width: 100%;
+  padding: 24px;
+  gap: 18px;
+  background: var(--surface);
+  border: 3px solid var(--b-edge);
+  border-radius: var(--radius-sheet);
+  box-shadow:
+    0 4px var(--b-groove),
+    0 7px var(--b-edge);
+}
+
+.account-card .faces .picker-head,
+.account-card label {
+  text-transform: none;
+  font: 600 18px/1.1 var(--font-display);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.account-card .emblems {
+  --key-height: 48px;
+}
+
+.account-form,
+.account-passkeys,
+.account-sent {
+  display: grid;
+  gap: 14px;
+}
+
+.account-passkeys .btn,
+.account-form .btn[type='submit'] {
+  width: 100%;
+}
+
+.account-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+}
+
+.account-or::before,
+.account-or::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--hairline-strong);
+}
+
+.account-banner {
+  width: 100%;
+  padding: 12px 16px;
+  border: 2px solid var(--accent-border);
+  border-radius: var(--radius-control);
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  animation: rise var(--micro) var(--ease-out);
+}
+
+.account-banner.is-error {
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.account-summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.account-summary .emblem svg {
+  width: 36px;
+  height: 36px;
+}
+
+.account-identity {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.account-who {
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.account-meta {
+  color: var(--ink-secondary);
+  font-size: 0.875rem;
+}
+
+.account-subhead {
+  font: 600 1.25rem/1.15 var(--font-display);
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+.account-method {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.account-method > div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.account-row-actions,
+.account-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+@media (max-width: 555px) {
+  .account-card {
+    padding: 18px;
+  }
+  .account-method .btn {
+    width: 100%;
+  }
 }

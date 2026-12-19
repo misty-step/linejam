@@ -1,5 +1,14 @@
 import type { Emblem } from '../../shared/rules.ts';
-import type { ArchiveEntry, CircleView, PoemView, RecapView, RoomView } from '../../shared/types.ts';
+import type {
+  AccountProfile,
+  AccountUser,
+  ArchiveEntry,
+  CircleView,
+  PoemView,
+  RecapView,
+  RoomView,
+  SignInCapabilities,
+} from '../../shared/types.ts';
 import type { Link } from './net.ts';
 
 export type Route =
@@ -24,6 +33,18 @@ export function shownPoem(circle: CircleView, replay: string | null) {
 export interface State {
   route: Route;
   guest: { status: 'checking' | 'ready' | 'none' | 'invalid' | 'offline'; guestId: string | null };
+  account: {
+    status: 'checking' | 'ready' | 'error';
+    signIn: SignInCapabilities;
+    user: AccountUser | null;
+    profile: AccountProfile | null;
+    archiveCount: number;
+    guestLinked: boolean;
+  };
+  accountEmail: string;
+  accountMailSent: string | null;
+  accountNotice: string | null;
+  accountError: string | null;
   theme: Theme;
   muted: boolean;
   menuOpen: boolean;

@@ -80,6 +80,7 @@ const ROOM_CODE = new RegExp(`(?<![A-Za-z0-9])[${CODE_ALPHABET}]{${CODE_LENGTH}}
 export function scrub(text: string, max = 500): string {
   return text
     .replace(/linejam_guest_token=[^;\s"'`]*/gi, 'linejam_guest_token=[token]')
+    .replace(/(?:__Secure-)?better-auth\.[^=\s"'`]+=[^;\s"'`]*/gi, 'better-auth=[token]')
     .replace(/\bBearer\s+\S+/gi, 'Bearer [token]')
     .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[email]')
     .replace(/[?#][^\s"'`<>)]*/g, '')

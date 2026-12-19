@@ -6,6 +6,15 @@ export interface Env {
   ROOM: DurableObjectNamespace<RoomDO>;
   ARCHIVE: DurableObjectNamespace<ArchiveDO>;
   LEGACY_VAULT: DurableObjectNamespace;
+  /** Optional player account store (Better Auth + saved profiles). Kept off live room hot-paths. */
+  DB?: D1Database;
+  /** Signs optional Better Auth session cookies. Unset = accounts off; guest rooms untouched. */
+  BETTER_AUTH_SECRET?: string;
+  /** Cloudflare Email Sending binding for one-tap magic sign-in links. */
+  EMAIL?: SendEmail;
+  EMAIL_FROM?: string;
+  /** Public origin when served behind a reverse proxy (local preview). */
+  ORIGIN?: string;
   GUEST_TOKEN_SECRET?: string;
   LINEJAM_ADMIN_KEY?: string;
   LINEJAM_ENVIRONMENT?: string;

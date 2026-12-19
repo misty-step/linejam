@@ -26,9 +26,11 @@ function nudge(state: State, key: string): string {
 
 function menu(state: State): string {
   const room = state.route.name === 'room' ? state.room : null;
+  const accountText = state.account.user ? 'Account' : state.account.signIn.enabled ? 'Sign in' : 'Account';
   const items: string[] = [
     `<button class="menu-item" role="menuitem" data-action="help">How to play</button>`,
     `<a class="menu-item" role="menuitem" href="/poems" data-link>Your poems</a>`,
+    `<a class="menu-item" role="menuitem" href="/account" data-link>${accountText}</a>`,
   ];
   if (room && room.phase !== 'closed') {
     if (room.you.isHost && room.phase === 'writing') {
@@ -45,11 +47,20 @@ function menu(state: State): string {
 function topbar(state: State): string {
   const room = state.route.name === 'room' && state.room && state.room.phase !== 'closed' ? state.room : null;
   const home = state.route.name === 'landing';
+  const signedIn = Boolean(state.account.user);
+  const signInOn = state.account.signIn.enabled;
+  const accountName = state.account.profile?.penName || state.penName || 'Account';
+  const accountLink =
+    !room && (signedIn || signInOn)
+      ? signedIn
+        ? `<a class="quick quick-account is-signed-in" href="/account" data-link aria-label="Account: ${esc(accountName)}">${emblem(state.account.profile?.emblem ?? state.emblem)}<span class="quick-label">${esc(accountName)}</span></a>`
+        : `<a class="quick quick-account" href="/account" data-link>${icons.user}Sign in</a>`
+      : '';
   return `<header class="topbar${home ? ' at-home' : ''}">
     <a class="brand" href="/" data-link aria-label="Linejam home">${home ? mark() : wordmark()}</a>
     ${room ? `<span class="code-badge" aria-label="Room code ${esc(room.code)}">${esc(room.code)}</span>` : ''}
     <div class="topbar-actions">
-      ${!room ? `<a class="quick" href="/poems" data-link>${icons.book}Your poems</a>${home ? '' : `<button class="quick" data-action="help">${icons.help}How to play</button>`}` : ''}
+      ${!room ? `<a class="quick" href="/poems" data-link>${icons.book}Your poems</a>${home ? '' : `<button class="quick" data-action="help">${icons.help}How to play</button>`}${accountLink}` : ''}
       <button class="icon-btn" data-action="theme" aria-label="Theme: ${THEME_NAME[state.theme]}" title="Theme: ${THEME_NAME[state.theme]}">${THEME_ICON[state.theme]}</button>
       <button class="icon-btn" data-action="sound" aria-pressed="${state.muted}" aria-label="${state.muted ? 'Enable sound' : 'Mute sound'}" title="${state.muted ? 'Sound off' : 'Sound on'}">${state.muted ? icons.soundOff : icons.soundOn}</button>
       <div class="menu-wrap">
@@ -150,6 +161,7 @@ function landing(state: State): string {
         <nav aria-label="More Linejam">
           <button data-action="help">How to play</button>
           <a href="/poems" data-link>Your poems</a>
+          ${state.account.user || state.account.signIn.enabled ? `<a href="/account" data-link>${state.account.user ? 'Account' : 'Sign in'}</a>` : ''}
           <button data-action="to-top">Back to top</button>
         </nav>
       </div>
@@ -474,11 +486,19 @@ const HOME = `<a class="btn btn-secondary" href="/" data-link>Home</a>`;
 
 function archive(state: State): string {
   const a = state.archive;
+  const syncNote =
+    !state.account.user && state.account.signIn.enabled
+      ? `<div class="archive-sync"><p class="note">Saved on this device.</p><a class="btn btn-quiet" href="/account" data-link>Sign in to sync across devices</a></div>`
+      : '';
   let body: string;
   if (a.status === 'loading') body = `<p class="note" role="status">Loading…</p>`;
   else if (a.status === 'error')
     body = `<p class="note" role="alert">Poems did not load</p><button class="btn btn-secondary" data-action="load-archive">Retry</button>`;
-  else if (a.entries.length === 0) body = `<p class="note">No poems yet</p>${HOME}`;
+  else if (a.entries.length === 0)
+    body =
+      !state.account.user && state.account.signIn.enabled
+        ? `<p class="note">No poems on this device yet. Sign in to bring poems from another device.</p><div class="account-foot">${HOME}<a class="btn btn-primary" href="/account" data-link>Sign in</a></div>`
+        : `<p class="note">No poems yet</p>${HOME}`;
   else
     body = `<ul class="poem-list">${a.entries
       .map(
@@ -490,10 +510,147 @@ function archive(state: State): string {
           <button class="heart${p.favorited ? ' is-on' : ''}" data-action="archive-heart" data-poem="${esc(p.id)}" aria-pressed="${p.favorited}" aria-label="Heart this poem">${icons.heart}</button>
         </li>`
       )
-      .join('')}</ul>`;
+      .join('')}</ul>${syncNote}`;
   return `<main class="screen archive" data-key="archive"><div class="column">
     <h1 class="title">Your <em>poems</em></h1>
     ${body}
+  </div></main>`;
+}
+
+function accountScreen(state: State): string {
+  const acct = state.account;
+  if (acct.status === 'checking') return message('Account', 'Loading…');
+  if (acct.status === 'error') {
+    return message(
+      'Account',
+      'Could not load account status right now.',
+      `<button class="btn btn-secondary" data-action="load-account">Retry</button>`
+    );
+  }
+  if (!acct.signIn.enabled) {
+    return message('Account', 'Accounts are not connected', HOME);
+  }
+  const notice = state.accountNotice
+    ? `<p class="account-banner" role="status" data-key="acct-notice">${esc(state.accountNotice)}</p>`
+    : '';
+  const error = state.accountError
+    ? `<p class="account-banner is-error" role="alert" data-key="acct-error">${esc(state.accountError)}</p>`
+    : '';
+
+  if (acct.user) {
+    const busyProfile = Boolean(state.busy['account-profile']);
+    const busyPasskey = Boolean(state.busy['account-passkey']);
+    const busySignOut = Boolean(state.busy['account-sign-out']);
+    const picker = EMBLEMS.map(
+      (id) =>
+        `<button type="button" class="emblem-option face" role="radio" aria-checked="${state.emblem === id}" aria-label="${emblemName(id)}" tabindex="${state.emblem === id ? 0 : -1}" data-action="emblem" data-emblem="${id}">${emblem(id)}</button>`
+    ).join('');
+    const passkeyNote =
+      acct.user.passkeys > 0
+        ? `${acct.user.passkeys} ${acct.user.passkeys === 1 ? 'passkey' : 'passkeys'} saved for instant sign-in.`
+        : 'Add a passkey to sign in with Face ID, Touch ID, or your device PIN.';
+    const poemsLabel = acct.archiveCount === 1 ? '1 poem' : `${acct.archiveCount} poems`;
+    return `<main class="screen account-screen" data-key="account-signed-in"><div class="column account-column">
+      <h1 class="title">Account</h1>
+      <p class="note">Your pen name, emblem, and poem archive follow you across phones and laptops.</p>
+      ${notice}${error}
+      <section class="sheet account-card" aria-label="Profile">
+        <div class="account-summary">
+          ${emblem(state.emblem, { you: true })}
+          <div class="account-identity">
+            <p class="account-who">${acct.user.email ? esc(acct.user.email) : 'Signed in with passkey'}</p>
+            <p class="account-meta">Member since ${day.format(acct.user.createdAt)} · ${poemsLabel}</p>
+          </div>
+        </div>
+        <hr class="rule" />
+        <form class="account-form" data-form="profile" novalidate>
+          <div class="field${nudge(state, 'penName')}">
+            <label for="account-pen-name">Pen name</label>
+            <input id="account-pen-name" class="input" type="text" name="penName" placeholder="Your name" value="${esc(state.penName)}" maxlength="40" autocomplete="nickname" autocapitalize="words" spellcheck="false" data-input="pen-name" aria-invalid="${Boolean(state.errors.penName)}" aria-describedby="account-pen-name-error" />
+            <p class="field-error" id="account-pen-name-error" role="alert">${esc(state.errors.penName ?? '')}</p>
+          </div>
+          <div class="field faces">
+            <div class="picker-head"><span id="account-emblem-label" class="label">Emblem</span><span class="stamp-name" data-key="${state.emblem}">${emblemName(state.emblem)}</span></div>
+            <div class="emblems" role="radiogroup" aria-labelledby="account-emblem-label">${picker}</div>
+          </div>
+          <div class="account-row-actions">
+            <button class="btn btn-primary" type="submit" ${busyProfile ? 'disabled' : ''}>${busyProfile ? 'Saving…' : 'Save profile'}</button>
+            ${flash(state, 'account-profile')}
+          </div>
+        </form>
+      </section>
+      <section class="sheet account-card" aria-label="Sign-in methods">
+        <div class="account-method">
+          <div>
+            <h2 class="account-subhead">Passkeys</h2>
+            <p class="note">${esc(passkeyNote)}</p>
+          </div>
+          <button class="btn btn-secondary" type="button" data-action="passkey-add" ${busyPasskey ? 'disabled' : ''}>${icons.key}${busyPasskey ? 'Adding…' : acct.user.passkeys > 0 ? 'Add another passkey' : 'Add a passkey'}</button>
+        </div>
+        ${flash(state, 'account-passkey')}
+        <hr class="rule" />
+        <div class="account-method">
+          <div>
+            <h2 class="account-subhead">Sign out</h2>
+            <p class="note">Your poems stay safely in your account. You can keep playing as a guest anytime.</p>
+          </div>
+          <button class="btn btn-quiet is-danger" type="button" data-action="sign-out" ${busySignOut ? 'disabled' : ''}>${busySignOut ? 'Signing out…' : 'Sign out'}</button>
+        </div>
+      </section>
+      <div class="account-foot">
+        <a class="btn btn-secondary" href="/" data-link>Back to rooms</a>
+        <a class="btn btn-quiet" href="/poems" data-link>Your poems</a>
+      </div>
+    </div></main>`;
+  }
+
+  const busyMail = Boolean(state.busy['account-email']);
+  const busyPasskey = Boolean(state.busy['account-passkey']);
+  const guestNote =
+    acct.archiveCount > 0
+      ? `You have ${acct.archiveCount === 1 ? '1 poem' : `${acct.archiveCount} poems`} saved as a guest on this device. Signing in brings them into your account automatically.`
+      : 'Signing in is always optional. Keep your pen name, emblem, and poem archive across your phone and laptop.';
+
+  const emailSection = state.accountMailSent
+    ? `<div class="account-sent" role="status" data-key="mail-sent">
+        <h2 class="account-subhead">Check your email</h2>
+        <p class="note">We sent a one-tap sign-in link to <strong>${esc(state.accountMailSent)}</strong>. Open it in this browser within 10 minutes to finish signing in.</p>
+        <button class="btn btn-quiet" type="button" data-action="reset-email">Use a different email</button>
+      </div>`
+    : acct.signIn.email
+      ? `<form class="account-form" data-form="magic-link" novalidate>
+          <div class="field${nudge(state, 'accountEmail')}">
+            <label for="account-email">Email</label>
+            <input id="account-email" class="input" type="email" name="email" placeholder="you@example.com" value="${esc(state.accountEmail)}" autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" data-input="account-email" />
+          </div>
+          <button class="btn btn-primary" type="submit" ${busyMail || busyPasskey ? 'disabled' : ''}>${busyMail ? 'Sending link…' : 'Email sign-in link'}</button>
+          <p class="note">No password needed. Works for new and returning players.</p>
+        </form>`
+      : '';
+
+  const divider =
+    emailSection && !state.accountMailSent ? `<div class="account-or" aria-hidden="true"><span>or</span></div>` : '';
+
+  const passkeySection = state.accountMailSent
+    ? ''
+    : `<div class="account-passkeys">
+        <button class="btn btn-secondary" type="button" data-action="passkey-sign-in" ${busyMail || busyPasskey ? 'disabled' : ''}>${icons.key}${busyPasskey ? 'Working…' : 'Sign in with passkey'}</button>
+        <button class="btn btn-quiet" type="button" data-action="passkey-create" ${busyMail || busyPasskey ? 'disabled' : ''}>Create account with passkey only</button>
+        <p class="note">Use Face ID, Touch ID, or your device PIN—no email required.</p>
+      </div>`;
+
+  return `<main class="screen account-screen" data-key="account-guest"><div class="column account-column">
+    <h1 class="title">Account</h1>
+    <p class="note">${esc(guestNote)}</p>
+    ${notice}${error}
+    <section class="sheet account-card" aria-label="Sign in">
+      ${emailSection}
+      ${divider}
+      ${passkeySection}
+    </section>
+    <div class="account-foot">
+      <a class="btn btn-secondary" href="/" data-link>Play as guest</a>
+    </div>
   </div></main>`;
 }
 
@@ -519,7 +676,7 @@ function readingPage(state: State, name: 'poem' | 'recap'): string {
 }
 
 function poemPage(state: State, view: PoemView): string {
-  const canHeart = state.guest.status === 'ready';
+  const canHeart = state.guest.status === 'ready' || state.account.user !== null;
   // [L1-3.11] No available action, no footer: a signed-out reader sees the poem and bylines only.
   const actions =
     canHeart || view.participant
@@ -574,16 +731,24 @@ export function view(state: State): string {
       break;
     case 'poems':
       screen =
-        state.guest.status === 'ready' || state.guest.status === 'checking'
+        state.account.user !== null || state.guest.status === 'ready' || state.guest.status === 'checking'
           ? archive(state)
-          : message('No poems yet', 'Finish a reading together to keep the poems here.', HOME);
+          : message(
+              'No poems yet',
+              state.account.signIn.enabled
+                ? 'Finish a reading together to keep the poems here, or sign in to bring poems from another device.'
+                : 'Finish a reading together to keep the poems here.',
+              state.account.signIn.enabled
+                ? `<div class="account-foot">${HOME}<a class="btn btn-primary" href="/account" data-link>Sign in</a></div>`
+                : HOME
+            );
       break;
     case 'poem':
     case 'recap':
       screen = readingPage(state, state.route.name);
       break;
     case 'account':
-      screen = message('Account', 'Accounts are not connected', HOME);
+      screen = accountScreen(state);
       break;
     case 'notfound':
       screen = message('Page not found', '', HOME);

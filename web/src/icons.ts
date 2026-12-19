@@ -40,4 +40,6 @@ export const icons = {
   heart: glyph('<path d="M12 19.5s-7-4.3-7-9.6A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 2.3c0 5.3-7 9.6-7 9.6Z"/>'),
   save: glyph('<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>'),
   check: glyph('<path d="m5.5 12.5 4 4 9-9.5"/>'),
+  user: glyph('<circle cx="12" cy="8.5" r="3.5"/><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0"/>'),
+  key: glyph('<circle cx="8.5" cy="12" r="3.5"/><path d="M12 12h8m-3 0v3m3-3v2"/>'),
 };

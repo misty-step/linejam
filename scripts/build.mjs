@@ -223,7 +223,13 @@ const common = {
   legalComments: 'none',
   logLevel: 'warning',
 };
-await build({ ...common, entryPoints: [join(root, 'web/src/main.ts')], outfile: join(out, 'app.js') });
+await build({
+  ...common,
+  splitting: true,
+  entryPoints: { app: join(root, 'web/src/main.ts') },
+  outdir: out,
+  chunkNames: 'chunks/[name]-[hash]',
+});
 await build({
   ...common,
   format: 'iife',

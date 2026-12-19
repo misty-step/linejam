@@ -142,11 +142,11 @@ describe('[L1-7.2] [D1-5] zero narrator copy', () => {
     expect(clientSource).toContain('Anyone with this link can read this poem');
   });
 
-  it('has none of the forbidden patterns, no sign-in clutter and no emoji', () => {
+  it('has none of the forbidden patterns, no legacy third-party auth chrome and no emoji', () => {
     expect(clientSource).not.toMatch(
       /the only line you get to see|click below|tap below|welcome to|let's|get started|simply|just enter/i
     );
-    expect(clientSource).not.toMatch(/sign in|sign up|log in/i);
+    expect(clientSource).not.toMatch(/clerk|auth0|firebase|supabase|sign up|log in/i);
     expect(clientSource).not.toMatch(/\p{Extended_Pictographic}/u);
     expect(clientSource).not.toMatch(/countdown|setInterval\([^)]*1000|seconds left/i);
   });
@@ -173,7 +173,7 @@ describe('[L1-5] one runtime', () => {
       expect(existsSync(join(root, gone)), gone).toBe(false);
     }
     const pkg = JSON.parse(read('package.json'));
-    expect(pkg.dependencies ?? {}).toEqual({});
+    expect(Object.keys(pkg.dependencies ?? {}).sort()).toEqual(['@better-auth/passkey', 'better-auth']);
     const dev = Object.keys(pkg.devDependencies);
     for (const name of dev)
       expect(name).not.toMatch(/^(next|react|react-dom|convex|@opennextjs|@clerk|@sentry|tailwindcss|@dagger\.io)/);

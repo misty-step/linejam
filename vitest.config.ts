@@ -16,13 +16,20 @@ export default defineConfig({
             miniflare: {
               bindings: {
                 GUEST_TOKEN_SECRET: 'local-test-guest-secret-0123456789abcdef',
+                BETTER_AUTH_SECRET: 'local-test-better-auth-secret-0123456789abcdef',
                 LINEJAM_ADMIN_KEY: 'local-test-admin-key-0123456789abcdef',
                 RETENTION_GC_ENABLED: '1',
               },
             },
           }),
         ],
-        test: { name: 'worker', include: ['tests/worker/**/*.test.ts'] },
+        test: {
+          name: 'worker',
+          include: ['tests/worker/**/*.test.ts'],
+          fileParallelism: false,
+          isolate: false,
+          sequence: { groupOrder: 0 },
+        },
       },
       {
         test: {
@@ -31,6 +38,7 @@ export default defineConfig({
           globalSetup: ['tests/faces/server.ts'],
           testTimeout: 60_000,
           hookTimeout: 120_000,
+          sequence: { groupOrder: 1 },
         },
       },
     ],

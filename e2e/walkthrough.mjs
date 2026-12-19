@@ -1642,13 +1642,27 @@ async function runConfig(browser, origin, viewportName, modeName) {
     );
     step('host ended the stalled game (lobby, nothing archived) and closed the room; a new arrival is refused');
 
-    // ── Accounts are optional, and say so ──
+    // ── Optional passwordless accounts: quiet UI, zero clutter, accessible across modes ──
     await reader.goto(origin + '/account');
     await reader.getByRole('heading', { name: 'Account' }).waitFor();
+    await reader.locator('#account-email').waitFor();
     check(
-      (await reader.locator('#app').innerText()).includes('Accounts are not connected'),
-      `${config}: the account page pretends sign-in works`
+      await reader.getByRole('button', { name: 'Email sign-in link' }).isVisible(),
+      `${config}: email sign-in button missing`
     );
+    check(
+      await reader.getByRole('button', { name: 'Sign in with passkey' }).isVisible(),
+      `${config}: passkey sign-in button missing`
+    );
+    check(
+      !(await reader.locator('#app').innerText()).match(/clerk/i),
+      `${config}: legacy Clerk chrome present on /account`
+    );
+    await audit(reader, 'account', viewportName, ledger);
+    await auditLargeText(reader, 'account', ledger);
+    if (viewportName !== 'small' && modeName !== 'reduced') {
+      await shot(reader, config, 'account-guest', ledger.screenshots);
+    }
 
     // ── Retired routes ──
     for (const path of ['/changelog', '/releases', '/releases.xml']) {
@@ -2037,6 +2051,147 @@ async function telemetryScenario(browser, origin) {
   return report;
 }
 
+/**
+ * Optional passwordless accounts end-to-end: guest plays a full game, creates
+ * a passkey account via real WebAuthn (CDP virtual authenticator), verifies
+ * automatic guest poem continuity & profile sync, signs out (zero leak), and
+ * signs back in with the passkey.
+ */
+async function accountScenario(browser, rawOrigin) {
+  // WebAuthn requires a registrable hostname (`localhost`, never raw `127.0.0.1`).
+  const origin = rawOrigin.replace('://127.0.0.1:', '://localhost:');
+  const report = { result: 'fail', consoleErrors: [], pageErrors: [], external: [], steps: [] };
+  const playerContext = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light' });
+  const friendContext = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'light' });
+  const player = await playerContext.newPage();
+  const friend = await friendContext.newPage();
+  for (const page of [player, friend]) {
+    page.on('console', (m) => {
+      if (m.type() === 'error') report.consoleErrors.push(m.text());
+    });
+    page.on('pageerror', (e) => report.pageErrors.push(e.message));
+    page.on('request', (req) => {
+      const u = req.url();
+      if (!u.startsWith(origin) && !u.startsWith(origin.replace('http', 'ws')) && !/^(data|blob|about):/.test(u)) {
+        report.external.push(u);
+      }
+    });
+  }
+  try {
+    // 1. Play a full 9-round game purely as guests first (instant 3-second entry).
+    await player.goto(origin + '/');
+    await player.locator('[data-action="create"]:not([disabled])').waitFor();
+    await player.locator('#pen-name').fill('Marlowe');
+    await player.locator('[data-emblem="orrery"]').click();
+    await player.locator('[data-action="create"]').click();
+    await player.waitForURL(/\/room\/[2-9A-HJ-NP-Z]{4}$/);
+    const code = new URL(player.url()).pathname.split('/').pop();
+
+    await friend.goto(`${origin}/join?code=${code}`);
+    await friend.locator('#pen-name').fill('Ines');
+    await friend.locator('[data-emblem="vesper"]').click();
+    await friend.locator('[data-form="join"] button[type="submit"]').click();
+    await friend.waitForURL(new RegExp(`/room/${code}$`));
+    await player.locator('[data-action="start"]:not([disabled])').click();
+    await player.locator('#line-input').waitFor();
+    await friend.locator('#line-input').waitFor();
+
+    for (let round = 0; round < 9; round++) {
+      await player.locator('#line-input').waitFor();
+      await player.locator('#line-input').fill(LINES.host[round]);
+      await player.locator('[data-pass]:not([disabled])').click();
+      await player.locator('.tucked, .round-now').first().waitFor();
+      await friend.locator('#line-input').waitFor();
+      await friend.locator('#line-input').fill(LINES.guest[round]);
+      await friend.locator('[data-pass]:not([disabled])').click();
+      if (round < 8) {
+        await player.locator(`.round-now:has-text("${round + 2}")`).waitFor();
+        await friend.locator(`.round-now:has-text("${round + 2}")`).waitFor();
+      }
+    }
+    for (let turn = 0; turn < 2; turn++) {
+      await Promise.race([
+        player.locator('[data-action="reveal"]').waitFor(),
+        friend.locator('[data-action="reveal"]').waitFor(),
+      ]);
+      const reader = (await player.locator('[data-action="reveal"]').count()) ? player : friend;
+      await reader.locator('[data-action="reveal"]').click();
+      await reader.locator('[data-action="finish-reading"]').click();
+    }
+    await player.locator('[data-action="play-again"]').waitFor();
+    await player.locator('[data-action="heart"]').click();
+    await player.locator('[data-action="heart"][aria-pressed="true"]').waitFor();
+    report.steps.push('guest completed full game and hearted a poem');
+
+    // 2. Navigate to /account from home header and create a passkey-only account.
+    await player.goto(origin + '/');
+    await player.locator('.quick-account').click();
+    await player.waitForURL(/\/account$/);
+    await player.getByRole('button', { name: 'Create account with passkey only' }).waitFor();
+
+    const cdp = await playerContext.newCDPSession(player);
+    await cdp.send('WebAuthn.enable');
+    await cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: {
+        protocol: 'ctap2',
+        transport: 'internal',
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    });
+    await player.getByRole('button', { name: 'Create account with passkey only' }).click();
+    await player.getByText('Signed in with passkey').waitFor();
+    await player.getByText(/2 poems/).waitFor();
+    report.steps.push('created passkey account and linked both guest poems automatically');
+
+    // 3. Save updated profile and verify persistence + archive continuity.
+    await player.locator('#account-pen-name').fill('Sylvia');
+    await player.locator('[data-emblem="clover"]').click();
+    await player.getByRole('button', { name: 'Save profile' }).click();
+    await player.locator('[data-flash="account-profile"]:has-text("Profile saved")').waitFor();
+    await player.locator('.quick-account:has-text("Sylvia")').waitFor();
+
+    await player.goto(origin + '/poems');
+    await player.locator('.poem-row').nth(1).waitFor();
+    check((await player.locator('.poem-row').count()) === 2, 'account: expected 2 poems in archive');
+    check(
+      (await player.locator('.poem-row [data-action="archive-heart"][aria-pressed="true"]').count()) === 1,
+      'account: guest heart did not carry over to account archive'
+    );
+    report.steps.push('saved profile and verified archive + heart continuity');
+
+    // 4. Sign out -> zero poem leak on this browser.
+    await player.goto(origin + '/account');
+    await player.getByRole('button', { name: 'Sign out' }).click();
+    await player.getByRole('button', { name: 'Sign in with passkey' }).waitFor();
+    await player.goto(origin + '/poems');
+    await player.getByText(/No poems/i).waitFor();
+    check((await player.locator('.poem-row').count()) === 0, 'account: signed-out browser still saw account poems');
+    report.steps.push('signed out with zero poem leak');
+
+    // 5. Sign back in with passkey -> profile & poems return immediately.
+    await player.goto(origin + '/account');
+    await player.getByRole('button', { name: 'Sign in with passkey' }).click();
+    await player.getByText('Signed in with passkey').waitFor();
+    check((await player.locator('#account-pen-name').inputValue()) === 'Sylvia', 'account: saved pen name lost');
+    await player.goto(origin + '/poems');
+    await player.locator('.poem-row').nth(1).waitFor();
+    report.steps.push('signed back in with passkey; profile and archive restored');
+
+    check(report.consoleErrors.length === 0, `account: console errors: ${report.consoleErrors.join(' | ')}`);
+    check(report.pageErrors.length === 0, `account: page errors: ${report.pageErrors.join(' | ')}`);
+    check(report.external.length === 0, `account: external requests: ${report.external.join(' | ')}`);
+    report.result = 'pass';
+  } catch (error) {
+    report.error = error.message;
+  }
+  await playerContext.close();
+  await friendContext.close();
+  return report;
+}
+
 // ───────────────────────── main ─────────────────────────
 
 rmSync(out, { recursive: true, force: true });
@@ -2062,6 +2217,7 @@ let fallback = null;
 let recovery = null;
 let rapidSubmit = null;
 let telemetry = null;
+let account = null;
 const extra = (name) => !only || only.split(',').includes(name);
 try {
   for (const [viewportName, modeName] of selected) {
@@ -2083,6 +2239,11 @@ try {
     console.log(
       `${telemetry.result === 'pass' ? '✔' : '✘'} telemetry${telemetry.error ? ` — ${telemetry.error}` : ''}`
     );
+  }
+  if (extra('account')) {
+    console.log('▶ account');
+    account = await accountScenario(browser, origin);
+    console.log(`${account.result === 'pass' ? '✔' : '✘'} account${account.error ? ` — ${account.error}` : ''}`);
   }
   if (!only) {
     console.log('▶ http-fallback');
@@ -2134,11 +2295,12 @@ const summary = {
   credentialRecovery: recovery,
   rapidSubmit,
   telemetry,
+  account,
   // Share tokens are credentials to a public page; keep them out of evidence.
   reports: JSON.parse(JSON.stringify(reports).replace(/share=[\w-]+/g, 'share=…')),
 };
 writeFileSync(join(out, 'walkthrough.json'), JSON.stringify(summary, null, 2) + '\n');
 console.log(`\n${summary.passed}/${summary.runs} runs passed · ${JSON.stringify(summary.totals)}`);
 console.log(`evidence: ${out} (${readdirSync(out).length} files)`);
-const extras = [fallback, recovery, rapidSubmit, telemetry].filter(Boolean);
+const extras = [fallback, recovery, rapidSubmit, telemetry, account].filter(Boolean);
 if (failed.length || reports.length + extras.length === 0 || extras.some((e) => e.result !== 'pass')) process.exit(1);

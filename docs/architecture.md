@@ -1,32 +1,37 @@
 # Architecture
 
-One Cloudflare Worker, two Durable Object classes with SQLite storage, static
-assets served by the Worker. `wrangler.jsonc` is the whole deployment contract.
+One Cloudflare Worker, two Durable Object classes with SQLite storage, one
+optional Cloudflare D1 database (`linejam-auth`) strictly off live room
+hot-paths, and static assets served by the Worker. `wrangler.jsonc` is the whole
+deployment contract.
 
 ```
-browser ─┐                       ┌─ RoomDO (one per room code, SQLite)
-CLI ─────┼─ HTTP / WebSocket ─ Worker ─┤
-MCP ─────┘   (src/worker.ts)     └─ ArchiveDO (one, SQLite)
+browser ─┐                       ┌─ RoomDO (one per room code, SQLite; zero D1)
+CLI ─────┼─ HTTP / WebSocket ─ Worker ─┼─ ArchiveDO (one, SQLite)
+MCP ─────┘   (src/worker.ts)     └─ D1 linejam-auth (Better Auth + saved profiles, optional)
                   │
                   └─ ASSETS: dist/public (built by scripts/build.mjs)
 ```
 
 ## Source layout
 
-| Path                | Owns                                                                                           |
-| ------------------- | ---------------------------------------------------------------------------------------------- |
-| `shared/rules.ts`   | The game rules, once: round shape, word counting, room codes, emblems, the assignment matrix   |
-| `shared/types.ts`   | The views the Worker sends; used by the Worker, the browser client, the CLI and tests          |
-| `src/worker.ts`     | Routing, guest identity, security headers, pages, the retired-route 404s                       |
-| `src/auth.ts`       | Signed guest credentials (HMAC-SHA256) and the cookie                                          |
-| `src/room.ts`       | `RoomDO`: members, presence, host succession, games, lines, reading circle, WebSockets, alarms |
-| `src/archive.ts`    | `ArchiveDO`: completed poems, participants, favorites, share links, retention, legacy import   |
-| `src/measure.ts`    | Anonymous measurement: an allow-listed structured log line                                     |
-| `src/telemetry.ts`  | Error capture: scrubbing, release identity, Sentry Envelope forwarding, the beacon allow-list  |
-| `web/`              | The browser UI: `static/` (HTML, CSS) and `src/` (TypeScript, bundled by esbuild)              |
-| `cli/`              | The CLI and the MCP server over one small HTTP client                                          |
-| `scripts/build.mjs` | Checksum gate, everything in `dist/public`, and the release identity in `src/generated`        |
-| `e2e/`              | The headed two-player walkthrough                                                              |
+| Path                        | Owns                                                                                           |
+| --------------------------- | ---------------------------------------------------------------------------------------------- |
+| `shared/rules.ts`           | The game rules, once: round shape, word counting, room codes, emblems, the assignment matrix   |
+| `shared/types.ts`           | The views the Worker sends; used by the Worker, the browser client, the CLI and tests          |
+| `src/worker.ts`             | Routing, guest identity, security headers, pages, the retired-route 404s                       |
+| `src/auth.ts`               | Signed guest credentials (HMAC-SHA256) and the cookie                                          |
+| `src/account.ts`            | Optional player accounts: D1 profiles, guest links, lazy Better Auth bootstrap                 |
+| `src/better-auth.ts`        | Better Auth instance (magic link via Cloudflare Email Sending + WebAuthn passkeys)             |
+| `src/room.ts`               | `RoomDO`: members, presence, host succession, games, lines, reading circle, WebSockets, alarms |
+| `src/archive.ts`            | `ArchiveDO`: completed poems, participants, favorites, share links, retention, legacy import   |
+| `src/archive-continuity.ts` | Pure SQLite guest↔account linking, heart deduplication and sign-out isolation                  |
+| `src/measure.ts`            | Anonymous measurement: an allow-listed structured log line                                     |
+| `src/telemetry.ts`          | Error capture: scrubbing, release identity, Sentry Envelope forwarding, the beacon allow-list  |
+| `web/`                      | The browser UI: `static/` (HTML, CSS) and `src/` (TypeScript, bundled by esbuild)              |
+| `cli/`                      | The CLI and the MCP server over one small HTTP client                                          |
+| `scripts/build.mjs`         | Checksum gate, everything in `dist/public`, and the release identity in `src/generated`        |
+| `e2e/`                      | The headed two-player walkthrough                                                              |
 
 ## Rooms
 

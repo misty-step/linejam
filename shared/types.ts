@@ -143,3 +143,30 @@ export interface RecapView {
   share: { active: boolean; path: string | null };
   participant: boolean;
 }
+
+export interface SignInCapabilities {
+  enabled: boolean;
+  email: boolean;
+}
+
+export interface AccountProfile {
+  penName: string;
+  emblem: Emblem | null;
+}
+
+export interface AccountUser {
+  id: string;
+  /** Null for an account created with a passkey alone. */
+  email: string | null;
+  createdAt: number;
+  passkeys: number;
+}
+
+export interface AccountView {
+  signIn: SignInCapabilities;
+  user: AccountUser | null;
+  profile: AccountProfile | null;
+  archiveCount: number;
+  guestLinked: boolean;
+  guestId: string | null;
+}

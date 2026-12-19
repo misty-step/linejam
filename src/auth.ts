@@ -79,8 +79,9 @@ export function readCookie(request: Request, name: string): string | null {
   return null;
 }
 
-export function guestCookie(request: Request, token: string): string {
-  const secure = new URL(request.url).protocol === 'https:' ? '; Secure' : '';
+export function guestCookie(request: Request, token: string, originOverride?: string): string {
+  const protocol = originOverride ? new URL(originOverride).protocol : new URL(request.url).protocol;
+  const secure = protocol === 'https:' ? '; Secure' : '';
   return `${GUEST_COOKIE}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${GUEST_TOKEN_TTL_MS / 1000}${secure}`;
 }
 
