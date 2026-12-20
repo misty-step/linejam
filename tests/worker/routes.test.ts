@@ -107,3 +107,20 @@ describe('[L1-2.5a] trailer playback', () => {
     expect((await request('bytes=999999999-')).status).toBe(416);
   });
 });
+
+describe('Player policies', () => {
+  it.each([
+    ['/privacy', 'Privacy Policy', '/terms', 'Sentry'],
+    ['/terms', 'Terms of Service', '/privacy', 'State of Tennessee'],
+  ])('serves %s as a standalone document', async (path, title, other, detail) => {
+    const response = await raw(path, 'text/html');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('text/html');
+    const page = await response.text();
+    expect(page).toContain(`<h1>${title}</h1>`);
+    expect(page).toContain(detail);
+    expect(page).toContain('mailto:hello@mistystep.io');
+    expect(page).toContain(`href="${other}"`);
+    expect(page).not.toContain('/app.js');
+  });
+});

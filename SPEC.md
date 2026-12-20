@@ -320,8 +320,8 @@ SDK.
   to a valid DSN. With none, it is a no-op and every request answers as before;
   a malformed DSN is logged as `sentry_dsn_invalid`, and a failed delivery as
   `sentry_forward_failed`, never failing the request.
-- `GET /api/health` answers `{ status: "ok", environment, release,
-sentryConfigured }`. `release` is the commit the Worker was built from
+- `GET /api/health` answers `{ status: "ok", environment, release, version,
+sentryConfigured }`. `version` is the semantic release tag from package.json. `release` is the commit the Worker was built from
   (`-dirty` when built from uncommitted changes; `LINEJAM_RELEASE` names it
   explicitly). The answer never contains the DSN or any secret.
 - Sentry alert routing to Misty Step's auto-triage pipeline (`[L1-8.9]`) is
@@ -370,3 +370,10 @@ separate, explicitly authorized operations
 ([operations](docs/operations.md)). Existing guest credentials, accepted poems,
 published links and archives are migrated or honored; no player data is
 invented, reset or silently dropped.
+
+## Player policies
+
+The welcome footer links to Privacy Policy and Terms of Service. Direct visits to
+`/privacy` and `/terms` return readable HTML without starting a game or requiring
+JavaScript. Both follow the saved or system theme, fit a 390px phone and link
+back to the game and to one another.

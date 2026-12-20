@@ -25,7 +25,7 @@ import {
   signGuestToken,
   verifyGuestToken,
 } from './auth.ts';
-import { TRAILER_BYTES } from './generated/release.ts';
+import { TRAILER_BYTES, VERSION } from './generated/release.ts';
 import { trailerResponse } from './trailer.ts';
 import type { Env } from './env.ts';
 import { Reject, failure, json, unwrap, type Result } from './http.ts';
@@ -135,6 +135,7 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext):
       status: 'ok',
       environment: environment(env),
       release: RELEASE,
+      version: VERSION,
       sentryConfigured: sentryConfigured(env),
     });
   }
@@ -442,6 +443,10 @@ async function page(request: Request, env: Env, url: URL): Promise<Response> {
     }
     return new Response(full.body, { status, headers });
   };
+
+  if (url.pathname === '/privacy' || url.pathname === '/terms') {
+    return env.ASSETS.fetch(new Request(new URL(url.pathname + '.html', url), request));
+  }
 
   if (!PAGES.some((pattern) => pattern.test(url.pathname))) {
     const asset = await env.ASSETS.fetch(request);

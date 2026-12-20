@@ -32,7 +32,7 @@ deploy. The build also bakes the release identity (git `HEAD`, or
 `LINEJAM_RELEASE`) into the Worker; deploy from a clean checkout so it is not
 marked `-dirty`. After activation, read back
 `GET https://linejam.mistystep.io/api/health`
-(`{"status":"ok","environment":"production","release":"<deployed commit>","sentryConfigured":true}`)
+(`{"status":"ok","environment":"production","release":"<deployed commit>","version":"vX.Y.Z","sentryConfigured":true}`)
 and walk a real player entry (`PRODUCT.md` `[V-4]`). `sentryConfigured` stays
 `false` until an operator binds `SENTRY_DSN` with
 `wrangler secret put SENTRY_DSN --env production` (a secret change). `.github/workflows/health-monitor.yml` polls the same

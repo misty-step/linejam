@@ -162,6 +162,8 @@ function landing(state: State): string {
           <button data-action="help">How to play</button>
           <a href="/poems" data-link>Your poems</a>
           ${state.account.user || state.account.signIn.enabled ? `<a href="/account" data-link>${state.account.user ? 'Account' : 'Sign in'}</a>` : ''}
+          <a href="/privacy">Privacy Policy</a>
+          <a href="/terms">Terms of Service</a>
           <button data-action="to-top">Back to top</button>
         </nav>
       </div>

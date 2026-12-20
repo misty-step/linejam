@@ -2787,3 +2787,73 @@ html:has(.cinema[open]) {
     width: 100%;
   }
 }
+
+/* The same valley and cartridge frame, with a quiet sheet for long reading. */
+.policy {
+  width: min(100% - 32px, 780px);
+  margin: auto;
+  padding-bottom: 24px;
+}
+.policy :is(header, footer) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding-block: 12px;
+}
+.policy a {
+  color: var(--accent);
+  text-underline-offset: 4px;
+}
+.policy :is(header, footer) a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+.policy main {
+  overflow: hidden;
+  border: 3px solid var(--b-edge);
+  border-radius: var(--radius-sheet);
+  background: var(--surface);
+  box-shadow: 0 5px var(--b-groove);
+}
+.policy .b-land {
+  height: clamp(110px, 21vw, 170px);
+  border-bottom: 3px solid var(--b-edge);
+}
+.policy article {
+  padding: clamp(20px, 5vw, 60px);
+  font-size: clamp(1rem, 0.94rem + 0.25vw, 1.125rem);
+  line-height: 1.6;
+}
+.policy h1,
+.policy h2 {
+  font: 600 clamp(2rem, 7.6vw, 3.75rem)/1.08 var(--font-display);
+  text-wrap: balance;
+  margin-bottom: 12px;
+}
+.policy h2 {
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  margin: 32px 0 8px;
+}
+.policy p + p {
+  margin-top: 12px;
+}
+.policy h1 + p {
+  font-size: 1.12em;
+  color: var(--ink-secondary);
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--hairline);
+}
+.policy-contact {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  font-weight: 600;
+}
+.policy-date {
+  color: var(--ink-muted);
+  font-size: 0.875rem;
+  margin-top: 24px;
+}

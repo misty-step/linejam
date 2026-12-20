@@ -71,11 +71,23 @@ const LEAKY_BROWSER_ERROR = {
 describe('[L1-8.8] health and release identity', () => {
   it('reports status, environment, release and whether Sentry is configured — never a DSN', async () => {
     const plain = await call('GET', '/api/health');
-    expect(plain.body).toEqual({ status: 'ok', environment: 'local', release: RELEASE, sentryConfigured: false });
+    expect(plain.body).toEqual({
+      status: 'ok',
+      environment: 'local',
+      release: RELEASE,
+      version: expect.stringMatching(/^v[0-9]+[.][0-9]+[.][0-9]+$/),
+      sentryConfigured: false,
+    });
     expect(RELEASE).toMatch(/^[\w.+-]{1,80}$/);
 
     const wired = await (await run(new Request(`${ORIGIN}/api/health`), { SENTRY_DSN: DSN })).text();
-    expect(JSON.parse(wired)).toEqual({ status: 'ok', environment: 'local', release: RELEASE, sentryConfigured: true });
+    expect(JSON.parse(wired)).toEqual({
+      status: 'ok',
+      environment: 'local',
+      release: RELEASE,
+      version: expect.stringMatching(/^v[0-9]+[.][0-9]+[.][0-9]+$/),
+      sentryConfigured: true,
+    });
     expect(wired).not.toContain('public0key');
     expect(wired).not.toContain('sentry.test');
   });
