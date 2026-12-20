@@ -30,22 +30,22 @@
     "better-auth": "^1.7.31"
   },
   "devDependencies": {
-    "@anomaly/tear": "0.3.1",
-    "@cloudflare/vitest-plugin": "^1.9.2",
-    "@cloudflare/workers-types": "^5.20261127.1",
+    "@anomaly/tear": "0.4.0",
+    "@cloudflare/vitest-plugin": "^1.12.1",
+    "@cloudflare/workers-types": "^5.20261214.1",
     "@misty-step/manaburn": "github:misty-step/manaburn#master",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
     "jsqr": "^1.4.0",
     "parlor": "github:misty-step/parlor#master",
-    "playwright": "^1.65.1",
+    "playwright": "^1.66.0",
     "pngjs": "^7.0.0",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.3",
     "qrcode-generator": "^2.0.4",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",
-    "wrangler": "^4.168.0"
+    "wrangler": "^4.175.0"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
