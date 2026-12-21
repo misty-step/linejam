@@ -17,6 +17,7 @@ Verify and complete Linejam's Better Auth parity (`better-auth` + `@better-auth/
    - Default to OS `prefers-color-scheme`, react live to system theme changes, and verify crisp readability in **both Light and Dark themes** on desktop (`1280px+`) and mobile (`390px`).
 
 ## Verification & Done Criteria
+
 - Automated tests pass on the Boat worker covering guest room joins, Better Auth lifecycle, guest→account linking, and history/stats persistence.
 - Inspect real screenshots in **both Light and Dark themes** on desktop (`1280px+`) and mobile (`390px`).
 - Require an independent blind reviewer with fresh context before merging/releasing.

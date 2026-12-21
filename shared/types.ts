@@ -162,11 +162,19 @@ export interface AccountUser {
   passkeys: number;
 }
 
+/** A player's own tally across their archive. */
+export interface ArchiveStats {
+  games: number;
+  poems: number;
+  hearted: number;
+}
+
 export interface AccountView {
   signIn: SignInCapabilities;
   user: AccountUser | null;
   profile: AccountProfile | null;
-  archiveCount: number;
+  /** Zeros unless the request asked for `detail=1`. */
+  stats: ArchiveStats;
   guestLinked: boolean;
   guestId: string | null;
 }

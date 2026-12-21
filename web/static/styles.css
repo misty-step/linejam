@@ -2742,6 +2742,29 @@ html:has(.cinema[open]) {
   font-size: 0.875rem;
 }
 
+.account-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  text-align: center;
+}
+
+.account-stats div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.account-stats dt {
+  color: var(--ink-secondary);
+  font-size: 0.875rem;
+}
+
+.account-stats dd {
+  margin: 0;
+  color: var(--ink);
+  font: 600 1.5rem/1.2 var(--font-display);
+}
+
 .account-subhead {
   font: 600 1.25rem/1.15 var(--font-display);
   color: var(--ink);

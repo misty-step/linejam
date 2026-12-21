@@ -2143,8 +2143,13 @@ async function accountScenario(browser, rawOrigin) {
     });
     await player.getByRole('button', { name: 'Create account with passkey only' }).click();
     await player.getByText('Signed in with passkey').waitFor();
-    await player.getByText(/2 poems/).waitFor();
+    await player.locator('.account-stats').waitFor();
     report.steps.push('created passkey account and linked both guest poems automatically');
+    const tally = await player.locator('.account-stats').innerText();
+    check(
+      /^Games\s*1\s*Poems\s*2\s*Hearted\s*1$/i.test(tally.trim()),
+      `account: stats did not carry over from guest play: ${JSON.stringify(tally)}`
+    );
 
     // 3. Save updated profile and verify persistence + archive continuity.
     await player.locator('#account-pen-name').fill('Sylvia');

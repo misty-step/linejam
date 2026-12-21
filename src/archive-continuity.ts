@@ -77,6 +77,27 @@ export function applyGuestUnlink(sql: SqlExec, guestId: string, accountId: strin
   sql.exec('DELETE FROM account_links WHERE guest_id = ? AND account_id = ?', guestId, accountId);
 }
 
+/**
+ * What one archive principal has played and kept: finished games, the poems in
+ * them, and the poems they hearted. A personal tally, never a ranking.
+ */
+export function archiveStats(sql: SqlExec, principal: string): { games: number; poems: number; hearted: number } {
+  const played = sql
+    .exec(
+      `SELECT COUNT(DISTINCT p.game_id) AS games, COUNT(*) AS poems
+         FROM participants pa
+         JOIN poems p ON p.game_id = pa.game_id
+         JOIN readable_games g ON g.id = p.game_id
+        WHERE pa.guest_id = ?`,
+      principal
+    )
+    .toArray()[0] as { games: number; poems: number };
+  const kept = sql
+    .exec('SELECT COUNT(*) AS n FROM favorites f JOIN poems p ON p.id = f.poem_id WHERE f.guest_id = ?', principal)
+    .toArray()[0] as { n: number };
+  return { games: played.games, poems: played.poems, hearted: kept.n };
+}
+
 /** Expands account favorite principals to currently linked guest seat ids for RoomDO recap sync. */
 export function expandFavoriteSeats(sql: SqlExec, poemId: string): string[] {
   const raw = sql.exec('SELECT guest_id FROM favorites WHERE poem_id = ?', poemId).toArray() as {

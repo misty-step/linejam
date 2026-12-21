@@ -40,11 +40,11 @@ export function unwrap<T>(result: Result<T>): T {
   return result.value;
 }
 
-export function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers },
-  });
+export function json(body: unknown, status = 200, headers: ConstructorParameters<typeof Headers>[0] = {}): Response {
+  const all = new Headers(headers);
+  all.set('content-type', 'application/json; charset=utf-8');
+  if (!all.has('cache-control')) all.set('cache-control', 'no-store');
+  return new Response(JSON.stringify(body), { status, headers: all });
 }
 
 export function failure(error: Reject): Response {

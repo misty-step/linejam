@@ -78,11 +78,22 @@ export interface SessionUser {
   createdAt: Date;
 }
 
-/** Resolve the signed-in Better Auth user if a session cookie is present, else null. */
-export async function readSession(request: Request, env: Env): Promise<SessionUser | null> {
+/**
+ * Resolve the signed-in Better Auth user if a session cookie is present, else null.
+ *
+ * Better Auth renews an active session at most daily, and the browser only keeps
+ * it if that response carries the new cookie. Only a caller that passes
+ * `cookies` renews; every other read leaves the renewal for it.
+ */
+export async function readSession(request: Request, env: Env, cookies?: Headers): Promise<SessionUser | null> {
   if (!signInCapabilities(env).enabled || !hasAuthSessionCookie(request)) return null;
   const auth = await authFor(request, env);
-  const session = await auth.api.getSession({ headers: request.headers });
+  const { response: session, headers } = await auth.api.getSession({
+    headers: request.headers,
+    query: { disableRefresh: !cookies },
+    returnHeaders: true,
+  });
+  for (const cookie of headers.getSetCookie()) cookies?.append('set-cookie', cookie);
   if (!session?.user) return null;
   return {
     id: session.user.id,

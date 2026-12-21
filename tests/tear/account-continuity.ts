@@ -6,6 +6,7 @@ import {
   CONTINUITY_SCHEMA,
   applyGuestLink,
   applyGuestUnlink,
+  archiveStats,
   expandFavoriteSeats,
   resolveArchiveOwner,
   type SqlExec,
@@ -26,6 +27,8 @@ type Step =
 const ARCHIVE_TABLES = `
 CREATE TABLE participants (game_id TEXT NOT NULL, guest_id TEXT NOT NULL, PRIMARY KEY (game_id, guest_id));
 CREATE TABLE favorites (guest_id TEXT NOT NULL, poem_id TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (guest_id, poem_id));
+CREATE TABLE poems (id TEXT PRIMARY KEY, game_id TEXT NOT NULL);
+CREATE VIEW readable_games AS SELECT DISTINCT game_id AS id FROM poems;
 CREATE TABLE shares (token TEXT PRIMARY KEY, kind TEXT NOT NULL, target_id TEXT NOT NULL, created_by TEXT NOT NULL, status TEXT NOT NULL);
 `;
 
@@ -117,6 +120,7 @@ export async function runAccountContinuityTear(options: { seed?: number; maxRuns
             const gameId = `g_${tick}`;
             const poemId = `p_${tick}`;
             poems.push({ id: poemId, gameId });
+            sql.exec('INSERT INTO poems (id, game_id) VALUES (?, ?)', poemId, gameId);
             favsByPoem.set(poemId, new Set());
             for (const d of [step.a, step.b]) {
               const owner = resolveArchiveOwner(sql, d);
@@ -222,7 +226,18 @@ export async function runAccountContinuityTear(options: { seed?: number; maxRuns
             assert.deepEqual(seats, [...expectedSeats].sort(), `Room seat heart expansion mismatch for ${poem.id}`);
           }
 
-          // 4. Pending share ownership transfers cleanly with guest link.
+          // 4. Tallies count each game, poem and heart exactly once, and never another principal's.
+          for (const principal of [...DEVICES, ...ACCOUNTS]) {
+            const games = gamesByPrincipal.get(principal)?.size ?? 0;
+            const hearted = [...favsByPoem.values()].filter((owners) => owners.has(principal)).length;
+            assert.deepEqual(
+              { ...archiveStats(sql, principal) },
+              { games, poems: games, hearted },
+              `Tally mismatch for ${principal}`
+            );
+          }
+
+          // 5. Pending share ownership transfers cleanly with guest link.
           for (const [tok, expectedOwner] of shareOwner.entries()) {
             const row = sql.exec('SELECT created_by FROM shares WHERE token = ?', tok).toArray()[0] as {
               created_by: string;

@@ -95,6 +95,9 @@ Playing never depends on that capability.
   links the guest's history, room seats and host authority to the account
   without duplicating anything. When accounts are not connected, account pages
   say so instead of pretending sign-in works, and guests can still play.
+- **[L1-2.5b]** A signed-in account page shows the player's own tally: games
+  finished, poems kept and poems hearted. It is personal, never a ranking.
+  An active player stays signed in; the session renews as they use Linejam.
 - **[L1-2.5a]** Visitors can watch the Linejam trailer from home or follow a
   direct link to the illustrated scene at `/#trailer`. Fetch video
   only on request. Respect mute, offer captions and let people return to

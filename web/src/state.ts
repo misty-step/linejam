@@ -3,6 +3,7 @@ import type {
   AccountProfile,
   AccountUser,
   ArchiveEntry,
+  ArchiveStats,
   CircleView,
   PoemView,
   RecapView,
@@ -38,7 +39,7 @@ export interface State {
     signIn: SignInCapabilities;
     user: AccountUser | null;
     profile: AccountProfile | null;
-    archiveCount: number;
+    stats: ArchiveStats;
     guestLinked: boolean;
   };
   accountEmail: string;

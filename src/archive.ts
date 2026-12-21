@@ -1,9 +1,18 @@
 import { DurableObject } from 'cloudflare:workers';
-import type { ArchiveEntry, FavoriteEntry, PoemLine, PoemView, RecapView, ShareAttempt } from '../shared/types.ts';
+import type {
+  ArchiveEntry,
+  ArchiveStats,
+  FavoriteEntry,
+  PoemLine,
+  PoemView,
+  RecapView,
+  ShareAttempt,
+} from '../shared/types.ts';
 import {
   CONTINUITY_SCHEMA,
   applyGuestLink,
   applyGuestUnlink,
+  archiveStats,
   expandFavoriteSeats,
   resolveArchiveOwner,
 } from './archive-continuity.ts';
@@ -321,19 +330,9 @@ export class ArchiveDO extends DurableObject<Env> {
     });
   }
 
-  /** Readable poem count for an archive principal (guest or account). */
-  countFor(input: { guestId: string }): Result<number> {
-    return attempt(() => {
-      const row = this.one<{ n: number }>(
-        `SELECT COUNT(*) AS n
-           FROM participants pa
-           JOIN poems p ON p.game_id = pa.game_id
-           JOIN readable_games g ON g.id = p.game_id
-          WHERE pa.guest_id = ?`,
-        input.guestId
-      );
-      return row?.n ?? 0;
-    });
+  /** Games, poems and hearts for an archive principal (guest or account). */
+  statsFor(input: { guestId: string }): Result<ArchiveStats> {
+    return attempt(() => archiveStats(this.sql, input.guestId));
   }
 
   // ───────────────────────── private archive ─────────────────────────

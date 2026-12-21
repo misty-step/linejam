@@ -93,7 +93,7 @@ const state: State = {
     signIn: { enabled: false, email: false },
     user: null,
     profile: null,
-    archiveCount: 0,
+    stats: { games: 0, poems: 0, hearted: 0 },
     guestLinked: false,
   },
   accountEmail: '',
@@ -271,7 +271,7 @@ async function loadAccount(detail = false, options: { syncFromAccount?: boolean 
       signIn: data.signIn,
       user: data.user,
       profile: data.profile,
-      archiveCount: data.archiveCount,
+      stats: data.stats,
       guestLinked: data.guestLinked,
     };
     if (data.user) {
@@ -326,7 +326,7 @@ async function enterAccount(): Promise<void> {
   const data = await loadAccount(true, { syncFromAccount: signedInCallback });
   if (signedInCallback && data?.user) {
     state.accountNotice =
-      data.guestLinked || data.archiveCount > 0
+      data.guestLinked || data.stats.poems > 0
         ? 'You are signed in. Your poems and profile now follow you across devices.'
         : 'You are signed in. Your profile and future poems now follow you across devices.';
   }
@@ -933,7 +933,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
         const data = await loadAccount(true, { syncFromAccount: true });
         if (data?.user) {
           state.accountNotice =
-            data.guestLinked || data.archiveCount > 0
+            data.guestLinked || data.stats.poems > 0
               ? 'Account created with your passkey. Your saved poems are now linked.'
               : 'Account created with your passkey.';
           cue('success');

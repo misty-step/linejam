@@ -551,7 +551,15 @@ function accountScreen(state: State): string {
       acct.user.passkeys > 0
         ? `${acct.user.passkeys} ${acct.user.passkeys === 1 ? 'passkey' : 'passkeys'} saved for instant sign-in.`
         : 'Add a passkey to sign in with Face ID, Touch ID, or your device PIN.';
-    const poemsLabel = acct.archiveCount === 1 ? '1 poem' : `${acct.archiveCount} poems`;
+    const tally = (
+      [
+        ['Games', acct.stats.games],
+        ['Poems', acct.stats.poems],
+        ['Hearted', acct.stats.hearted],
+      ] as const
+    )
+      .map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`)
+      .join('');
     return `<main class="screen account-screen" data-key="account-signed-in"><div class="column account-column">
       <h1 class="title">Account</h1>
       <p class="note">Your pen name, emblem, and poem archive follow you across phones and laptops.</p>
@@ -561,9 +569,10 @@ function accountScreen(state: State): string {
           ${emblem(state.emblem, { you: true })}
           <div class="account-identity">
             <p class="account-who">${acct.user.email ? esc(acct.user.email) : 'Signed in with passkey'}</p>
-            <p class="account-meta">Member since ${day.format(acct.user.createdAt)} · ${poemsLabel}</p>
+            <p class="account-meta">Member since ${day.format(acct.user.createdAt)}</p>
           </div>
         </div>
+        <dl class="account-stats">${tally}</dl>
         <hr class="rule" />
         <form class="account-form" data-form="profile" novalidate>
           <div class="field${nudge(state, 'penName')}">
@@ -607,9 +616,10 @@ function accountScreen(state: State): string {
 
   const busyMail = Boolean(state.busy['account-email']);
   const busyPasskey = Boolean(state.busy['account-passkey']);
+  const { games, poems } = acct.stats;
   const guestNote =
-    acct.archiveCount > 0
-      ? `You have ${acct.archiveCount === 1 ? '1 poem' : `${acct.archiveCount} poems`} saved as a guest on this device. Signing in brings them into your account automatically.`
+    poems > 0
+      ? `You have ${poems === 1 ? '1 poem' : `${poems} poems`} from ${games === 1 ? '1 game' : `${games} games`} saved as a guest on this device. Signing in brings them into your account automatically.`
       : 'Signing in is always optional. Keep your pen name, emblem, and poem archive across your phone and laptop.';
 
   const emailSection = state.accountMailSent

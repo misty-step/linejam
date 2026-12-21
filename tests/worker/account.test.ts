@@ -2,6 +2,8 @@ import { reset } from 'cloudflare:test';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AccountView, ArchiveEntry, PoemView, RoomView } from '../../shared/types.ts';
 import { displayEmail } from '../../src/account.ts';
+import { createAuth } from '../../src/better-auth.ts';
+import { getMigrations } from 'better-auth/db/migration';
 import type { Env } from '../../src/env.ts';
 import { scrub } from '../../src/telemetry.ts';
 import worker from '../../src/worker.ts';
@@ -224,7 +226,7 @@ describe('optional passwordless player accounts', () => {
     expect(acct1.status).toBe(200);
     expect(acct1.body.user?.email).toBe('marlowe@example.com');
     expect(acct1.body.guestLinked).toBe(true);
-    expect(acct1.body.archiveCount).toBe(2);
+    expect(acct1.body.stats).toEqual({ games: 1, poems: 2, hearted: 1 });
 
     const laptopPoems = await laptop.json<ArchiveEntry[]>('GET', '/api/poems');
     expect(laptopPoems.body).toHaveLength(2);
@@ -251,7 +253,9 @@ describe('optional passwordless player accounts', () => {
     const phoneAcct = await phone.json<AccountView>('GET', '/api/account?detail=1');
     expect(phoneAcct.status).toBe(200);
     expect(phoneAcct.body.profile).toEqual({ penName: 'Marlowe', emblem: 'orrery' });
-    expect(phoneAcct.body.archiveCount).toBe(2);
+    expect(phoneAcct.body.stats).toEqual({ games: 1, poems: 2, hearted: 1 });
+    // Re-syncing is idempotent: asking again counts nothing twice.
+    expect((await laptop.json<AccountView>('GET', '/api/account?detail=1')).body.stats).toEqual(phoneAcct.body.stats);
     expect(phoneAcct.body.guestId).toBeTruthy();
 
     // Phone immediately sees both poems from Laptop and the heart.
@@ -292,6 +296,39 @@ describe('optional passwordless player accounts', () => {
     // If Ben later signs in on that same Phone browser, Ben still cannot see Marlowe's poems.
     await phone.signInByEmail('ben@example.com');
     expect((await phone.json<ArchiveEntry[]>('GET', '/api/poems')).body).toEqual([]);
+    // Sign-out lost nothing: both games and the heart are still Marlowe's.
+    expect((await laptop.json<AccountView>('GET', '/api/account?detail=1')).body.stats).toEqual({
+      games: 2,
+      poems: 4,
+      hearted: 1,
+    });
+  }, 20_000);
+
+  it('has a D1 migration for every table and column Better Auth uses', async () => {
+    await initD1(bindings.DB!);
+    const { options } = createAuth({ ...bindings, BETTER_AUTH_SECRET: AUTH_SECRET }, ORIGIN);
+    const pending = await getMigrations(options);
+    expect(pending.toBeCreated).toEqual([]);
+    expect(pending.toBeAdded).toEqual([]);
+  });
+
+  it('keeps an active player signed in by renewing the session cookie in the browser', async () => {
+    await initD1(bindings.DB!);
+    const site = makeSite();
+    const player = site.browser('20');
+    await player.signInByEmail('robin@example.com');
+    // Two days later: Better Auth's daily renewal is due.
+    const age = 2 * 24 * 60 * 60 * 1000;
+    await bindings
+      .DB!.prepare('UPDATE session SET expiresAt = ?, updatedAt = ?')
+      .bind(new Date(Date.now() + 90 * 86_400_000 - age).toISOString(), new Date(Date.now() - age).toISOString())
+      .run();
+    // An archive read must not use up the renewal: it cannot hand the browser a new cookie.
+    await player.send('POST', '/api/guest');
+    expect((await player.send('GET', '/api/poems')).status).toBe(200);
+    const boot = await player.send('GET', '/api/account');
+    const renewed = boot.headers.getSetCookie().find((cookie) => cookie.includes('session_token='));
+    expect(renewed).toMatch(/Max-Age=7776000/);
   });
 
   it('rate-limits magic link requests per IP', async () => {

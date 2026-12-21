@@ -15,6 +15,7 @@ import {
   saveProfile,
   signInCapabilities,
 } from './account.ts';
+import type { ArchiveStats } from '../shared/types.ts';
 import type { ShareKind } from './archive.ts';
 import {
   guestCookie,
@@ -52,6 +53,8 @@ const SECURITY_HEADERS: Record<string, string> = {
   'referrer-policy': 'no-referrer',
   'permissions-policy': 'camera=(), microphone=(), geolocation=()',
 };
+
+const NO_STATS: ArchiveStats = { games: 0, poems: 0, hearted: 0 };
 
 /** Client-rendered pages. Anything else that is not an asset or an API route is a 404. */
 const PAGES = [
@@ -184,27 +187,28 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext):
       const signIn = signInCapabilities(env);
       const detail = url.searchParams.get('detail') === '1';
       let guestId = await optionalGuestId();
-      const session = signIn.enabled ? await readSession(request, env) : null;
+      // The app asks this on every load, so this is where an active session is renewed.
+      const headers = new Headers();
+      const session = signIn.enabled ? await readSession(request, env, headers) : null;
       if (!session) {
-        const archiveCount = detail && guestId ? unwrap(await archive().countFor({ guestId })) : 0;
-        return json({ signIn, user: null, profile: null, archiveCount, guestLinked: false, guestId });
+        const stats = detail && guestId ? unwrap(await archive().statsFor({ guestId })) : NO_STATS;
+        return json({ signIn, user: null, profile: null, stats, guestLinked: false, guestId }, 200, headers);
       }
       const acct = accountPrincipal(session.id);
-      const headers: Record<string, string> = {};
       let guestLinked = false;
       if (!guestId && env.GUEST_TOKEN_SECRET) {
         const secret = requireSecret(env.GUEST_TOKEN_SECRET);
         guestId = crypto.randomUUID();
         const token = await signGuestToken(secret, guestId, now);
-        headers['set-cookie'] = guestCookie(request, token, origin);
+        headers.append('set-cookie', guestCookie(request, token, origin));
         await ensureLinked(session.id, guestId);
       } else if (guestId) {
         guestLinked = await ensureLinked(session.id, guestId);
       }
-      const [profile, passkeys, archiveCount] = await Promise.all([
+      const [profile, passkeys, stats] = await Promise.all([
         readProfile(env.DB!, session.id),
         countPasskeys(env.DB!, session.id),
-        detail ? archive().countFor({ guestId: acct }).then(unwrap) : Promise.resolve(0),
+        detail ? archive().statsFor({ guestId: acct }).then(unwrap) : NO_STATS,
       ]);
       return json(
         {
@@ -216,7 +220,7 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext):
             passkeys,
           },
           profile,
-          archiveCount,
+          stats,
           guestLinked,
           guestId,
         },
