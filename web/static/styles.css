@@ -2910,6 +2910,7 @@ html:has(.cinema[open]) {
 }
 
 .invitation {
+  width: 100%;
   display: grid;
   justify-items: center;
   gap: 8px;
