@@ -553,12 +553,12 @@ function accountScreen(state: State): string {
         : 'Add a passkey to sign in with Face ID, Touch ID, or your device PIN.';
     const tally = (
       [
-        ['Games', acct.stats.games],
-        ['Poems', acct.stats.poems],
-        ['Hearted', acct.stats.hearted],
+        ['Games', acct.stats?.games],
+        ['Poems', acct.stats?.poems],
+        ['Hearted', acct.stats?.hearted],
       ] as const
     )
-      .map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`)
+      .map(([label, value]) => `<div><dt>${label}</dt><dd>${value ?? '–'}</dd></div>`)
       .join('');
     return `<main class="screen account-screen" data-key="account-signed-in"><div class="column account-column">
       <h1 class="title">Account</h1>
@@ -616,7 +616,7 @@ function accountScreen(state: State): string {
 
   const busyMail = Boolean(state.busy['account-email']);
   const busyPasskey = Boolean(state.busy['account-passkey']);
-  const { games, poems } = acct.stats;
+  const { games = 0, poems = 0 } = acct.stats ?? {};
   const guestNote =
     poems > 0
       ? `You have ${poems === 1 ? '1 poem' : `${poems} poems`} from ${games === 1 ? '1 game' : `${games} games`} saved as a guest on this device. Signing in brings them into your account automatically.`

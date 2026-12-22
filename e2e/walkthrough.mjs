@@ -2158,6 +2158,23 @@ async function accountScenario(browser, rawOrigin) {
     await player.locator('[data-flash="account-profile"]:has-text("Profile saved")').waitFor();
     await player.locator('.quick-account:has-text("Sylvia")').waitFor();
 
+    // While the tally is still loading it must not claim an empty history.
+    await player.goto(origin + '/');
+    await player.locator('.quick-account:has-text("Sylvia")').waitFor();
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await player.route('**/api/account?detail=1', async (route) => {
+      await held;
+      await route.continue();
+    });
+    await player.locator('.quick-account').click();
+    await player.locator('.account-stats').waitFor();
+    const pending = await player.locator('.account-stats').innerText();
+    check(!/\d/.test(pending), `account: tally showed numbers before they loaded: ${JSON.stringify(pending)}`);
+    release();
+    await player.locator('.account-stats', { hasText: /Poems\s*2/i }).waitFor();
+    await player.unroute('**/api/account?detail=1');
+
     await player.goto(origin + '/poems');
     await player.locator('.poem-row').nth(1).waitFor();
     check((await player.locator('.poem-row').count()) === 2, 'account: expected 2 poems in archive');

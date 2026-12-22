@@ -93,7 +93,7 @@ const state: State = {
     signIn: { enabled: false, email: false },
     user: null,
     profile: null,
-    stats: { games: 0, poems: 0, hearted: 0 },
+    stats: null,
     guestLinked: false,
   },
   accountEmail: '',
@@ -266,12 +266,14 @@ async function loadAccount(detail = false, options: { syncFromAccount?: boolean 
   try {
     const data = await api<AccountView>('GET', detail ? '/api/account?detail=1' : '/api/account');
     const wasSignedIn = state.account.user !== null;
+    const sameUser = state.account.user?.id === data.user?.id;
     state.account = {
       status: 'ready',
       signIn: data.signIn,
       user: data.user,
       profile: data.profile,
-      stats: data.stats,
+      // Only a detailed answer carries real numbers; the other must not read as an empty history.
+      stats: detail ? data.stats : sameUser ? state.account.stats : null,
       guestLinked: data.guestLinked,
     };
     // Other open tabs hear a change of who is signed in through the storage event.

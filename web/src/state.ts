@@ -39,7 +39,8 @@ export interface State {
     signIn: SignInCapabilities;
     user: AccountUser | null;
     profile: AccountProfile | null;
-    stats: ArchiveStats;
+    /** Null until a detailed load has answered for this account. */
+    stats: ArchiveStats | null;
     guestLinked: boolean;
   };
   accountEmail: string;

@@ -1,6 +1,6 @@
 {
   "name": "linejam",
-  "version": "0.31.0",
+  "version": "0.31.1",
   "private": true,
   "type": "module",
   "description": "Pass-the-poem party game on Cloudflare Workers + Durable Objects (SQLite).",
