@@ -62,6 +62,7 @@ const PAGES = [
   /^\/join$/,
   /^\/room\/[^/]+$/,
   /^\/poems$/,
+  /^\/poems\/[^/]+$/,
   /^\/poem\/[^/]+$/,
   /^\/recap\/[^/]+$/,
   /^\/account$/,
@@ -462,6 +463,10 @@ async function page(request: Request, env: Env, url: URL): Promise<Response> {
       ? shell(404)
       : new Response('Not found', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   }
+
+  // People also type the plural: send them to the poem, share token intact.
+  const plural = /^\/poems(\/[^/]+)$/.exec(url.pathname);
+  if (plural) return Response.redirect(`${url.origin}/poem${plural[1]}${url.search}`, 301);
 
   // A page reached through a share link gets the same access decision as the
   // poem: an inactive link is a not-found page, decided before any HTML leaves.

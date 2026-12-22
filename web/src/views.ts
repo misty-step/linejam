@@ -289,7 +289,7 @@ function writing(state: State, room: RoomView): string {
     right = `<section class="compose${nudge(state, 'compose')}" aria-label="Your line" data-key="compose-${game.id}-${round}">
       <form data-form="line" novalidate>
         <div class="compose-head">
-          <label class="label" for="line-input">Write ${assignment.words} ${assignment.words === 1 ? 'word' : 'words'}</label>
+          <label class="label" for="line-input">Write <span class="mono">${assignment.words}</span> ${assignment.words === 1 ? 'word' : 'words'}</label>
           ${wordMarks(assignment.words, state.tally)}<span class="tally${over ? ' is-over' : ''}" id="tally" aria-label="${state.tally} of ${assignment.words} words"><span class="tally-now" data-key="t${state.tally}">${state.tally}</span>/${assignment.words}</span>
         </div>
         <textarea id="line-input" class="line-input" name="line" rows="2" placeholder="${round === 0 ? 'One word…' : round === 8 ? 'The last word…' : 'Your line…'}" maxlength="600" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" data-input="line" aria-describedby="tally line-error" aria-invalid="${Boolean(problem)}">${esc(state.draft)}</textarea>

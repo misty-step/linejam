@@ -1,4 +1,5 @@
 import { reset, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test';
+import { exports } from 'cloudflare:workers';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ArchiveEntry, FavoriteEntry, PoemView, RecapView, ShareAttempt } from '../../shared/types.ts';
 import { PRIVATE_RETENTION_MS, PROTECTION_GRACE_MS, SHARE_PENDING_MS, type ArchiveDO } from '../../src/archive.ts';
@@ -543,4 +544,11 @@ describe('[L1-5.4] legacy data is imported, never invented or reset', () => {
     expect((await call('DELETE', '/api/poems/legacypoem1/share', { token: player.token })).status).toBe(200);
     expect((await call('GET', '/api/poems/legacypoem1?share=legacy-slug-abc123')).status).toBe(404);
   });
+});
+
+it('sends the plural poem address to the poem, share token intact', async () => {
+  const worker = (exports as unknown as { default: { fetch(request: Request): Promise<Response> } }).default;
+  const reply = await worker.fetch(new Request('https://linejam.test/poems/p_1?share=abc', { redirect: 'manual' }));
+  expect(reply.status).toBe(301);
+  expect(reply.headers.get('location')).toBe('https://linejam.test/poem/p_1?share=abc');
 });
