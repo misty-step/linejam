@@ -40,7 +40,7 @@ importers:
         version: 1.4.0
       parlor:
         specifier: github:misty-step/parlor#master
-        version: https://codeload.github.com/misty-step/parlor/tar.gz/10835fdb9fba3c9fb6da09a44bc8fb4eb041f5dd
+        version: https://codeload.github.com/misty-step/parlor/tar.gz/f930de9cbfe072620939debfdfd79ad211f677ce
       playwright:
         specifier: ^1.65.1
         version: 1.65.1
@@ -1354,9 +1354,9 @@ packages:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
 
-  parlor@https://codeload.github.com/misty-step/parlor/tar.gz/10835fdb9fba3c9fb6da09a44bc8fb4eb041f5dd:
-    resolution: {gitHosted: true, integrity: sha512-jr2KPPfUA09zEVpbIGbXCr2b/9xhSMiN1HQhGCi/KlTPwfCFOrzsy3g51wamVUIHLcnn7JA8kFSkBhALuqKDtg==, tarball: https://codeload.github.com/misty-step/parlor/tar.gz/10835fdb9fba3c9fb6da09a44bc8fb4eb041f5dd}
-    version: 1.5.0
+  parlor@https://codeload.github.com/misty-step/parlor/tar.gz/f930de9cbfe072620939debfdfd79ad211f677ce:
+    resolution: {gitHosted: true, integrity: sha512-QPUtmlM0wYEom7+EuJg3CoRddK2/23raY4iH0pq+Eo86ptgAa5dEIU5SkmYncyqVvWw6I7BOl9PeTYYziKpmkg==, tarball: https://codeload.github.com/misty-step/parlor/tar.gz/f930de9cbfe072620939debfdfd79ad211f677ce}
+    version: 1.5.1
     engines: {node: '>=22.12.0', pnpm: '>=11.0.0'}
 
   path-to-regexp@6.3.0:
@@ -2584,7 +2584,7 @@ snapshots:
 
   obug@3.0.0: {}
 
-  parlor@https://codeload.github.com/misty-step/parlor/tar.gz/10835fdb9fba3c9fb6da09a44bc8fb4eb041f5dd:
+  parlor@https://codeload.github.com/misty-step/parlor/tar.gz/f930de9cbfe072620939debfdfd79ad211f677ce:
     dependencies:
       effect: 3.22.1
 
