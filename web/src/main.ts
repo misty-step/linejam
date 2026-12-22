@@ -274,6 +274,8 @@ async function loadAccount(detail = false, options: { syncFromAccount?: boolean 
       stats: data.stats,
       guestLinked: data.guestLinked,
     };
+    // Other open tabs hear a change of who is signed in through the storage event.
+    write(localStorage, ACCOUNT_KEY, data.user?.id ?? null);
     if (data.user) {
       if (data.guestId && state.guest.status !== 'ready') {
         state.guest = { status: 'ready', guestId: data.guestId };
@@ -312,6 +314,26 @@ async function loadAccount(detail = false, options: { syncFromAccount?: boolean 
     return null;
   }
 }
+
+const ACCOUNT_KEY = 'linejam:account';
+
+/** Another tab signed in or out: drop what belonged to the old identity, then ask again. */
+async function followAccount(userId: string | null): Promise<void> {
+  if (userId === (state.account.user?.id ?? null)) return;
+  state.account = { ...state.account, status: 'checking', user: null, profile: null };
+  state.archive = { status: 'loading', entries: [] };
+  state.page = { status: 'loading' };
+  render();
+  await loadAccount(false);
+  // A live room belongs to the guest seat, so it keeps its connection.
+  const { name } = state.route;
+  if (name === 'poems' || name === 'poem' || name === 'recap' || name === 'account') await enter();
+  else render();
+}
+
+addEventListener('storage', (event) => {
+  if (event.key === ACCOUNT_KEY) void followAccount(event.newValue);
+});
 
 async function enterAccount(): Promise<void> {
   const params = new URL(location.href).searchParams;

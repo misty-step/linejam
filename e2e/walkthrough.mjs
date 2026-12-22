@@ -2167,10 +2167,20 @@ async function accountScenario(browser, rawOrigin) {
     );
     report.steps.push('saved profile and verified archive + heart continuity');
 
-    // 4. Sign out -> zero poem leak on this browser.
+    // 4. Sign out -> zero poem leak on this browser, including tabs already open.
+    const poemTab = await playerContext.newPage();
+    await poemTab.goto(origin + '/poems');
+    await poemTab.locator('.poem-row').nth(1).waitFor();
+    await poemTab.locator('.poem-row-link').first().click();
+    await poemTab.waitForURL(/\/poem\//);
+    const accountTab = await playerContext.newPage();
+    await accountTab.goto(origin + '/account');
+    await accountTab.locator('.account-stats').waitFor();
     await player.goto(origin + '/account');
     await player.getByRole('button', { name: 'Sign out' }).click();
     await player.getByRole('button', { name: 'Sign in with passkey' }).waitFor();
+    await poemTab.getByText('Poem not found').waitFor({ timeout: 5_000 });
+    await accountTab.getByRole('button', { name: 'Sign in with passkey' }).waitFor({ timeout: 5_000 });
     await player.goto(origin + '/poems');
     await player.getByText(/No poems/i).waitFor();
     check((await player.locator('.poem-row').count()) === 0, 'account: signed-out browser still saw account poems');
@@ -2181,6 +2191,9 @@ async function accountScenario(browser, rawOrigin) {
     await player.getByRole('button', { name: 'Sign in with passkey' }).click();
     await player.getByText('Signed in with passkey').waitFor();
     check((await player.locator('#account-pen-name').inputValue()) === 'Sylvia', 'account: saved pen name lost');
+    // A tab that was waiting signed out (as one waiting on an emailed link is) catches up by itself.
+    await accountTab.locator('.account-stats').waitFor({ timeout: 5_000 });
+    report.steps.push('other open tabs followed sign-out and sign-in without a reload');
     await player.goto(origin + '/poems');
     await player.locator('.poem-row').nth(1).waitFor();
     report.steps.push('signed back in with passkey; profile and archive restored');
