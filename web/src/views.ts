@@ -61,7 +61,7 @@ function topbar(state: State): string {
     ${room ? `<span class="code-badge" aria-label="Room code ${esc(room.code)}">${esc(room.code)}</span>` : ''}
     <div class="topbar-actions">
       ${!room ? `<a class="quick" href="/poems" data-link>${icons.book}Your poems</a>${home ? '' : `<button class="quick" data-action="help">${icons.help}How to play</button>`}${accountLink}` : ''}
-      <button class="icon-btn theme-btn" data-action="theme" aria-label="Theme: ${THEME_NAME[state.theme]}" title="Theme: ${THEME_NAME[state.theme]}">${THEME_ICON[state.theme]}<span class="theme-name" data-key="${state.theme}">${THEME_NAME[state.theme]}</span></button>
+      <button class="icon-btn theme-btn" data-action="theme" aria-label="Theme: ${THEME_NAME[state.theme]}" title="Theme: ${THEME_NAME[state.theme]}"><span class="theme-icon" data-key="${state.theme}">${THEME_ICON[state.theme]}</span></button>
       <button class="icon-btn" data-action="sound" aria-pressed="${state.muted}" aria-label="${state.muted ? 'Enable sound' : 'Mute sound'}" title="${state.muted ? 'Sound off' : 'Sound on'}">${state.muted ? icons.soundOff : icons.soundOn}</button>
       <div class="menu-wrap">
         <button class="icon-btn" id="menu-button" data-action="menu" aria-haspopup="menu" aria-expanded="${state.menuOpen}" aria-label="Room options" title="Room options">${icons.menu}</button>

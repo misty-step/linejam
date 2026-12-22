@@ -98,8 +98,9 @@
 
 ## [D1-6] Motion and sound
 
-- **[D1-6.5]** The theme key names its current mode (System, Light or Dark)
-  under its icon.
+- **[D1-6.5]** The theme key is icon only, like its sound and menu neighbours.
+  Its accessible name and tooltip state the current mode (System, Light or
+  Dark). Each press stamps the new icon in on a brief gold key.
 - **[D1-6.6]** A visitor on a shared poem or recap sees a title, one line on
   how Linejam works and Play Linejam before the verse.
 - **[D1-6.1]** The pixel heart tracks a rightward flick and springs back on release

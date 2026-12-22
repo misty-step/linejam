@@ -2900,13 +2900,26 @@ html:has(.cinema[open]) {
 .compose .pass:disabled .pass-arrow {
   opacity: 0.35;
 }
-.theme-btn {
-  display: inline-flex;
-  flex-direction: column;
-  gap: 2px;
+.theme-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-control);
 }
-.theme-name {
-  font: 500 0.6875rem/1 var(--font-mono);
+/* A new mode stamps in on a gold key that holds, then fades, so the press reads
+   even when the page colors stay the same (System to Light on a light device). */
+.theme-btn.is-turned .theme-icon {
+  transition:
+    background-color var(--screen) var(--ease-out) var(--screen),
+    color var(--screen) var(--ease-out) var(--screen);
+  @starting-style {
+    background-color: var(--gold);
+    color: var(--b-edge);
+  }
+}
+.theme-btn.is-turned .glyph {
+  animation: stamp var(--screen) var(--ease-out);
 }
 
 .invitation {

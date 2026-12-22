@@ -1527,8 +1527,23 @@ async function runConfig(browser, origin, viewportName, modeName) {
 
     // ── Top bar: persistent Light / Dark / System, room options, focus handling ──
     if (modeName !== 'reduced') {
-      await host.locator('[data-action="theme"]').click(); // System → Light
-      await host.locator('[data-action="theme"]').click(); // Light → Dark
+      const themeKey = host.locator('[data-action="theme"]');
+      const themeIcons = new Set();
+      for (const mode of ['System', 'Light', 'Dark']) {
+        if (mode !== 'System') await themeKey.click();
+        const key = await themeKey.evaluate((el) => ({
+          name: el.getAttribute('aria-label'),
+          title: el.title,
+          text: el.textContent.trim(),
+          icon: el.querySelector('svg').innerHTML,
+        }));
+        check(
+          key.name === `Theme: ${mode}` && key.title === key.name && key.text === '',
+          `${config}: the theme key should be icon only and named for ${mode}: ${JSON.stringify(key)}`
+        );
+        themeIcons.add(key.icon);
+      }
+      check(themeIcons.size === 3, `${config}: the theme key does not show a different icon for each mode`);
       check(
         (await host.evaluate(() => document.documentElement.dataset.theme)) === 'dark',
         `${config}: theme toggle did not reach Dark`

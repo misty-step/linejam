@@ -702,12 +702,13 @@ function currentPrint() {
 const THEMES: Theme[] = ['system', 'light', 'dark'];
 
 const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
-  theme() {
+  theme(el) {
     state.theme = THEMES[(THEMES.indexOf(state.theme) + 1) % THEMES.length]!;
     if (state.theme === 'system') delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = state.theme;
     write(localStorage, 'linejam:theme', state.theme === 'system' ? null : state.theme);
     render();
+    el.classList.add('is-turned');
   },
   sound() {
     state.muted = !state.muted;
