@@ -43,6 +43,10 @@ export function countWords(text: string): number {
   return text.trim().split(/\s+/).filter(Boolean).length;
 }
 
+export function wordCountMessage(target: number): string {
+  return `Use ${target} ${target === 1 ? 'word' : 'words'}`;
+}
+
 /** Typed codes are uppercased and stripped of separators. */
 export function normalizeCode(input: string): string {
   return input.toUpperCase().replace(/[^0-9A-Z]/g, '');
@@ -70,7 +74,7 @@ export function checkLine(text: string, round: number): LineProblem | null {
   if (countWords(normalized) !== target) {
     return {
       code: 'wrong_word_count',
-      message: `Use ${target} ${target === 1 ? 'word' : 'words'}`,
+      message: wordCountMessage(target),
     };
   }
   return null;

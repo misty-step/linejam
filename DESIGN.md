@@ -65,6 +65,8 @@
 - **[D1-4.1]** Pair Pixelify Sans headings and actions with Manaburn's
   Instrument Serif for poems, IBM Plex Sans for names and instructions
   and IBM Plex Mono for codes. Self-host WOFF2 files with OFL licenses.
+  Every room code, word-count strip and numeric count uses the mono face;
+  Pixelify Sans digits are easy to misread aloud.
 - **[D1-4.2]** Use tactile key travel, stepped shadows and inset panels.
 - **[D1-4.3]** Phones get one column. Wrap names and verse at 320px.
   Keep inputs at least 16px and interactive targets at least 44px square.
@@ -81,6 +83,10 @@
   writer can try Dawn, Dusk and Midnight inks. Keep every verse and byline
   in the print even if that requires a longer sheet.
 
+- **[D1-4.8]** On a phone, while the composer has focus and the viewport is
+  short or touch-driven, hide the landscape so the line and Pass it on stay
+  above the keyboard.
+
 ## [D1-5] Copy
 
 - **[D1-5.1]** Identify the poetry game and its player count on the cover.
@@ -91,6 +97,10 @@
 
 ## [D1-6] Motion and sound
 
+- **[D1-6.5]** The theme key names its current mode (System, Light or Dark)
+  under its icon.
+- **[D1-6.6]** A visitor on a shared poem or recap sees a title, one line on
+  how Linejam works and Play Linejam before the verse.
 - **[D1-6.1]** The pixel heart tracks a rightward flick and springs back on release
   below the threshold. Celebrate only a confirmed pass. The rhythm of
   nine rounds grows to five words and falls to one. Use a

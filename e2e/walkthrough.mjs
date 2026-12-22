@@ -841,8 +841,10 @@ async function runConfig(browser, origin, viewportName, modeName) {
           await host.locator('#tally').evaluate((el) => el.classList.contains('is-over')),
           `${config}: over-count tally is not marked`
         );
-        await host.locator('[data-form="line"] button[type="submit"]').click();
+        // Said as the writer types, with the pass key closed; Enter cannot force it.
         await host.locator('#line-error:has-text("Use 2 words")').waitFor();
+        check(await host.locator('[data-pass]').isDisabled(), `${config}: over-count left Pass it on enabled`);
+        await host.locator('#line-input').press('Enter');
         check(
           (await host.locator('#line-input').inputValue()) === 'drift far upstream',
           `${config}: rejection lost the draft`
@@ -869,7 +871,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
           `${config}: draft did not survive refresh`
         );
         await host.locator('#line-input').fill('');
-        step('round 2: over-count refused with "Use 2 words" (client and server); draft survived refresh');
+        step('round 2: over-count warned with "Use 2 words" and refused (client and server); draft survived refresh');
       }
 
       // Host tucks first, then waits calmly.

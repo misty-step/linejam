@@ -1,5 +1,5 @@
 import { valley, wordmark } from './valley.ts';
-import { EMBLEMS, ROUNDS, ROUND_WORDS, emblemName } from '../../shared/rules.ts';
+import { EMBLEMS, ROUNDS, ROUND_WORDS, emblemName, wordCountMessage } from '../../shared/rules.ts';
 import type { CirclePoemView, PoemLine, PoemView, RecapView, RoomView } from '../../shared/types.ts';
 import { emblem, icons, mark } from './icons.ts';
 import { esc } from './morph.ts';
@@ -61,7 +61,7 @@ function topbar(state: State): string {
     ${room ? `<span class="code-badge" aria-label="Room code ${esc(room.code)}">${esc(room.code)}</span>` : ''}
     <div class="topbar-actions">
       ${!room ? `<a class="quick" href="/poems" data-link>${icons.book}Your poems</a>${home ? '' : `<button class="quick" data-action="help">${icons.help}How to play</button>`}${accountLink}` : ''}
-      <button class="icon-btn" data-action="theme" aria-label="Theme: ${THEME_NAME[state.theme]}" title="Theme: ${THEME_NAME[state.theme]}">${THEME_ICON[state.theme]}</button>
+      <button class="icon-btn theme-btn" data-action="theme" aria-label="Theme: ${THEME_NAME[state.theme]}" title="Theme: ${THEME_NAME[state.theme]}">${THEME_ICON[state.theme]}<span class="theme-name" data-key="${state.theme}">${THEME_NAME[state.theme]}</span></button>
       <button class="icon-btn" data-action="sound" aria-pressed="${state.muted}" aria-label="${state.muted ? 'Enable sound' : 'Mute sound'}" title="${state.muted ? 'Sound off' : 'Sound on'}">${state.muted ? icons.soundOff : icons.soundOn}</button>
       <div class="menu-wrap">
         <button class="icon-btn" id="menu-button" data-action="menu" aria-haspopup="menu" aria-expanded="${state.menuOpen}" aria-label="Room options" title="Room options">${icons.menu}</button>
@@ -129,7 +129,7 @@ function landing(state: State): string {
       <section class="b-world" aria-label="Linejam">
         ${valley('home')}
         <div class="b-intro"><h1>${wordmark()}</h1>
-          <p>${code ? 'Join room ' + esc(code) : 'A poetry game for 2–8 friends'}</p>
+          <p>${code ? `Join room <span class="mono">${esc(code)}</span>` : 'A poetry game for <span class="mono">2–8</span> friends'}</p>
         </div>
       </section>
       <section class="b-deck" aria-label="Rooms">
@@ -256,7 +256,7 @@ function threadCard(state: State, room: RoomView, recap = false) {
     })
     .join('');
   return recap
-    ? `<section class="guesses"><h2 class="title">Guess the <em>threads.</em></h2><p class="note">Guess aloud, then turn over a name.</p>${entries}</section>`
+    ? `<section class="guesses"><h2 class="title">Guess the <em>threads.</em></h2><p class="note">Only on your screen. Guess aloud, then turn over a name.</p>${entries}</section>`
     : entries;
 }
 
@@ -284,6 +284,7 @@ function writing(state: State, room: RoomView): string {
     </section>`;
   } else {
     const over = state.tally > assignment.words;
+    const problem = over ? wordCountMessage(assignment.words) : state.lineError;
     const tucking = Boolean(state.busy[lineBusyKey(game.id, assignment.lineIndex)]);
     right = `<section class="compose${nudge(state, 'compose')}" aria-label="Your line" data-key="compose-${game.id}-${round}">
       <form data-form="line" novalidate>
@@ -291,10 +292,10 @@ function writing(state: State, room: RoomView): string {
           <label class="label" for="line-input">Write ${assignment.words} ${assignment.words === 1 ? 'word' : 'words'}</label>
           ${wordMarks(assignment.words, state.tally)}<span class="tally${over ? ' is-over' : ''}" id="tally" aria-label="${state.tally} of ${assignment.words} words"><span class="tally-now" data-key="t${state.tally}">${state.tally}</span>/${assignment.words}</span>
         </div>
-        <textarea id="line-input" class="line-input" name="line" rows="2" placeholder="${round === 0 ? 'One word…' : round === 8 ? 'The last word…' : 'Your line…'}" maxlength="600" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" data-input="line" aria-describedby="tally line-error" aria-invalid="${Boolean(state.lineError)}">${esc(state.draft)}</textarea>
-        <p class="field-error" id="line-error" role="alert">${esc(state.lineError ?? '')}</p>
+        <textarea id="line-input" class="line-input" name="line" rows="2" placeholder="${round === 0 ? 'One word…' : round === 8 ? 'The last word…' : 'Your line…'}" maxlength="600" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" data-input="line" aria-describedby="tally line-error" aria-invalid="${Boolean(problem)}">${esc(state.draft)}</textarea>
+        <p class="field-error" id="line-error" role="alert">${esc(problem ?? '')}</p>
         <div class="compose-foot">${threadCard(state, room)}
-          <button class="btn btn-primary pass${state.tally === assignment.words ? ' is-ready' : ''}" data-pass type="submit" ${tucking ? 'disabled' : ''}><span class="pass-arrow" aria-hidden="true">${mark()}</span><span>${tucking ? 'Passing…' : 'Pass it on'}</span></button>
+          <button class="btn btn-primary pass${state.tally === assignment.words ? ' is-ready' : ''}" data-pass type="submit" ${tucking || over ? 'disabled' : ''}><span class="pass-arrow" aria-hidden="true">${mark()}</span><span>${tucking ? 'Passing…' : 'Pass it on'}</span></button>
           <p class="hint">Tap or flick right</p>
         </div>
       </form>
@@ -686,7 +687,17 @@ function readingPage(state: State, name: 'poem' | 'recap'): string {
   }
 }
 
+// A shared link is often a stranger's first look at Linejam: say what it is and offer a game.
+function invitation(title: string): string {
+  return `<header class="invitation">
+    <h1 class="title">${title}</h1>
+    <p>Friends write it one line at a time, each seeing only the line before.</p>
+    <a class="btn btn-primary" href="/" data-link>Play Linejam →</a>
+  </header>`;
+}
+
 function poemPage(state: State, view: PoemView): string {
+  const visiting = !view.participant || (state.route.name === 'poem' && state.route.share !== null);
   const canHeart = state.guest.status === 'ready' || state.account.user !== null;
   // [L1-3.11] No available action, no footer: a signed-out reader sees the poem and bylines only.
   const actions =
@@ -703,6 +714,7 @@ function poemPage(state: State, view: PoemView): string {
       </div>`
       : '';
   return `<main class="screen poem-page" data-key="poem-page"><div class="column">
+    ${visiting ? invitation('A Linejam poem') : ''}
     <article class="sheet poem-sheet" aria-label="Poem">
       ${valley('listen')}${poemBody(view.lines)}
       ${actions}
@@ -712,8 +724,8 @@ function poemPage(state: State, view: PoemView): string {
 
 function recapPage(view: RecapView): string {
   return `<main class="screen recap-page" data-key="recap-page"><div class="column">
-    <h1 class="title">${esc(view.writers.join(', '))}</h1>
-    <p class="note">${day.format(view.completedAt)}</p>
+    ${invitation('Linejam poems')}
+    <p class="note">${esc(view.writers.join(', '))} · ${day.format(view.completedAt)}</p>
     ${view.poems.map((p) => `<article class="sheet poem-sheet" aria-label="Poem ${p.ord + 1}">${poemBody(p.lines)}</article>`).join('')}
   </div></main>`;
 }

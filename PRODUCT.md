@@ -148,6 +148,7 @@ Playing never depends on that capability.
 
 - **[L1-3.1]** The composer shows round progress (`n of 9`), the exact target word
   count, a live word count, and the preceding line when one exists (`[L1-1.3]`).
+  Going over the target shows `Use N words` at once and disables the pass.
 - **[L1-3.2]** Submitting gives immediate pending feedback, then an acknowledgement
   only after the server accepts the line. Rejections and uncertain submits show
   recovery without losing the draft.

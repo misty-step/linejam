@@ -28,7 +28,7 @@ importers:
         version: 5.20261127.1
       '@misty-step/manaburn':
         specifier: github:misty-step/manaburn#master
-        version: https://codeload.github.com/misty-step/manaburn/tar.gz/cd3a15a0ac2e86f44dc0ca617cfa3183473309ee
+        version: https://codeload.github.com/misty-step/manaburn/tar.gz/6198625bb266ecc9fbc518eeb8a2eae11446c1b5
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
@@ -40,7 +40,7 @@ importers:
         version: 1.4.0
       parlor:
         specifier: github:misty-step/parlor#master
-        version: https://codeload.github.com/misty-step/parlor/tar.gz/51bbe4201e70d61d9e1a85bdb8d79275629db556
+        version: https://codeload.github.com/misty-step/parlor/tar.gz/10835fdb9fba3c9fb6da09a44bc8fb4eb041f5dd
       playwright:
         specifier: ^1.65.1
         version: 1.65.1
@@ -617,8 +617,8 @@ packages:
   '@levischuck/tiny-cbor@0.2.13':
     resolution: {integrity: sha512-cGi6gJbe8/gC11KLNeBSUlq6jyuPTO4xQWka+8xn3m3JROdW062nu/x156z/7N4TnhMMBKSNOOpNw7++prLr5Q==}
 
-  '@misty-step/manaburn@https://codeload.github.com/misty-step/manaburn/tar.gz/cd3a15a0ac2e86f44dc0ca617cfa3183473309ee':
-    resolution: {gitHosted: true, integrity: sha512-UwJ0+poqpoHymGjuqcfl6JFMH0nEPQAGsEQDNahfkv3hzZ+OBAlorOB7FcLnrzFU3OlubBy7aQhMS7vOtMy7mg==, tarball: https://codeload.github.com/misty-step/manaburn/tar.gz/cd3a15a0ac2e86f44dc0ca617cfa3183473309ee}
+  '@misty-step/manaburn@https://codeload.github.com/misty-step/manaburn/tar.gz/6198625bb266ecc9fbc518eeb8a2eae11446c1b5':
+    resolution: {gitHosted: true, integrity: sha512-dBsN61oQGrsl4twwtcQavS4utEllJsptTEq2q7XQIe8NZZVKoMYzrDt5Hf+lrg7aTH4MouIDC7RtC3OcxzGuPA==, tarball: https://codeload.github.com/misty-step/manaburn/tar.gz/6198625bb266ecc9fbc518eeb8a2eae11446c1b5}
     version: 2.0.1
     hasBin: true
 
@@ -1354,8 +1354,8 @@ packages:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
 
-  parlor@https://codeload.github.com/misty-step/parlor/tar.gz/51bbe4201e70d61d9e1a85bdb8d79275629db556:
-    resolution: {gitHosted: true, integrity: sha512-IdeZrGxA9biphDBcWKFfSAiPwPLwWMmpirtk7ySolO8dgATlvgKAkUtGHLYXnj35+m8DkNHhpg4lcEsz37n9GA==, tarball: https://codeload.github.com/misty-step/parlor/tar.gz/51bbe4201e70d61d9e1a85bdb8d79275629db556}
+  parlor@https://codeload.github.com/misty-step/parlor/tar.gz/10835fdb9fba3c9fb6da09a44bc8fb4eb041f5dd:
+    resolution: {gitHosted: true, integrity: sha512-jr2KPPfUA09zEVpbIGbXCr2b/9xhSMiN1HQhGCi/KlTPwfCFOrzsy3g51wamVUIHLcnn7JA8kFSkBhALuqKDtg==, tarball: https://codeload.github.com/misty-step/parlor/tar.gz/10835fdb9fba3c9fb6da09a44bc8fb4eb041f5dd}
     version: 1.5.0
     engines: {node: '>=22.12.0', pnpm: '>=11.0.0'}
 
@@ -1976,7 +1976,7 @@ snapshots:
 
   '@levischuck/tiny-cbor@0.2.13': {}
 
-  '@misty-step/manaburn@https://codeload.github.com/misty-step/manaburn/tar.gz/cd3a15a0ac2e86f44dc0ca617cfa3183473309ee': {}
+  '@misty-step/manaburn@https://codeload.github.com/misty-step/manaburn/tar.gz/6198625bb266ecc9fbc518eeb8a2eae11446c1b5': {}
 
   '@noble/ciphers@2.5.0': {}
 
@@ -2584,7 +2584,7 @@ snapshots:
 
   obug@3.0.0: {}
 
-  parlor@https://codeload.github.com/misty-step/parlor/tar.gz/51bbe4201e70d61d9e1a85bdb8d79275629db556:
+  parlor@https://codeload.github.com/misty-step/parlor/tar.gz/10835fdb9fba3c9fb6da09a44bc8fb4eb041f5dd:
     dependencies:
       effect: 3.22.1
 

@@ -437,7 +437,8 @@ label {
   font-weight: 500;
   line-height: 1.1;
   letter-spacing: 0.18em;
-  font-family: var(--font-display);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .code-hint {
@@ -1569,6 +1570,7 @@ em,
   background: var(--b-key);
   color: var(--ink);
 }
+a.btn-primary,
 .btn-primary:not(.pass, .btn-quiet):enabled,
 .btn.pass.is-ready:enabled {
   background: var(--gold);
@@ -1950,6 +1952,13 @@ em,
   background: var(--b-0);
   width: 100%;
 }
+.b-closeup svg {
+  display: block;
+}
+/* A waiting card with no line under the art ends where the art ends. */
+.b-monitor:has(> .b-closeup:last-child) {
+  align-self: center;
+}
 .b-rail {
   display: flex;
   align-items: center;
@@ -1960,7 +1969,7 @@ em,
 }
 .b-rail .round {
   color: inherit;
-  font-size: 17px;
+  font: 600 16px/1 var(--font-mono);
   white-space: nowrap;
 }
 .cadence {
@@ -1972,7 +1981,7 @@ em,
 .cadence-step {
   border-radius: var(--radius-tag);
   padding: 4px 0;
-  font: 600 16px/1 var(--font-display);
+  font: 600 16px/1 var(--font-mono);
   color: var(--finish-count);
   background: var(--finish-rail);
   text-align: center;
@@ -2762,7 +2771,7 @@ html:has(.cinema[open]) {
 .account-stats dd {
   margin: 0;
   color: var(--ink);
-  font: 600 1.5rem/1.2 var(--font-sans);
+  font: 500 1.5rem/1.2 var(--font-mono);
 }
 
 .account-subhead {
@@ -2879,4 +2888,62 @@ html:has(.cinema[open]) {
   color: var(--ink-muted);
   font-size: 0.875rem;
   margin-top: 24px;
+}
+
+/* Over the word count the pass key goes flat and grey until the line fits. */
+.compose:has([aria-invalid='true']) .compose-foot .pass:disabled {
+  background: transparent;
+  border: 2px dashed var(--hairline-strong);
+  box-shadow: 0 0 var(--b-edge);
+  color: var(--ink-muted);
+}
+.compose .pass:disabled .pass-arrow {
+  opacity: 0.35;
+}
+.theme-btn {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.theme-name {
+  font: 500 0.6875rem/1 var(--font-mono);
+}
+
+.invitation {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  text-wrap: balance;
+  margin-bottom: 24px;
+}
+
+/* Typing on a phone: the art steps aside so the line and its key stay above the
+   keyboard. Short viewports cover keyboards that resize the page; coarse
+   pointers cover those that only lay over it. */
+@media (max-width: 859px) and (max-height: 600px), (max-width: 859px) and (pointer: coarse) {
+  .b-write:has(.compose:focus-within) {
+    padding-top: 8px;
+  }
+  .b-write:has(.compose:focus-within) .b-closeup {
+    display: none;
+  }
+  .b-write:has(.compose:focus-within) .b-unit {
+    padding: 10px;
+    gap: 10px;
+  }
+  .b-write:has(.compose:focus-within) :is(.previous, .opening) {
+    min-height: 0;
+    padding: 8px 12px;
+    gap: 2px;
+  }
+  .b-write:has(.compose:focus-within) .previous-line {
+    font-size: 26px;
+  }
+  .b-write:has(.compose:focus-within) .compose form {
+    gap: 8px;
+  }
+  .b-write:has(.compose:focus-within) .line-input {
+    min-height: 80px;
+  }
 }

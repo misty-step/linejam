@@ -1138,6 +1138,13 @@ document.addEventListener('click', (event) => {
   if (state.menuOpen && !(event.target as HTMLElement).closest('.menu-wrap')) closeMenu(false);
 });
 
+// Tapping a composer key must not blur the line first: that would drop the phone
+// keyboard and restore the art, moving the key before the tap lands.
+root.addEventListener('pointerdown', (event) => {
+  const key = (event.target as HTMLElement).closest('.compose button');
+  if (key && document.activeElement?.id === 'line-input') event.preventDefault();
+});
+
 root.addEventListener('submit', (event) => {
   event.preventDefault();
   const form = (event.target as HTMLElement).dataset.form;
