@@ -98,9 +98,9 @@ ${Object.entries(tokens.finishes)
   --glimmer: ${tokens.motion.glimmer};
   --float: ${tokens.motion.float};
   --font-serif: ${tokens.typography.serif};
-  --font-sans: ${tokens.typography.sans};
+  --font-sans: 'Linejam Digits', ${tokens.typography.sans};
   --font-mono: ${tokens.typography.mono};
-  --font-display: ${tokens.typography.display};
+  --font-display: 'Linejam Digits', ${tokens.typography.display};
   --radius-sheet: ${tokens.radii.sheet};
   --radius-control: ${tokens.radii.control};
   --radius-tag: ${tokens.radii.tag};
@@ -207,6 +207,14 @@ await writeFile(
   font-display: swap;
   font-style: normal;
   font-weight: 600;
+}
+/* Digits only: every count in the interface is mono, wherever its words sit. */
+@font-face {
+  font-family: 'Linejam Digits';
+  src: url('/fonts/ibm-plex-mono-latin-500-normal.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 100 900;
+  unicode-range: U+0030-0039;
 }
 `
 );

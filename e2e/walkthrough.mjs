@@ -173,7 +173,11 @@ async function audit(page, name, viewportName, ledger) {
         el.childNodes.length &&
         [...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim())
       ) {
-        families.add(getComputedStyle(el).fontFamily.split(',')[0].trim().replace(/["']/g, ''));
+        // 'Linejam Digits' is IBM Plex Mono narrowed to 0-9; judge the face behind it.
+        const stack = getComputedStyle(el)
+          .fontFamily.split(',')
+          .map((f) => f.trim().replace(/["']/g, ''));
+        families.add(stack.find((f) => f !== 'Linejam Digits'));
       }
     }
     const unnamed = [...document.querySelectorAll('button, a[href]')]

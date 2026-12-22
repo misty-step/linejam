@@ -66,7 +66,8 @@
   Instrument Serif for poems, IBM Plex Sans for names and instructions
   and IBM Plex Mono for codes. Self-host WOFF2 files with OFL licenses.
   Every room code, word-count strip and numeric count uses the mono face;
-  Pixelify Sans digits are easy to misread aloud.
+  Pixelify Sans digits are easy to misread aloud. A digits-only face at the
+  front of the sans and display stacks covers counts inside sentences.
 - **[D1-4.2]** Use tactile key travel, stepped shadows and inset panels.
 - **[D1-4.3]** Phones get one column. Wrap names and verse at 320px.
   Keep inputs at least 16px and interactive targets at least 44px square.
