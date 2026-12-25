@@ -1912,14 +1912,16 @@ async function rapidSubmitScenario(browser, origin) {
     await host.locator('#line-input').press('Enter');
     await host.locator('.tucked:has-text("Line passed")').waitFor();
 
-    // Hold back the guest's room-state reads: the round-1 submit cannot settle.
+    // Hold the submit's follow-up read, excluding background refreshes (?v=...).
+    const held = Promise.withResolvers();
     let inFlight = 0;
     await guest.route(
-      (url) => url.pathname === `/api/rooms/${code}`,
+      (url) => url.pathname === `/api/rooms/${code}` && !url.search,
       async (route) => {
         if (route.request().method() !== 'GET') return route.continue();
         report.heldReads++;
         inFlight++;
+        held.resolve();
         await release.promise;
         inFlight--;
         await route.continue().catch(() => undefined);
@@ -1930,8 +1932,10 @@ async function rapidSubmitScenario(browser, origin) {
     // The round advances over the socket while the round-1 submit is still settling.
     await guest.locator('.round[aria-label="Round 2 of 9"]').waitFor({ timeout: 3000 });
     await guest.locator('#line-input').fill('cold river');
+    // The socket can paint round 2 before Chrome has intercepted the HTTP read.
+    await Promise.race([held.promise, guest.waitForTimeout(3000)]);
     report.inFlightAtEnter = inFlight;
-    check(report.inFlightAtEnter > 0, 'rapid-submit: the round-1 submit had already settled; race not exercised');
+    check(report.inFlightAtEnter > 0, 'rapid-submit: round-1 read was not held; race not exercised');
     const enterAt = Date.now();
     const sent = guest.waitForRequest(
       (request) =>
