@@ -1,0 +1,3605 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<title>LineJam Tactile Studio — 6 Playable Directions</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  line-height: 1.4;
+  min-height: 100dvh;
+  transition: background-color 220ms ease, color 220ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:root[data-theme="light"] {
+  --st-bg: #f1efe9;
+  --st-surface: rgba(255, 255, 255, 0.82);
+  --st-surface-solid: #ffffff;
+  --st-ink: #171614;
+  --st-muted: #5d5952;
+  --st-line: rgba(23, 22, 20, 0.11);
+  --st-line-strong: rgba(23, 22, 20, 0.22);
+  --st-accent: #181715;
+  --st-accent-ink: #faf8f4;
+  --st-pill-bg: rgba(23, 22, 20, 0.06);
+  --st-shadow: 0 24px 60px rgba(23, 22, 20, 0.12), 0 4px 16px rgba(23, 22, 20, 0.06);
+  --st-bezel: #1b1a1f;
+  --st-bezel-ring: rgba(255, 255, 255, 0.22);
+}
+
+:root[data-theme="dark"] {
+  --st-bg: #0c0d12;
+  --st-surface: rgba(22, 24, 34, 0.84);
+  --st-surface-solid: #161822;
+  --st-ink: #f4f2ec;
+  --st-muted: #9b9ea9;
+  --st-line: rgba(255, 255, 255, 0.11);
+  --st-line-strong: rgba(255, 255, 255, 0.24);
+  --st-accent: #f4f2ec;
+  --st-accent-ink: #11131a;
+  --st-pill-bg: rgba(255, 255, 255, 0.08);
+  --st-shadow: 0 28px 70px rgba(0, 0, 0, 0.56), 0 4px 18px rgba(0, 0, 0, 0.35);
+  --st-bezel: #242633;
+  --st-bezel-ring: rgba(255, 255, 255, 0.16);
+}
+
+body {
+  background: var(--st-bg);
+  color: var(--st-ink);
+  overflow-x: hidden;
+}
+
+.mono {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Studio Sticky Header ── */
+.studio-bar {
+  position: sticky;
+  top: 0;
+  z-index: 90;
+  background: var(--st-surface);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border-bottom: 1px solid var(--st-line);
+  padding: 10px 14px;
+}
+
+.studio-bar-inner {
+  max-width: 1480px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.studio-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.studio-logo {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.studio-logo svg { width: 24px; height: 24px; display: block; }
+
+.studio-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.studio-sub {
+  font-size: 12px;
+  color: var(--st-muted);
+  white-space: nowrap;
+}
+
+.studio-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
+  max-width: 100%;
+  padding: 3px;
+  background: var(--st-pill-bg);
+  border-radius: 14px;
+  scrollbar-width: none;
+}
+.studio-nav::-webkit-scrollbar { display: none; }
+
+.st-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--st-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  border-radius: 11px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: transform 110ms cubic-bezier(0.22, 1.4, 0.36, 1), background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.st-btn:hover { background: var(--st-pill-bg); }
+.st-btn:active { transform: scale(0.95); }
+.st-btn:focus-visible { outline: 2px solid var(--st-ink); outline-offset: 2px; }
+.st-btn.is-active {
+  background: var(--st-accent);
+  color: var(--st-accent-ink);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.16);
+}
+
+.studio-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.st-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--st-pill-bg);
+  border-radius: 14px;
+}
+
+.st-sound {
+  border: 1px solid var(--st-line-strong);
+  background: var(--st-surface-solid);
+}
+.st-sound.is-on {
+  border-color: rgba(24, 165, 102, 0.55);
+  background: rgba(24, 165, 102, 0.14);
+  color: var(--st-ink);
+}
+.st-sound-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+  background: var(--st-muted);
+  transition: background-color 160ms ease, box-shadow 160ms ease;
+}
+.st-sound.is-on .st-sound-dot {
+  background: #17c964;
+  box-shadow: 0 0 8px rgba(23, 201, 100, 0.7);
+}
+
+/* ── Studio Stage ── */
+.studio-stage {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 18px 14px 48px;
+}
+
+.studio-stage.is-all-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(390px, 1fr));
+  gap: 28px 22px;
+  align-items: start;
+  justify-items: center;
+}
+
+.studio-stage.is-single {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.way-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.way-wrap.is-phone-wrap {
+  max-width: 414px;
+}
+.way-wrap.is-desktop-wrap {
+  max-width: 1440px;
+}
+
+.way-meta {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 4px;
+}
+.way-meta-left {
+  min-width: 0;
+}
+.way-meta-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+.way-num {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  background: var(--st-pill-bg);
+  color: var(--st-muted);
+}
+.way-meta-blurb {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--st-muted);
+}
+
+.way-focus-btn {
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--st-line-strong);
+  background: var(--st-surface-solid);
+  color: var(--st-ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.way-focus-btn:hover { border-color: var(--st-ink); }
+
+/* ── Device Frame Shells ── */
+.device-frame {
+  position: relative;
+  overflow: hidden;
+  box-shadow: var(--st-shadow);
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 220ms ease;
+  isolation: isolate;
+}
+
+.device-frame.shell-phone {
+  width: 390px;
+  max-width: 100%;
+  min-height: 760px;
+  border-radius: 38px;
+  border: 7px solid var(--st-bezel);
+  box-shadow: var(--st-shadow), inset 0 0 0 1px var(--st-bezel-ring);
+}
+
+.device-frame.shell-desktop {
+  width: min(1408px, calc(100vw - 28px));
+  min-height: 740px;
+  border-radius: 22px;
+  border: 1px solid var(--st-line-strong);
+}
+
+/* Mobile screen adjustments so 390px viewport never overflows horizontally */
+@media (max-width: 440px) {
+  .studio-bar { padding: 8px 10px; }
+  .studio-sub { display: none; }
+  .studio-stage { padding: 12px 0 36px; }
+  .studio-stage.is-all-grid {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+  .way-wrap.is-phone-wrap { max-width: 100%; padding: 0; }
+  .way-meta { padding: 0 12px; }
+  .device-frame.shell-phone {
+    width: 100%;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    border-top-width: 1px;
+    border-bottom-width: 1px;
+    min-height: 720px;
+  }
+  .device-frame.shell-desktop {
+    width: 100%;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+  }
+}
+
+/* ── Shared Interactive Stage Elements inside Prototypes ── */
+.proto-root {
+  position: relative;
+  width: 100%;
+  min-height: 746px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.proto-fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 40;
+}
+
+.proto-content {
+  position: relative;
+  z-index: 5;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Guaranteed 44px touch targets & >= 16px inputs across every prototype */
+.proto-root button,
+.proto-root [role="button"] {
+  min-height: 44px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.proto-root input,
+.proto-root textarea {
+  font-size: 16px;
+  font-family: inherit;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* ── Balatro Hitstop & Impact Frame Animations ── */
+.proto-root.is-hitstop {
+  transform: scale(1.016);
+  filter: contrast(1.08) saturate(1.16);
+  transition: transform 55ms steps(1), filter 55ms steps(1);
+}
+.proto-root.is-recoil {
+  animation: lj-recoil 280ms cubic-bezier(0.22, 1.45, 0.36, 1);
+}
+@keyframes lj-recoil {
+  0% { transform: scale(0.985) translateY(2px); }
+  55% { transform: scale(1.01) translateY(-1px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+.lj-wobble {
+  animation: lj-wobble 320ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+@keyframes lj-wobble {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px) rotate(-1deg); }
+  45% { transform: translateX(6px) rotate(1deg); }
+  70% { transform: translateX(-4px); }
+}
+
+.lj-callout {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  z-index: 60;
+  pointer-events: none;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-weight: 850;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  animation: lj-callout-pop 920ms cubic-bezier(0.18, 1.35, 0.32, 1) forwards;
+}
+@keyframes lj-callout-pop {
+  0% { opacity: 0; transform: translate(-50%, -25%) scale(0.55) rotate(-6deg); }
+  18% { opacity: 1; transform: translate(-50%, -58%) scale(1.12) rotate(2deg); }
+  38% { opacity: 1; transform: translate(-50%, -64%) scale(1) rotate(0deg); }
+  100% { opacity: 0; transform: translate(-50%, -125%) scale(0.94); }
+}
+
+/* Relative-coordinate Double-Tap Liquid Glass Ripple */
+.lj-ripple {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  margin-top: -12px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 55;
+  border: 2.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 18px rgba(255, 255, 255, 0.45), inset 0 0 12px rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(4px) saturate(190%);
+  animation: lj-ripple-out 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes lj-ripple-out {
+  0% { transform: scale(0.5); opacity: 0.95; }
+  100% { transform: scale(6.2); opacity: 0; }
+}
+
+/* Honkish Crown Drop */
+.lj-crown-drop {
+  display: inline-block;
+  animation: lj-crown-drop 650ms cubic-bezier(0.22, 1.55, 0.36, 1);
+}
+@keyframes lj-crown-drop {
+  0% { transform: translateY(-28px) scale(1.5) rotate(-18deg); opacity: 0; }
+  60% { transform: translateY(3px) scale(0.92) rotate(6deg); opacity: 1; }
+  100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
+}
+
+/* Honkish Avatar Ring Fill */
+.honk-ring-progress {
+  transition: stroke-dashoffset 1150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Honkish Draining Perimeter Pill */
+.honk-drain-rect {
+  stroke-dasharray: 420;
+  stroke-dashoffset: 0;
+  animation: honk-drain 5.2s linear infinite;
+}
+@keyframes honk-drain {
+  0% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: 420; }
+}
+
+/* Pop-in for lines & chips */
+.lj-pop {
+  animation: lj-pop 280ms cubic-bezier(0.22, 1.45, 0.36, 1) both;
+}
+@keyframes lj-pop {
+  0% { transform: scale(0.76) translateY(8px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.lj-burst-line {
+  animation: lj-burst-line 420ms cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+@keyframes lj-burst-line {
+  0% { opacity: 0; transform: translateY(10px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Shared Emblem sizing */
+.emb-svg {
+  width: 28px;
+  height: 28px;
+  display: block;
+  image-rendering: pixelated;
+}
+.emb-svg-sm { width: 22px; height: 22px; display: block; image-rendering: pixelated; }
+.emb-svg-lg { width: 36px; height: 36px; display: block; image-rendering: pixelated; }
+
+/* Flick Track Helper */
+.flick-track {
+  position: relative;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.flick-knob {
+  transition: transform 240ms cubic-bezier(0.22, 1.4, 0.36, 1);
+  will-change: transform;
+}
+.flick-knob.is-dragging {
+  transition: none;
+}
+
+/* Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .proto-root.is-hitstop,
+  .proto-root.is-recoil,
+  .lj-wobble,
+  .lj-callout,
+  .lj-ripple,
+  .lj-crown-drop,
+  .lj-pop,
+  .lj-burst-line,
+  .honk-drain-rect {
+    animation: none !important;
+    transition: opacity 120ms ease !important;
+  }
+}
+
+/* ============================================================================
+   DIRECTION 1: PRISM FOIL — Balatro Liquid-Glass Deck (Holo Refractive Casino)
+   ============================================================================ */
+.d-prism {
+  --p-bg: radial-gradient(120% 90% at 18% 8%, #dbe8ff 0%, #f5e6ff 42%, #e9f7f4 100%);
+  --p-glass: rgba(255, 255, 255, 0.56);
+  --p-glass-strong: rgba(255, 255, 255, 0.78);
+  --p-ink: #14172b;
+  --p-muted: #525978;
+  --p-border: rgba(255, 255, 255, 0.85);
+  --p-shadow: 0 18px 42px rgba(45, 58, 128, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  --p-accent: #4c3df5;
+  --p-gold: #ffb800;
+  --p-gold-ink: #251700;
+  --p-chip-bg: rgba(76, 61, 245, 0.11);
+  background: var(--p-bg);
+  color: var(--p-ink);
+}
+:root[data-theme="dark"] .d-prism {
+  --p-bg: radial-gradient(120% 95% at 20% 10%, #1d1a44 0%, #0d1226 48%, #0a1c24 100%);
+  --p-glass: rgba(26, 31, 58, 0.54);
+  --p-glass-strong: rgba(33, 40, 74, 0.78);
+  --p-ink: #f4f6ff;
+  --p-muted: #a6b0d6;
+  --p-border: rgba(168, 198, 255, 0.24);
+  --p-shadow: 0 22px 48px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --p-accent: #7f8cff;
+  --p-gold: #ffd84d;
+  --p-gold-ink: #1a1200;
+  --p-chip-bg: rgba(127, 140, 255, 0.18);
+}
+
+.d-prism::before,
+.d-prism::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(48px);
+  opacity: 0.55;
+  pointer-events: none;
+  z-index: 1;
+}
+.d-prism::before {
+  width: 220px; height: 220px; top: 0; right: 0;
+  background: conic-gradient(from 40deg, #ff79c6, #7df9ff, #ffd84d, #8a7dff, #ff79c6);
+}
+.d-prism::after {
+  width: 200px; height: 200px; bottom: 32px; left: 0;
+  background: radial-gradient(circle, #5bf2d6 0%, transparent 72%);
+}
+
+.prism-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 8px;
+  gap: 8px;
+}
+.prism-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--p-glass-strong);
+  backdrop-filter: blur(18px) saturate(180%);
+  border: 1px solid var(--p-border);
+  font-size: 12px;
+  font-weight: 750;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.06);
+}
+.prism-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin: 0 16px 10px;
+  border-radius: 16px;
+  background: var(--p-glass);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--p-border);
+}
+.prism-tab {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--p-muted);
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  transition: background-color 150ms, color 150ms, transform 120ms;
+}
+.prism-tab.is-active {
+  background: var(--p-glass-strong);
+  color: var(--p-ink);
+  box-shadow: 0 4px 12px rgba(76, 61, 245, 0.14);
+}
+
+.prism-body {
+  flex: 1;
+  padding: 4px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.shell-desktop .prism-body {
+  display: grid;
+  grid-template-columns: 1.25fr 0.85fr;
+  gap: 20px;
+  padding: 12px 28px 28px;
+  align-items: start;
+}
+
+.prism-foil-card {
+  position: relative;
+  border-radius: 26px;
+  padding: 18px;
+  background: var(--p-glass);
+  backdrop-filter: blur(22px) saturate(190%);
+  -webkit-backdrop-filter: blur(22px) saturate(190%);
+  border: 1.5px solid var(--p-border);
+  box-shadow: var(--p-shadow);
+  overflow: hidden;
+  transition: transform 200ms cubic-bezier(0.22, 1.35, 0.36, 1), border-color 180ms ease;
+}
+.prism-foil-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(240px circle at var(--gx, 50%) var(--gy, 25%), rgba(255, 255, 255, 0.42), transparent 65%);
+  pointer-events: none;
+}
+.prism-foil-card.is-ready {
+  border-color: var(--p-gold);
+  box-shadow: var(--p-shadow), 0 0 0 3px rgba(255, 200, 0, 0.25), 0 14px 36px rgba(255, 184, 0, 0.22);
+}
+
+.prism-prev-quote {
+  margin: 8px 0 12px;
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+.prism-word-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-height: 40px;
+  margin-bottom: 10px;
+}
+.prism-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, var(--p-accent), #8e54ff);
+  color: #fff;
+  font-weight: 750;
+  font-size: 14px;
+  box-shadow: 0 5px 12px rgba(76, 61, 245, 0.28), inset 0 1px 0 rgba(255,255,255,0.45);
+}
+.prism-chip-empty {
+  padding: 7px 13px;
+  border-radius: 13px;
+  border: 1.5px dashed var(--p-muted);
+  opacity: 0.45;
+  font-size: 13px;
+  font-weight: 650;
+}
+.prism-chip-over {
+  background: linear-gradient(135deg, #e11d48, #fb7185);
+}
+
+.prism-input {
+  width: 100%;
+  border: 1.5px solid var(--p-border);
+  border-radius: 16px;
+  background: var(--p-glass-strong);
+  color: var(--p-ink);
+  padding: 12px 14px;
+  font-weight: 600;
+  outline: none;
+}
+.prism-input:focus { border-color: var(--p-accent); }
+
+.prism-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.prism-word-btn {
+  border: 1px solid var(--p-border);
+  background: var(--p-glass-strong);
+  color: var(--p-ink);
+  border-radius: 14px;
+  padding: 0 12px;
+  font-size: 13.5px;
+  font-weight: 700;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.06);
+  transition: transform 120ms cubic-bezier(0.22, 1.5, 0.36, 1), background-color 140ms;
+}
+.prism-word-btn:active { transform: scale(0.92); }
+
+.prism-flick-rail {
+  margin-top: 12px;
+  height: 54px;
+  border-radius: 999px;
+  background: var(--p-glass-strong);
+  border: 1.5px solid var(--p-border);
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  position: relative;
+}
+.prism-flick-rail.is-ready {
+  background: linear-gradient(90deg, rgba(255, 200, 0, 0.25), rgba(124, 92, 255, 0.28));
+  border-color: var(--p-gold);
+}
+.prism-flick-thumb {
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 0;
+  background: linear-gradient(135deg, var(--p-gold), #ff8f3f);
+  color: var(--p-gold-ink);
+  font-weight: 850;
+  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 6px 18px rgba(255, 166, 0, 0.35);
+}
+.prism-flick-thumb:disabled { opacity: 0.45; filter: grayscale(0.6); cursor: not-allowed; }
+.prism-flick-label {
+  position: absolute;
+  right: 18px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--p-muted);
+  pointer-events: none;
+}
+
+.prism-slot-window {
+  height: 74px;
+  border-radius: 18px;
+  background: var(--p-glass-strong);
+  border: 2px solid var(--p-gold);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  margin: 10px 0;
+  box-shadow: inset 0 8px 18px rgba(0,0,0,0.08);
+}
+
+/* ============================================================================
+   DIRECTION 2: HONKISH TABLE — Kinetic Presence & Ring Choreography
+   ============================================================================ */
+.d-honkish {
+  --h-bg: #f6f3ec;
+  --h-card: rgba(255, 255, 255, 0.86);
+  --h-card-sub: #ede8dd;
+  --h-ink: #171614;
+  --h-muted: #666057;
+  --h-line: rgba(23, 22, 20, 0.1);
+  --h-accent: #ff5c28;
+  --h-accent-2: #1f6feb;
+  --h-accent-ink: #ffffff;
+  background: var(--h-bg);
+  color: var(--h-ink);
+}
+:root[data-theme="dark"] .d-honkish {
+  --h-bg: #141519;
+  --h-card: rgba(31, 33, 41, 0.86);
+  --h-card-sub: #222530;
+  --h-ink: #f5f2eb;
+  --h-muted: #9b9ea9;
+  --h-line: rgba(255, 255, 255, 0.11);
+  --h-accent: #ff7342;
+  --h-accent-2: #5aa3ff;
+  --h-accent-ink: #141519;
+}
+
+.honk-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 8px;
+  gap: 8px;
+}
+.honk-pill-timer {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: var(--h-card);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.honk-pill-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.honk-nav {
+  display: flex;
+  gap: 6px;
+  padding: 0 16px 10px;
+}
+.honk-nav-btn {
+  flex: 1;
+  border: 1px solid var(--h-line);
+  background: var(--h-card);
+  color: var(--h-muted);
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.honk-nav-btn.is-active {
+  background: var(--h-ink);
+  color: var(--h-bg);
+  border-color: var(--h-ink);
+}
+
+.honk-body {
+  flex: 1;
+  padding: 4px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.shell-desktop .honk-body {
+  display: grid;
+  grid-template-columns: 0.92fr 1.18fr;
+  gap: 20px;
+  padding: 12px 28px 28px;
+  align-items: start;
+}
+
+.honk-card {
+  background: var(--h-card);
+  backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid var(--h-line);
+  border-radius: 24px;
+  padding: 16px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.06);
+}
+
+.honk-avatars {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.honk-seat {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+}
+.honk-avatar-wrap {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.honk-avatar-ring {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+.honk-avatar-core {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--h-card-sub);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.honk-sig-canvas {
+  width: 100%;
+  height: 112px;
+  border-radius: 16px;
+  border: 1.5px dashed var(--h-line);
+  background: var(--h-card-sub);
+  touch-action: none;
+  cursor: crosshair;
+  display: block;
+}
+.honk-emoji-bar {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+}
+.honk-emoji-btn {
+  flex: 1;
+  border: 1px solid var(--h-line);
+  background: var(--h-card);
+  border-radius: 14px;
+  font-size: 20px;
+  transition: transform 110ms cubic-bezier(0.22, 1.5, 0.36, 1);
+}
+.honk-emoji-btn:active { transform: scale(0.86); }
+.honk-cta {
+  width: 100%;
+  border: 0;
+  border-radius: 16px;
+  background: var(--h-accent);
+  color: var(--h-accent-ink);
+  font-weight: 800;
+  font-size: 15px;
+  box-shadow: 0 8px 20px rgba(255, 92, 40, 0.28);
+}
+.honk-cta:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ============================================================================
+   DIRECTION 3: PIXEL PRISM — Evolved Manaburn Handheld × Liquid Glass
+   ============================================================================ */
+.d-pixel {
+  --px-bg: linear-gradient(180deg, #9adcf9 0%, #d9d3ff 42%, #c6b4f7 100%);
+  --px-shell: #c6b4f7;
+  --px-glass: rgba(248, 243, 255, 0.72);
+  --px-key: #f5edff;
+  --px-ink: #261c43;
+  --px-muted: #51416f;
+  --px-edge: #281d44;
+  --px-gold: #ffdf4b;
+  --px-gold-ink: #241a3d;
+  --px-heart: #fb4483;
+  background: var(--px-bg);
+  color: var(--px-ink);
+}
+:root[data-theme="dark"] .d-pixel {
+  --px-bg: linear-gradient(180deg, #17184b 0%, #241c4a 48%, #1a1631 100%);
+  --px-shell: #3e3162;
+  --px-glass: rgba(49, 39, 86, 0.74);
+  --px-key: #584575;
+  --px-ink: #fffaef;
+  --px-muted: #c3b7e3;
+  --px-edge: #120e27;
+  --px-gold: #ffe85f;
+  --px-gold-ink: #201637;
+  --px-heart: #ff6fa8;
+}
+
+.px-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px 6px;
+}
+.px-logo-wrap svg { height: 22px; width: auto; display: block; }
+.px-code-chip {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--px-key);
+  border: 2px solid var(--px-edge);
+  box-shadow: 0 3px 0 var(--px-edge);
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.px-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px 14px 8px;
+}
+.px-key-btn {
+  border: 2px solid var(--px-edge);
+  background: var(--px-key);
+  color: var(--px-ink);
+  border-radius: 10px;
+  box-shadow: 0 3px 0 var(--px-edge);
+  font-weight: 800;
+  font-size: 12px;
+  padding: 0 10px;
+  transition: transform 80ms ease, box-shadow 80ms ease, background-color 120ms ease;
+}
+.px-key-btn:active,
+.px-key-btn.is-active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--px-edge);
+  background: var(--px-gold);
+  color: var(--px-gold-ink);
+}
+
+.px-body {
+  flex: 1;
+  padding: 4px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.shell-desktop .px-body {
+  display: grid;
+  grid-template-columns: 0.95fr 1.15fr;
+  gap: 18px;
+  padding: 12px 26px 26px;
+  align-items: start;
+}
+
+.px-glass-screen {
+  border-radius: 18px;
+  background: var(--px-glass);
+  backdrop-filter: blur(18px) saturate(180%);
+  border: 2px solid var(--px-edge);
+  box-shadow: 0 5px 0 var(--px-edge), inset 0 1px 0 rgba(255,255,255,0.65);
+  padding: 14px;
+}
+
+.px-diamond {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 5px;
+  height: 44px;
+  padding: 4px 6px;
+  border-radius: 12px;
+  background: rgba(38, 28, 67, 0.08);
+}
+.px-bar {
+  flex: 1;
+  border-radius: 5px 5px 3px 3px;
+  border: 1.5px solid var(--px-edge);
+  background: var(--px-key);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+  transition: transform 180ms cubic-bezier(0.22, 1.5, 0.36, 1), background-color 160ms;
+}
+.px-bar.is-done { background: #52d9bf; color: #162d2a; }
+.px-bar.is-now { background: var(--px-gold); color: var(--px-gold-ink); transform: scaleY(1.12); }
+
+.px-cast-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+.px-creature-key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 2px solid var(--px-edge);
+  background: var(--px-key);
+  box-shadow: 0 3px 0 var(--px-edge);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--px-ink);
+}
+.px-creature-key.is-selected {
+  background: var(--px-gold);
+  color: var(--px-gold-ink);
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--px-edge);
+}
+
+.px-cartridge {
+  width: 100%;
+  text-align: left;
+  border: 2px dashed var(--px-edge);
+  border-radius: 12px;
+  background: rgba(255, 223, 75, 0.22);
+  color: var(--px-ink);
+  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 750;
+}
+
+/* ============================================================================
+   DIRECTION 4: RIBBON PRESS — Kinetic Typewriter & Origami Fold
+   ============================================================================ */
+.d-ribbon {
+  --r-bg: #f3ede2;
+  --r-paper: rgba(255, 252, 245, 0.88);
+  --r-paper-fold: #e7decb;
+  --r-ink: #1c2135;
+  --r-muted: #655d53;
+  --r-vermilion: #d64026;
+  --r-line: rgba(28, 33, 53, 0.14);
+  background: var(--r-bg);
+  color: var(--r-ink);
+  font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+}
+:root[data-theme="dark"] .d-ribbon {
+  --r-bg: #141722;
+  --r-paper: rgba(30, 35, 50, 0.9);
+  --r-paper-fold: #1d2233;
+  --r-ink: #f5efe4;
+  --r-muted: #a8a399;
+  --r-vermilion: #ff6647;
+  --r-line: rgba(245, 239, 228, 0.14);
+}
+.d-ribbon[data-edition="dusk"] {
+  --r-paper: #fff0d4;
+  --r-ink: #421f49;
+  --r-muted: #7b4e6f;
+  --r-vermilion: #d94c3d;
+}
+.d-ribbon[data-edition="midnight"] {
+  --r-paper: #1f1a38;
+  --r-ink: #fff8e8;
+  --r-muted: #bdb4dc;
+  --r-vermilion: #72f2eb;
+}
+
+.rib-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 8px;
+  border-bottom: 1px solid var(--r-line);
+}
+.rib-nav {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid var(--r-line);
+}
+.rib-tab {
+  flex: 1;
+  border: 0;
+  border-right: 1px solid var(--r-line);
+  background: transparent;
+  color: var(--r-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.rib-tab:last-child { border-right: 0; }
+.rib-tab.is-active {
+  background: var(--r-vermilion);
+  color: #fff;
+}
+
+.rib-body {
+  flex: 1;
+  padding: 14px 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.shell-desktop .rib-body {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  gap: 22px;
+  padding: 18px 28px 28px;
+  align-items: start;
+}
+
+.rib-slip {
+  position: relative;
+  border-radius: 6px;
+  background: var(--r-paper);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--r-line);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.09);
+  overflow: hidden;
+}
+.rib-crease {
+  padding: 12px 16px;
+  background: var(--r-paper-fold);
+  border-bottom: 1.5px dashed var(--r-line);
+  position: relative;
+}
+.rib-crease-line {
+  font-size: 21px;
+  font-style: italic;
+  margin: 4px 0 0;
+}
+.rib-compose-zone {
+  padding: 16px;
+}
+.rib-accordion-row {
+  padding: 10px 14px;
+  border-bottom: 1px dashed var(--r-line);
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  transform-origin: top center;
+  transition: transform 360ms cubic-bezier(0.22, 1.35, 0.36, 1), opacity 280ms ease;
+}
+.rib-accordion-row.is-folded {
+  transform: perspective(600px) rotateX(-78deg);
+  opacity: 0.12;
+  max-height: 16px;
+  overflow: hidden;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+.rib-seal-btn {
+  border: 2px solid var(--r-vermilion);
+  border-radius: 999px;
+  background: var(--r-vermilion);
+  color: #fff;
+  font-weight: 750;
+  padding: 0 18px;
+  box-shadow: 0 6px 16px rgba(214, 64, 38, 0.28);
+}
+
+/* ============================================================================
+   DIRECTION 5: ORBITAL LOUNGE — Radial Table & One-Handed Thumb-Arc
+   ============================================================================ */
+.d-orbital {
+  --o-bg: radial-gradient(circle at 50% 24%, #ffffff 0%, #e1eeef 52%, #cfe1e4 100%);
+  --o-ring: rgba(255, 255, 255, 0.62);
+  --o-ink: #0c2e33;
+  --o-muted: #42666c;
+  --o-line: rgba(12, 46, 51, 0.14);
+  --o-accent: #e5533d;
+  --o-sea: #0d9488;
+  background: var(--o-bg);
+  color: var(--o-ink);
+}
+:root[data-theme="dark"] .d-orbital {
+  --o-bg: radial-gradient(circle at 50% 22%, #132c38 0%, #0a1721 55%, #060d14 100%);
+  --o-ring: rgba(21, 44, 58, 0.68);
+  --o-ink: #eaf9f8;
+  --o-muted: #84b4ba;
+  --o-line: rgba(132, 180, 186, 0.22);
+  --o-accent: #ff715b;
+  --o-sea: #4ce3d4;
+}
+
+.orb-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px 4px;
+}
+.orb-body {
+  flex: 1;
+  padding: 4px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+.shell-desktop .orb-body {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  gap: 24px;
+  padding: 16px 32px 28px;
+  align-items: center;
+}
+
+.orb-table-wrap {
+  position: relative;
+  width: 248px;
+  height: 248px;
+  margin: 4px auto;
+  border-radius: 50%;
+  background: var(--o-ring);
+  backdrop-filter: blur(22px) saturate(180%);
+  border: 1.5px solid var(--o-line);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.12), inset 0 2px 16px rgba(255, 255, 255, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 28px;
+}
+.shell-desktop .orb-table-wrap {
+  width: 340px;
+  height: 340px;
+  padding: 42px;
+}
+.orb-seat {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--o-ring);
+  backdrop-filter: blur(12px);
+  border: 2px solid var(--o-line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 14px rgba(0,0,0,0.12);
+  transition: transform 240ms cubic-bezier(0.22, 1.45, 0.36, 1), border-color 180ms;
+}
+.orb-seat.is-active {
+  border-color: var(--o-accent);
+  transform: scale(1.16);
+  box-shadow: 0 0 0 4px rgba(229, 83, 61, 0.22);
+}
+.orb-seat.s-top { top: -16px; left: 50%; margin-left: -24px; }
+.orb-seat.s-right { right: -16px; top: 50%; margin-top: -24px; }
+.orb-seat.s-bottom { bottom: -16px; left: 50%; margin-left: -24px; }
+.orb-seat.s-left { left: -16px; top: 50%; margin-top: -24px; }
+
+.orb-thumb-deck {
+  border-radius: 28px;
+  padding: 14px;
+  background: var(--o-ring);
+  backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid var(--o-line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.orb-slingshot {
+  width: 100%;
+  height: 54px;
+  border-radius: 999px;
+  border: 0;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--o-sea), #0f766e);
+  color: #fff;
+  font-weight: 800;
+  font-size: 15px;
+  box-shadow: 0 10px 24px rgba(13, 148, 136, 0.3);
+}
+.orb-slingshot.is-ready {
+  background: linear-gradient(135deg, var(--o-accent), #f97316);
+  box-shadow: 0 10px 26px rgba(229, 83, 61, 0.36);
+}
+.orb-slingshot:disabled { opacity: 0.45; cursor: not-allowed; }
+.orb-charge-fill {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.28);
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+}
+
+/* ============================================================================
+   DIRECTION 6: JUICE BOX — Hyper-Playful Sticker-Glass Party Arcade
+   ============================================================================ */
+.d-juice {
+  --j-bg: linear-gradient(160deg, #fff7d6 0%, #ffe6f2 52%, #e0f5ff 100%);
+  --j-card: rgba(255, 255, 255, 0.8);
+  --j-ink: #1d1033;
+  --j-muted: #5a427a;
+  --j-border: #1d1033;
+  --j-pink: #ff2e86;
+  --j-blue: #275efe;
+  --j-lime: #18b86a;
+  --j-yellow: #ffd426;
+  background: var(--j-bg);
+  color: var(--j-ink);
+}
+:root[data-theme="dark"] .d-juice {
+  --j-bg: linear-gradient(160deg, #21103a 0%, #151435 52%, #0e2438 100%);
+  --j-card: rgba(36, 24, 66, 0.78);
+  --j-ink: #fff8ec;
+  --j-muted: #c7b4e8;
+  --j-border: rgba(255, 255, 255, 0.28);
+  --j-pink: #ff4fa0;
+  --j-blue: #4c8dff;
+  --j-lime: #2be088;
+  --j-yellow: #ffe44d;
+}
+
+.jc-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px 6px;
+}
+.jc-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 2px solid var(--j-border);
+  background: var(--j-yellow);
+  color: #1d1033;
+  font-weight: 900;
+  font-size: 12px;
+  box-shadow: 0 3px 0 var(--j-border);
+}
+.jc-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 2px 14px 8px;
+}
+.jc-tab {
+  flex: 1;
+  border: 2px solid var(--j-border);
+  border-radius: 14px;
+  background: var(--j-card);
+  color: var(--j-ink);
+  font-weight: 850;
+  font-size: 12px;
+  box-shadow: 0 3px 0 var(--j-border);
+}
+.jc-tab.is-active {
+  background: var(--j-pink);
+  color: #fff;
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--j-border);
+}
+
+.jc-body {
+  flex: 1;
+  padding: 4px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.shell-desktop .jc-body {
+  display: grid;
+  grid-template-columns: 1.12fr 0.88fr;
+  gap: 20px;
+  padding: 12px 26px 26px;
+  align-items: start;
+}
+
+.jc-sticker-card {
+  position: relative;
+  border-radius: 24px;
+  border: 2.5px solid var(--j-border);
+  background: var(--j-card);
+  backdrop-filter: blur(18px) saturate(190%);
+  padding: 15px;
+  box-shadow: 0 6px 0 var(--j-border);
+}
+
+.jc-magnet {
+  border: 2px solid var(--j-border);
+  border-radius: 14px;
+  padding: 0 12px;
+  font-weight: 850;
+  font-size: 14px;
+  background: var(--j-card);
+  color: var(--j-ink);
+  box-shadow: 0 3px 0 var(--j-border);
+  transition: transform 120ms cubic-bezier(0.22, 1.6, 0.36, 1);
+}
+.jc-magnet:hover { transform: translateY(-2px) rotate(-1.5deg); }
+.jc-magnet:active { transform: scale(1.12, 0.86); }
+
+.jc-peel-sticker {
+  width: 100%;
+  border: 2px solid var(--j-border);
+  border-radius: 16px;
+  padding: 10px 14px;
+  background: linear-gradient(120deg, #ff7eb3 0%, #ffd426 50%, #5ce1e6 100%);
+  color: #1d1033;
+  font-weight: 900;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 4px 0 var(--j-border);
+}
+.jc-pass-btn {
+  width: 100%;
+  border: 2.5px solid var(--j-border);
+  border-radius: 18px;
+  background: var(--j-lime);
+  color: #082315;
+  font-weight: 900;
+  font-size: 16px;
+  box-shadow: 0 5px 0 var(--j-border);
+}
+.jc-pass-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--j-border); }
+.jc-pass-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* Shared small utility styling inside prototypes */
+.p-label {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.7;
+}
+.p-err {
+  min-height: 18px;
+  margin: 5px 0 0;
+  font-size: 12.5px;
+  font-weight: 750;
+  color: #e11d48;
+}
+:root[data-theme="dark"] .p-err { color: #ff8fb1; }
+.p-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.p-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+.p-poem-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 5px 0;
+}
+.p-poem-text { font-size: 19px; font-weight: 700; line-height: 1.25; }
+.is-large-type .p-poem-text { font-size: 25px; }
+.p-poem-by { font-size: 11.5px; opacity: 0.68; white-space: nowrap; }
+
+</style>
+</head>
+<body>
+<header class="studio-bar">
+  <div class="studio-bar-inner">
+    <div class="studio-brand">
+      <span class="studio-logo" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -5 12 12" shape-rendering="crispEdges"><path fill="#221939" d="M-5 -4h4v1h2v-1h4v1h1v4h-1v1h-1v1h-1v1h-1v1h-1v1h-2v-1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-4h1z"/><path fill="#fb4483" d="M-4 -3h2v1h1v1h2v-1h1v-1h2v1h1v2h-1v1h-1v1h-1v1h-1v1h-2v-1h-1v-1h-1v-1h-1v-1h-1v-2h1z"/><path fill="#fff9d2" d="M-4 -2h2v2h-2z"/></svg></span>
+      <div>
+        <h1 class="studio-title">LineJam Tactile Studio</h1>
+        <div class="studio-sub">6 playable souls · Balatro juice · WebAudio · Liquid Glass · Honkish motion</div>
+      </div>
+    </div>
+
+    <nav class="studio-nav" aria-label="Directions">
+      <button type="button" class="st-btn is-active" data-studio-view="all" aria-pressed="true">All 6</button>
+      <button type="button" class="st-btn" data-studio-view="prism" aria-pressed="false">1 Prism</button>
+      <button type="button" class="st-btn" data-studio-view="honkish" aria-pressed="false">2 Honkish</button>
+      <button type="button" class="st-btn" data-studio-view="pixel" aria-pressed="false">3 Pixel</button>
+      <button type="button" class="st-btn" data-studio-view="ribbon" aria-pressed="false">4 Ribbon</button>
+      <button type="button" class="st-btn" data-studio-view="orbital" aria-pressed="false">5 Orbital</button>
+      <button type="button" class="st-btn" data-studio-view="juice" aria-pressed="false">6 Juice</button>
+    </nav>
+
+    <div class="studio-controls">
+      <div class="st-seg" role="group" aria-label="Viewport size">
+        <button type="button" class="st-btn is-active" data-studio-vp="phone" aria-pressed="true">Phone 390</button>
+        <button type="button" class="st-btn" data-studio-vp="desktop" aria-pressed="false">Desktop 1440</button>
+      </div>
+      <div class="st-seg" role="group" aria-label="Color theme">
+        <button type="button" class="st-btn is-active" data-studio-theme="light" aria-pressed="true">Light</button>
+        <button type="button" class="st-btn" data-studio-theme="dark" aria-pressed="false">Dark</button>
+      </div>
+      <button type="button" class="st-btn st-sound is-on" data-studio-sound aria-pressed="true">
+        <span class="st-sound-dot" aria-hidden="true"></span>
+        <span data-sound-label>Sound ON</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="studio-stage" class="studio-stage is-all-grid" aria-live="polite"></main>
+
+<script>
+(() => {
+'use strict';
+const EMBLEM_SVGS = {"loom":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 22 22\" aria-hidden=\"true\" shape-rendering=\"crispEdges\"><path fill=\"#221939\" d=\"M3 1h2v1h-2zM16 1h2v1h-2zM2 2h1v2h-1zM5 2h1v1h-1zM9 2h3v1h-3zM15 2h1v1h-1zM18 2h1v2h-1zM6 3h1v1h-1zM8 3h1v1h-1zM12 3h3v1h-3zM1 4h3v1h-3zM7 4h1v1h-1zM14 4h1v1h-1zM18 4h2v1h-2zM0 5h1v2h-1zM3 5h2v1h-2zM17 5h1v1h-1zM20 5h1v3h-1zM4 6h1v1h-1zM1 7h1v1h-1zM2 8h2v1h-2zM19 8h1v5h-1zM2 9h1v1h-1zM9 9h1v2h-1zM15 9h1v2h-1zM1 10h1v1h-1zM0 11h1v1h-1zM4 11h1v1h-1zM12 11h1v1h-1zM1 12h4v1h-4zM2 13h2v1h-2zM5 13h2v1h-2zM17 13h2v1h-2zM1 14h1v1h-1zM4 14h1v1h-1zM6 14h1v1h-1zM17 14h1v3h-1zM0 15h1v1h-1zM5 15h1v1h-1zM1 16h1v1h-1zM2 17h1v1h-1zM16 17h1v3h-1zM3 18h2v1h-2zM5 19h1v1h-1zM9 19h4v1h-4zM6 20h3v1h-3zM13 20h3v1h-3z\"/><path fill=\"#ffafbd\" d=\"M3 2h2v1h-2zM16 2h2v1h-2zM5 3h1v1h-1zM15 3h1v2h-1zM6 4h1v2h-1zM10 4h4v1h-4zM1 5h2v1h-2zM8 5h8v1h-8zM18 5h2v1h-2zM2 6h2v1h-2zM7 6h10v1h-10zM18 6h1v1h-1zM6 7h12v2h-12zM6 9h3v2h-3zM10 9h5v2h-5zM16 9h2v2h-2zM2 10h1v1h-1zM9 11h3v1h-3zM13 11h3v1h-3zM7 12h3v1h-3zM15 12h2v1h-2zM3 14h1v1h-1zM7 14h2v1h-2zM15 14h2v1h-2zM1 15h1v1h-1zM4 15h1v1h-1zM8 15h2v2h-2zM14 15h2v1h-2zM5 16h1v1h-1zM13 16h2v1h-2zM8 17h6v1h-6zM6 19h3v1h-3zM13 19h3v1h-3z\"/><path fill=\"#ff75ae\" d=\"M3 3h2v1h-2zM16 3h2v1h-2zM1 6h1v1h-1zM19 6h1v1h-1zM4 8h1v2h-1zM18 8h1v4h-1zM3 10h1v1h-1zM5 10h1v1h-1zM1 11h1v1h-1zM5 11h2v1h-2zM6 12h1v1h-1zM17 12h1v1h-1zM7 13h2v1h-2zM15 13h2v1h-2zM2 14h1v1h-1zM2 15h2v1h-2zM6 15h2v1h-2zM16 15h1v1h-1zM3 16h2v1h-2zM6 16h1v1h-1zM15 16h1v1h-1zM5 17h3v1h-3zM14 17h1v1h-1zM7 18h3v1h-3zM13 18h2v1h-2z\"/><path fill=\"#ffecdf\" d=\"M9 3h3v1h-3zM8 4h2v1h-2zM7 5h1v1h-1zM6 6h1v1h-1zM5 7h1v3h-1zM10 12h5v1h-5zM9 13h6v2h-6z\"/><path fill=\"#ec386e\" d=\"M4 4h2v1h-2zM16 4h2v1h-2zM5 6h1v1h-1zM17 6h1v1h-1zM2 7h1v1h-1zM19 7h1v1h-1zM3 9h1v1h-1zM2 11h2v1h-2zM7 11h2v1h-2zM16 11h2v1h-2zM5 12h1v1h-1zM18 12h1v1h-1zM2 16h1v1h-1zM7 16h1v1h-1zM16 16h1v1h-1zM3 17h2v1h-2zM15 17h1v2h-1zM5 18h2v1h-2zM10 18h3v1h-3z\"/><path fill=\"#a32962\" d=\"M5 5h1v1h-1zM16 5h1v1h-1zM3 7h2v1h-2zM18 7h1v1h-1zM4 10h1v1h-1z\"/><path fill=\"#fff9d2\" d=\"M10 15h4v1h-4zM10 16h3v1h-3z\"/></svg>","vesper":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 22 22\" aria-hidden=\"true\" shape-rendering=\"crispEdges\"><path fill=\"#221939\" d=\"M6 2h2v1h-2zM12 2h3v1h-3zM5 3h1v1h-1zM8 3h1v1h-1zM11 3h1v1h-1zM15 3h1v1h-1zM6 4h1v1h-1zM9 4h2v1h-2zM13 4h2v1h-2zM5 5h3v1h-3zM12 5h4v1h-4zM4 6h1v1h-1zM8 6h1v1h-1zM11 6h2v1h-2zM16 6h1v1h-1zM3 7h1v3h-1zM17 7h1v3h-1zM5 8h2v2h-2zM13 8h2v2h-2zM2 10h1v3h-1zM18 10h1v3h-1zM9 11h2v1h-2zM3 13h1v1h-1zM17 13h1v3h-1zM4 14h1v1h-1zM3 15h1v1h-1zM2 16h1v2h-1zM18 16h1v2h-1zM3 18h1v1h-1zM17 18h1v2h-1zM4 19h1v1h-1zM9 19h4v1h-4zM5 20h4v1h-4zM13 20h4v1h-4z\"/><path fill=\"#fff9d2\" d=\"M6 3h1v1h-1zM8 12h6v1h-6zM7 13h7v2h-7zM8 15h5v2h-5z\"/><path fill=\"#cdff83\" d=\"M7 3h1v1h-1zM12 3h3v1h-3zM5 6h3v1h-3zM13 6h3v1h-3zM4 7h1v1h-1zM8 7h1v1h-1zM12 7h1v1h-1zM16 7h1v1h-1zM3 10h1v1h-1zM17 10h1v1h-1zM14 13h1v2h-1zM13 15h1v2h-1zM9 17h4v1h-4zM5 19h1v1h-1zM15 19h2v1h-2z\"/><path fill=\"#89f278\" d=\"M7 4h2v1h-2zM11 4h2v1h-2zM8 5h1v1h-1zM11 5h1v1h-1zM5 7h3v1h-3zM9 7h1v1h-1zM11 7h1v1h-1zM13 7h3v1h-3zM4 8h1v2h-1zM7 8h6v2h-6zM15 8h2v2h-2zM4 10h13v1h-13zM3 11h1v1h-1zM6 11h3v1h-3zM11 11h4v1h-4zM17 11h1v1h-1zM4 12h4v1h-4zM14 12h3v1h-3zM6 14h1v1h-1zM15 14h1v1h-1zM4 15h3v1h-3zM15 15h2v1h-2zM5 16h3v1h-3zM14 16h3v1h-3zM6 17h2v1h-2zM15 17h1v1h-1zM7 18h1v1h-1zM14 18h1v1h-1zM6 19h3v1h-3zM13 19h2v1h-2z\"/><path fill=\"#35d7ac\" d=\"M9 5h2v2h-2zM10 7h1v1h-1zM3 12h1v1h-1zM17 12h1v1h-1zM4 13h3v1h-3zM15 13h2v1h-2zM5 14h1v1h-1zM16 14h1v1h-1zM7 15h1v1h-1zM14 15h1v1h-1zM3 16h2v1h-2zM17 16h1v1h-1zM4 17h2v1h-2zM8 17h1v1h-1zM13 17h2v1h-2zM16 17h1v1h-1zM6 18h1v1h-1zM8 18h2v1h-2zM13 18h1v1h-1zM15 18h1v1h-1z\"/><path fill=\"#ff75ae\" d=\"M4 11h2v1h-2zM15 11h2v1h-2z\"/><path fill=\"#069c92\" d=\"M3 17h1v1h-1zM17 17h1v1h-1zM4 18h2v1h-2zM10 18h3v1h-3zM16 18h1v1h-1z\"/></svg>","prism":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 22 22\" aria-hidden=\"true\" shape-rendering=\"crispEdges\"><path fill=\"#221939\" d=\"M7 2h1v1h-1zM13 2h1v1h-1zM6 3h1v2h-1zM8 3h1v2h-1zM12 3h1v1h-1zM14 3h1v3h-1zM11 4h1v1h-1zM5 5h1v1h-1zM8 5h3v1h-3zM4 6h2v1h-2zM8 6h1v1h-1zM15 6h1v2h-1zM18 6h1v1h-1zM3 7h1v2h-1zM5 7h1v1h-1zM17 7h1v1h-1zM19 7h1v2h-1zM15 8h2v1h-2zM2 9h1v3h-1zM18 9h1v3h-1zM6 11h2v2h-2zM12 11h2v2h-2zM1 12h1v3h-1zM19 12h1v3h-1zM9 14h2v1h-2zM2 15h1v1h-1zM18 15h1v1h-1zM3 16h1v1h-1zM17 16h1v1h-1zM4 17h1v1h-1zM16 17h1v1h-1zM5 18h1v2h-1zM15 18h1v2h-1zM9 19h3v1h-3zM6 20h3v1h-3zM12 20h3v1h-3z\"/><path fill=\"#ffdb56\" d=\"M7 3h1v1h-1zM13 3h1v2h-1zM6 5h1v1h-1zM10 6h1v1h-1zM6 7h1v1h-1zM9 7h2v1h-2zM6 8h6v1h-6zM18 8h1v1h-1zM3 9h1v1h-1zM5 9h2v1h-2zM8 9h3v1h-3zM3 10h3v3h-3zM7 10h6v1h-6zM8 11h4v2h-4zM14 11h2v2h-2zM3 13h2v1h-2zM7 13h2v1h-2zM11 13h2v1h-2zM15 13h2v1h-2zM4 14h4v1h-4zM12 14h4v1h-4zM5 15h3v1h-3zM12 15h3v1h-3zM6 16h1v1h-1zM13 16h1v1h-1zM9 17h4v1h-4z\"/><path fill=\"#ff9b37\" d=\"M7 4h1v2h-1zM12 4h1v1h-1zM11 5h3v3h-3zM6 6h2v1h-2zM9 6h1v1h-1zM4 7h1v1h-1zM7 7h2v1h-2zM18 7h1v1h-1zM4 8h2v1h-2zM12 8h1v1h-1zM17 8h1v1h-1zM4 9h1v1h-1zM11 9h4v1h-4zM16 9h2v1h-2zM13 10h4v1h-4zM16 11h1v1h-1zM2 12h1v2h-1zM16 12h2v1h-2zM17 13h1v1h-1zM3 14h1v1h-1zM16 14h2v1h-2zM4 15h1v1h-1zM15 15h2v1h-2zM5 16h1v1h-1zM14 16h2v1h-2zM6 17h3v1h-3zM13 17h2v1h-2zM8 18h4v1h-4z\"/><path fill=\"#f35128\" d=\"M14 6h1v2h-1zM13 8h2v1h-2zM15 9h1v1h-1zM17 10h1v2h-1zM18 12h1v3h-1zM2 14h1v1h-1zM3 15h1v1h-1zM17 15h1v1h-1zM4 16h1v1h-1zM16 16h1v1h-1zM5 17h1v1h-1zM15 17h1v1h-1zM6 18h2v1h-2zM12 18h3v1h-3z\"/><path fill=\"#fff9d2\" d=\"M7 9h1v1h-1zM6 10h1v1h-1zM9 13h2v1h-2zM8 14h1v1h-1zM11 14h1v1h-1zM8 15h4v1h-4zM7 16h4v1h-4zM12 16h1v1h-1z\"/><path fill=\"#ff75ae\" d=\"M5 13h2v1h-2zM13 13h2v1h-2z\"/><path fill=\"#ffecdf\" d=\"M11 16h1v1h-1z\"/><path fill=\"#a32962\" d=\"M6 19h3v1h-3zM12 19h3v1h-3z\"/></svg>","clover":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 22 22\" aria-hidden=\"true\" shape-rendering=\"crispEdges\"><path fill=\"#221939\" d=\"M9 2h1v1h-1zM8 3h1v1h-1zM10 3h1v1h-1zM7 4h1v1h-1zM11 4h1v1h-1zM6 5h1v1h-1zM12 5h1v1h-1zM5 6h1v1h-1zM11 6h2v1h-2zM4 7h2v1h-2zM13 7h1v1h-1zM3 8h1v1h-1zM14 8h1v1h-1zM2 9h1v2h-1zM15 9h1v2h-1zM6 10h1v2h-1zM11 10h1v2h-1zM1 11h1v5h-1zM16 11h1v4h-1zM8 12h2v1h-2zM7 13h4v1h-4zM8 14h2v1h-2zM17 15h1v1h-1zM2 16h1v3h-1zM16 16h1v1h-1zM14 17h3v1h-3zM6 18h2v1h-2zM13 18h2v1h-2zM17 18h1v1h-1zM1 19h1v1h-1zM4 19h3v1h-3zM10 19h2v1h-2zM16 19h1v1h-1zM2 20h2v1h-2zM7 20h3v1h-3zM12 20h4v1h-4z\"/><path fill=\"#ffffff\" d=\"M9 3h1v1h-1zM8 4h1v1h-1zM7 5h1v1h-1zM6 6h1v2h-1zM4 8h6v1h-6zM3 9h10v1h-10zM3 10h3v2h-3zM7 10h4v2h-4zM12 10h1v2h-1zM3 12h1v1h-1zM5 12h3v1h-3zM10 12h3v1h-3zM4 13h1v1h-1zM6 13h1v1h-1zM11 13h1v1h-1zM13 13h1v1h-1zM5 14h3v1h-3zM10 14h3v1h-3zM6 15h6v1h-6zM8 16h2v1h-2z\"/><path fill=\"#bcfff9\" d=\"M9 4h1v1h-1zM8 5h3v1h-3zM7 6h3v1h-3zM7 7h5v1h-5zM10 8h4v1h-4zM13 9h2v2h-2zM2 11h1v2h-1zM13 11h3v1h-3zM14 12h2v2h-2zM2 13h2v1h-2zM3 14h2v1h-2zM13 14h3v1h-3zM2 15h2v1h-2zM5 15h1v1h-1zM12 15h3v1h-3zM16 15h1v1h-1zM3 16h2v1h-2zM6 16h2v1h-2zM10 16h3v1h-3zM15 16h1v1h-1zM4 17h2v1h-2zM8 17h4v1h-4zM4 18h1v1h-1zM12 18h1v1h-1zM15 18h2v1h-2zM2 19h1v1h-1zM8 19h2v1h-2zM14 19h2v1h-2z\"/><path fill=\"#fff9d2\" d=\"M10 4h1v1h-1zM11 5h1v1h-1zM10 6h1v1h-1zM12 7h1v1h-1z\"/><path fill=\"#ff75ae\" d=\"M4 12h1v1h-1zM13 12h1v1h-1zM5 13h1v1h-1zM12 13h1v1h-1z\"/><path fill=\"#64cfff\" d=\"M2 14h1v1h-1zM4 15h1v1h-1zM15 15h1v1h-1zM5 16h1v1h-1zM13 16h2v1h-2zM3 17h1v3h-1zM6 17h2v1h-2zM12 17h2v1h-2zM5 18h1v1h-1zM8 18h4v1h-4zM7 19h1v1h-1zM12 19h2v1h-2z\"/></svg>","orrery":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 22 22\" aria-hidden=\"true\" shape-rendering=\"crispEdges\"><path fill=\"#221939\" d=\"M7 4h1v1h-1zM14 4h1v1h-1zM6 5h1v1h-1zM8 5h1v1h-1zM13 5h1v1h-1zM15 5h1v1h-1zM5 6h1v3h-1zM9 6h4v1h-4zM16 6h1v3h-1zM2 7h1v1h-1zM9 7h1v1h-1zM12 7h1v1h-1zM19 7h1v1h-1zM1 8h1v8h-1zM3 8h1v1h-1zM18 8h1v1h-1zM20 8h1v8h-1zM4 9h1v1h-1zM6 9h1v1h-1zM15 9h1v1h-1zM17 9h1v1h-1zM5 10h1v1h-1zM16 10h1v1h-1zM8 12h2v1h-2zM12 12h2v1h-2zM3 15h1v1h-1zM10 15h2v1h-2zM18 15h1v1h-1zM2 16h1v1h-1zM4 16h1v1h-1zM17 16h1v1h-1zM19 16h1v1h-1zM5 17h1v1h-1zM16 17h1v1h-1zM6 18h2v1h-2zM14 18h2v1h-2zM8 19h6v1h-6zM9 20h1v1h-1zM12 20h1v1h-1z\"/><path fill=\"#8355c6\" d=\"M7 5h1v1h-1zM14 5h1v1h-1zM6 6h1v3h-1zM8 6h1v2h-1zM13 6h1v2h-1zM15 6h1v3h-1zM2 9h1v1h-1zM7 9h1v1h-1zM14 9h1v1h-1zM19 9h1v1h-1zM2 10h2v1h-2zM6 10h1v1h-1zM15 10h1v1h-1zM18 10h2v1h-2zM3 11h1v3h-1zM5 11h2v1h-2zM15 11h2v1h-2zM18 11h1v3h-1zM5 12h3v2h-3zM14 12h3v2h-3zM3 14h5v1h-5zM14 14h5v1h-5zM5 15h3v1h-3zM14 15h3v1h-3zM6 16h3v1h-3zM13 16h3v1h-3zM8 17h2v1h-2zM12 17h2v1h-2zM10 18h2v1h-2z\"/><path fill=\"#bf9aff\" d=\"M7 6h1v1h-1zM14 6h1v1h-1zM2 8h1v1h-1zM9 8h4v1h-4zM19 8h1v1h-1zM3 9h1v1h-1zM8 9h6v1h-6zM18 9h1v1h-1zM4 10h1v2h-1zM7 10h8v2h-8zM17 10h1v2h-1zM10 12h2v2h-2zM8 14h6v1h-6z\"/><path fill=\"#ff75ae\" d=\"M7 7h1v2h-1zM14 7h1v2h-1zM4 12h1v2h-1zM17 12h1v2h-1zM10 17h2v1h-2z\"/><path fill=\"#e4ccff\" d=\"M10 7h2v1h-2z\"/><path fill=\"#855038\" d=\"M8 8h1v1h-1zM13 8h1v1h-1z\"/><path fill=\"#492879\" d=\"M2 11h1v5h-1zM19 11h1v5h-1zM4 15h1v1h-1zM17 15h1v1h-1zM5 16h1v1h-1zM16 16h1v1h-1zM6 17h2v1h-2zM14 17h2v1h-2zM8 18h2v1h-2zM12 18h2v1h-2z\"/><path fill=\"#ffdb56\" d=\"M8 13h2v1h-2zM12 13h2v1h-2z\"/><path fill=\"#a32962\" d=\"M8 15h2v1h-2zM12 15h2v1h-2z\"/><path fill=\"#fff9d2\" d=\"M9 16h2v1h-2zM12 16h1v1h-1z\"/><path fill=\"#ffffff\" d=\"M11 16h1v1h-1z\"/></svg>","arch":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 22 22\" aria-hidden=\"true\" shape-rendering=\"crispEdges\"><path fill=\"#221939\" d=\"M3 5h1v1h-1zM7 5h1v1h-1zM2 6h1v1h-1zM4 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM1 7h1v2h-1zM3 7h1v1h-1zM5 7h1v2h-1zM7 7h1v1h-1zM9 7h1v2h-1zM14 7h4v1h-4zM12 8h2v1h-2zM18 8h1v1h-1zM2 9h1v2h-1zM4 9h1v1h-1zM6 9h1v1h-1zM8 9h1v2h-1zM11 9h1v1h-1zM19 9h1v2h-1zM4 10h3v1h-3zM10 10h1v1h-1zM1 11h1v4h-1zM9 11h1v2h-1zM20 11h1v4h-1zM4 14h2v1h-2zM2 15h1v1h-1zM19 15h1v1h-1zM3 16h1v1h-1zM18 16h1v1h-1zM4 17h1v1h-1zM19 17h1v1h-1zM5 18h1v1h-1zM20 18h1v1h-1zM6 19h2v1h-2zM19 19h1v1h-1zM8 20h11v1h-11z\"/><path fill=\"#89f278\" d=\"M3 6h1v1h-1zM7 6h1v1h-1zM2 7h1v1h-1zM4 7h1v1h-1zM6 7h1v1h-1zM8 7h1v1h-1zM3 8h1v1h-1zM7 8h1v1h-1zM3 11h6v1h-6zM2 12h7v1h-7zM2 13h1v1h-1zM5 13h2v1h-2zM8 13h2v1h-2zM3 14h1v1h-1zM6 14h4v1h-4zM4 15h3v1h-3zM7 16h4v1h-4zM10 17h2v1h-2zM17 17h2v1h-2zM13 18h5v1h-5z\"/><path fill=\"#35d7ac\" d=\"M2 8h1v1h-1zM4 8h1v1h-1zM6 8h1v1h-1zM8 8h1v1h-1zM2 14h1v1h-1zM3 15h1v1h-1zM7 15h3v1h-3zM5 16h2v1h-2zM11 16h1v1h-1zM6 17h2v1h-2zM12 17h5v1h-5zM19 18h1v1h-1z\"/><path fill=\"#ffdb56\" d=\"M14 8h4v1h-4zM12 9h2v1h-2zM18 9h1v1h-1zM11 10h1v1h-1zM10 11h1v2h-1zM15 11h3v1h-3zM14 12h1v2h-1zM17 12h1v1h-1zM16 14h2v1h-2z\"/><path fill=\"#069c92\" d=\"M3 9h1v2h-1zM7 9h1v2h-1zM4 16h1v1h-1zM5 17h1v1h-1zM6 18h3v1h-3zM8 19h11v1h-11z\"/><path fill=\"#fff9d2\" d=\"M14 9h1v1h-1zM12 10h1v1h-1zM11 11h1v1h-1z\"/><path fill=\"#ff9b37\" d=\"M15 9h3v1h-3zM13 10h1v1h-1zM18 10h1v1h-1zM12 11h1v1h-1zM19 11h1v2h-1zM11 12h1v1h-1zM15 12h2v1h-2zM10 13h1v3h-1zM12 13h1v3h-1zM17 13h1v1h-1zM14 14h2v1h-2zM13 16h1v1h-1z\"/><path fill=\"#f35128\" d=\"M14 10h1v1h-1zM13 11h1v1h-1zM12 12h1v1h-1zM11 13h1v3h-1zM16 13h1v1h-1zM18 13h1v2h-1zM17 15h1v1h-1zM12 16h1v1h-1zM14 16h3v1h-3z\"/><path fill=\"#855038\" d=\"M15 10h3v1h-3zM14 11h1v1h-1zM18 11h1v2h-1zM13 12h1v3h-1zM15 13h1v1h-1zM19 13h1v2h-1zM13 15h4v1h-4zM18 15h1v1h-1zM17 16h1v1h-1z\"/><path fill=\"#cdff83\" d=\"M2 11h1v1h-1zM8 17h2v1h-2zM9 18h4v1h-4zM18 18h1v1h-1z\"/><path fill=\"#ff75ae\" d=\"M3 13h2v1h-2zM7 13h1v1h-1z\"/></svg>","pinwheel":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 22 22\" aria-hidden=\"true\" shape-rendering=\"crispEdges\"><path fill=\"#221939\" d=\"M10 4h1v1h-1zM12 4h1v1h-1zM14 4h1v1h-1zM9 5h1v1h-1zM11 5h1v1h-1zM13 5h1v1h-1zM15 5h1v1h-1zM4 6h2v1h-2zM7 6h2v1h-2zM14 6h1v1h-1zM3 7h1v1h-1zM6 7h1v1h-1zM15 7h1v1h-1zM4 8h1v2h-1zM16 8h1v1h-1zM18 8h2v1h-2zM17 9h1v1h-1zM20 9h1v1h-1zM3 10h1v1h-1zM19 10h1v1h-1zM2 11h1v2h-1zM7 11h2v2h-2zM11 11h2v2h-2zM18 11h1v1h-1zM18 12h2v1h-2zM1 13h1v2h-1zM20 13h1v1h-1zM17 14h1v1h-1zM21 14h1v1h-1zM2 15h1v2h-1zM17 15h2v1h-2zM20 15h1v1h-1zM16 16h1v1h-1zM19 16h1v1h-1zM3 17h2v1h-2zM15 17h1v1h-1zM4 18h1v1h-1zM14 18h1v2h-1zM3 19h1v1h-1zM6 19h2v1h-2zM11 19h2v1h-2zM4 20h2v1h-2zM8 20h3v1h-3zM13 20h1v1h-1z\"/><path fill=\"#64cfff\" d=\"M10 5h1v1h-1zM12 5h1v1h-1zM14 5h1v1h-1zM9 6h1v1h-1zM11 6h1v1h-1zM13 6h1v1h-1zM4 7h2v1h-2zM7 7h1v1h-1zM14 7h1v1h-1zM6 8h1v1h-1zM15 8h1v1h-1zM5 9h1v1h-1zM16 9h1v1h-1zM18 9h1v1h-1zM4 10h1v1h-1zM17 10h1v1h-1zM3 11h1v1h-1zM15 11h2v1h-2zM3 12h2v1h-2zM15 12h3v1h-3zM5 13h2v1h-2zM13 13h3v1h-3zM17 13h1v1h-1zM19 14h1v2h-1z\"/><path fill=\"#bcfff9\" d=\"M10 6h1v1h-1zM12 6h1v1h-1zM8 7h6v1h-6zM5 8h1v1h-1zM7 8h2v1h-2zM13 8h2v1h-2zM6 9h1v1h-1zM14 9h2v1h-2zM19 9h1v1h-1zM5 10h1v1h-1zM15 10h2v1h-2zM18 10h1v1h-1zM4 11h1v1h-1zM17 11h1v1h-1zM18 13h2v1h-2zM20 14h1v1h-1z\"/><path fill=\"#ffffff\" d=\"M9 8h4v1h-4zM7 9h7v1h-7zM6 10h9v1h-9zM5 11h2v2h-2zM9 11h2v2h-2zM13 11h2v2h-2z\"/><path fill=\"#ff9b37\" d=\"M2 13h1v2h-1zM5 14h1v1h-1zM8 14h5v1h-5zM3 15h1v1h-1zM15 15h1v1h-1zM9 16h1v1h-1zM11 16h1v1h-1zM13 16h1v1h-1zM14 17h1v1h-1zM5 18h2v1h-2zM13 18h1v2h-1zM5 19h1v1h-1zM8 19h3v1h-3z\"/><path fill=\"#ffdb56\" d=\"M3 13h2v1h-2zM9 13h2v1h-2zM3 14h1v1h-1zM6 14h2v1h-2zM13 14h2v1h-2zM4 15h2v1h-2zM7 15h8v1h-8zM3 16h1v1h-1zM10 16h1v1h-1zM12 16h1v1h-1zM5 17h1v1h-1zM11 17h3v1h-3zM7 18h4v1h-4zM12 18h1v1h-1zM4 19h1v1h-1z\"/><path fill=\"#ff75ae\" d=\"M7 13h2v1h-2zM11 13h2v1h-2z\"/><path fill=\"#6380ed\" d=\"M16 13h1v1h-1zM15 14h2v1h-2zM18 14h1v1h-1zM16 15h1v1h-1z\"/><path fill=\"#f35128\" d=\"M4 14h1v1h-1zM14 16h2v1h-2zM11 18h1v1h-1z\"/><path fill=\"#fff9d2\" d=\"M6 15h1v1h-1zM4 16h5v1h-5zM6 17h5v1h-5z\"/></svg>","lattice":"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 22 22\" aria-hidden=\"true\" shape-rendering=\"crispEdges\"><path fill=\"#221939\" d=\"M8 2h5v1h-5zM6 3h2v1h-2zM13 3h2v1h-2zM5 4h1v1h-1zM15 4h1v1h-1zM4 5h1v1h-1zM16 5h1v1h-1zM3 6h1v1h-1zM17 6h1v1h-1zM2 7h1v2h-1zM18 7h1v1h-1zM19 8h1v4h-1zM1 9h1v3h-1zM2 12h1v1h-1zM18 12h1v1h-1zM3 13h2v1h-2zM16 13h2v1h-2zM4 14h1v2h-1zM7 14h1v2h-1zM11 14h1v2h-1zM16 14h1v2h-1zM3 16h1v2h-1zM9 16h1v1h-1zM17 16h1v1h-1zM16 17h1v1h-1zM4 18h1v1h-1zM15 18h1v2h-1zM5 19h1v1h-1zM9 19h3v1h-3zM6 20h3v1h-3zM12 20h3v1h-3z\"/><path fill=\"#fff9d2\" d=\"M8 3h5v1h-5zM6 4h3v1h-3zM12 4h1v1h-1zM5 5h3v1h-3zM15 5h1v1h-1zM4 6h1v1h-1zM12 6h3v1h-3zM16 6h1v1h-1zM3 7h1v1h-1zM11 7h4v1h-4zM17 7h1v1h-1zM5 8h3v1h-3zM12 8h2v1h-2zM2 9h1v1h-1zM4 9h3v1h-3zM14 9h3v1h-3zM2 10h3v1h-3zM15 10h1v1h-1zM7 13h7v1h-7zM6 14h1v2h-1zM8 14h3v2h-3zM12 14h2v2h-2zM7 16h2v1h-2zM10 16h2v1h-2zM5 17h1v1h-1z\"/><path fill=\"#f35128\" d=\"M9 4h3v1h-3zM13 4h2v1h-2zM8 5h3v1h-3zM12 5h3v1h-3zM5 6h3v1h-3zM15 6h1v1h-1zM4 7h1v1h-1zM7 7h2v1h-2zM15 7h2v1h-2zM3 8h2v1h-2zM8 8h1v1h-1zM14 8h4v1h-4zM3 9h1v1h-1zM7 9h1v1h-1zM5 10h1v1h-1zM2 11h2v1h-2z\"/><path fill=\"#ec386e\" d=\"M11 5h1v1h-1zM8 6h4v1h-4zM5 7h2v1h-2zM9 7h2v1h-2zM9 8h3v1h-3zM18 8h1v1h-1zM8 9h6v1h-6zM17 9h2v1h-2zM6 10h2v1h-2zM10 10h5v1h-5zM16 10h2v1h-2zM4 11h2v1h-2zM8 11h2v1h-2zM13 11h2v1h-2zM17 11h1v2h-1z\"/><path fill=\"#a32962\" d=\"M8 10h2v1h-2zM18 10h1v2h-1zM6 11h2v1h-2zM10 11h3v1h-3zM15 11h2v1h-2zM3 12h3v1h-3zM14 12h3v1h-3z\"/><path fill=\"#f5b57c\" d=\"M6 12h8v1h-8zM5 13h1v1h-1zM15 13h1v3h-1zM15 16h2v1h-2zM4 17h1v1h-1zM15 17h1v1h-1zM5 18h10v1h-10zM6 19h3v1h-3zM12 19h3v1h-3z\"/><path fill=\"#ffecdf\" d=\"M6 13h1v1h-1zM14 13h1v3h-1zM5 14h1v2h-1zM4 16h2v1h-2zM13 16h2v1h-2zM6 17h9v1h-9z\"/><path fill=\"#ff75ae\" d=\"M6 16h1v1h-1zM12 16h1v1h-1z\"/></svg>"};
+const MARK_SVG = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-6 -5 12 12\" shape-rendering=\"crispEdges\"><path fill=\"#221939\" d=\"M-5 -4h4v1h2v-1h4v1h1v4h-1v1h-1v1h-1v1h-1v1h-1v1h-2v-1h-1v-1h-1v-1h-1v-1h-1v-1h-1v-4h1z\"/><path fill=\"#fb4483\" d=\"M-4 -3h2v1h1v1h2v-1h1v-1h2v1h1v2h-1v1h-1v1h-1v1h-1v1h-2v-1h-1v-1h-1v-1h-1v-1h-1v-2h1z\"/><path fill=\"#fff9d2\" d=\"M-4 -2h2v2h-2z\"/></svg>";
+const WORDMARK_SVG = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 75 25\" class=\"b-logo\" role=\"img\" aria-label=\"Linejam\" shape-rendering=\"crispEdges\"><path fill=\"#221939\" d=\"M12 2h6v1h-6zM2 3h6v1h-6zM12 3h1v2h-1zM17 3h1v2h-1zM40 3h6v1h-6zM2 4h1v12h-1zM7 4h1v2h-1zM40 4h1v2h-1zM45 4h1v2h-1zM12 5h7v1h-7zM30 5h8v1h-8zM56 5h14v1h-14zM7 6h2v6h-2zM12 6h1v6h-1zM17 6h10v1h-10zM29 6h2v1h-2zM37 6h2v1h-2zM40 6h15v1h-15zM56 6h1v1h-1zM63 6h1v1h-1zM69 6h2v1h-2zM17 7h1v8h-1zM26 7h4v1h-4zM38 7h3v1h-3zM45 7h3v1h-3zM54 7h3v1h-3zM70 7h2v1h-2zM27 8h2v1h-2zM32 8h4v1h-4zM39 8h2v3h-2zM45 8h2v1h-2zM55 8h2v1h-2zM71 8h1v2h-1zM28 9h1v4h-1zM45 9h7v1h-7zM56 9h1v6h-1zM61 9h2v6h-2zM66 9h2v6h-2zM22 10h2v6h-2zM45 10h3v1h-3zM71 10h2v5h-2zM33 11h8v1h-8zM45 11h2v1h-2zM7 12h6v1h-6zM39 12h2v2h-2zM45 12h1v3h-1zM50 12h2v2h-2zM12 13h1v2h-1zM28 13h2v1h-2zM28 14h3v1h-3zM38 14h3v1h-3zM12 15h6v1h-6zM28 15h13v1h-13zM45 15h2v1h-2zM56 15h17v1h-17zM2 16h11v1h-11zM17 16h14v1h-14zM35 16h1v1h-1zM38 16h3v1h-3zM45 16h12v1h-12zM61 16h2v1h-2zM66 16h2v1h-2zM71 16h2v1h-2zM2 17h1v1h-1zM12 17h6v1h-6zM22 17h2v1h-2zM28 17h8v1h-8zM45 17h2v1h-2zM56 17h17v1h-17zM2 18h28v1h-28zM31 18h5v1h-5zM44 18h29v1h-29zM3 19h11v1h-11zM18 19h12v1h-12zM35 19h2v1h-2zM43 19h15v1h-15zM35 20h12v1h-12zM35 21h2v1h-2zM43 21h4v1h-4zM36 22h10v1h-10zM37 23h8v1h-8z\"/><path fill=\"#fffddd\" d=\"M13 3h4v1h-4zM3 4h4v1h-4zM41 4h4v1h-4zM13 6h4v1h-4zM31 6h6v1h-6zM57 6h6v1h-6zM64 6h5v1h-5zM18 7h8v1h-8zM30 7h1v1h-1zM37 7h1v1h-1zM41 7h4v1h-4zM48 7h6v1h-6zM63 7h1v1h-1zM69 7h1v1h-1zM26 8h1v1h-1zM29 8h1v1h-1zM38 8h1v1h-1zM47 8h1v1h-1zM54 8h1v1h-1zM70 8h1v1h-1zM27 9h1v1h-1zM32 9h4v1h-4zM55 9h1v1h-1zM48 10h4v1h-4zM47 11h1v1h-1zM33 12h6v1h-6zM46 12h1v1h-1zM7 13h5v1h-5zM50 14h2v1h-2zM36 16h2v1h-2zM38 17h3v1h-3z\"/><path fill=\"#ff9b36\" d=\"M13 4h4v1h-4zM41 5h4v1h-4zM32 7h4v1h-4zM48 8h4v1h-4zM61 8h2v1h-2zM66 8h2v1h-2zM22 9h2v1h-2zM33 10h6v1h-6zM50 11h2v1h-2zM29 12h1v1h-1zM30 13h1v1h-1zM38 13h1v1h-1zM13 14h4v1h-4zM31 14h7v1h-7zM46 14h1v1h-1zM57 14h4v1h-4zM63 14h3v1h-3zM68 14h3v1h-3zM3 15h9v1h-9zM18 15h4v1h-4zM24 15h4v1h-4zM47 15h9v1h-9zM44 17h1v1h-1zM36 18h1v1h-1zM43 18h1v1h-1zM37 19h6v1h-6z\"/><path fill=\"#fff277\" d=\"M3 5h4v5h-4zM13 7h4v3h-4zM31 7h1v1h-1zM36 7h1v1h-1zM57 7h6v1h-6zM64 7h5v1h-5zM18 8h8v1h-8zM30 8h2v1h-2zM36 8h2v1h-2zM41 8h4v2h-4zM52 8h2v1h-2zM57 8h4v2h-4zM63 8h3v2h-3zM68 8h2v1h-2zM18 9h4v1h-4zM24 9h3v1h-3zM29 9h3v1h-3zM36 9h3v1h-3zM52 9h3v1h-3zM68 9h3v1h-3z\"/><path fill=\"#ffd24b\" d=\"M3 10h4v4h-4zM13 10h4v4h-4zM18 10h4v5h-4zM24 10h4v5h-4zM29 10h4v2h-4zM41 10h4v7h-4zM52 10h4v5h-4zM57 10h4v4h-4zM63 10h3v4h-3zM68 10h3v4h-3zM48 11h2v1h-2zM30 12h3v1h-3zM47 12h3v1h-3zM31 13h7v1h-7zM46 13h4v1h-4zM3 14h9v1h-9zM47 14h3v1h-3zM36 17h2v1h-2zM41 17h3v1h-3zM37 18h6v1h-6z\"/><path fill=\"#aa65ce\" d=\"M13 16h4v1h-4zM31 16h4v1h-4zM57 16h4v1h-4zM63 16h3v1h-3zM68 16h3v1h-3zM3 17h9v1h-9zM18 17h4v1h-4zM24 17h4v1h-4zM47 17h9v1h-9zM37 21h6v1h-6z\"/></svg>";
+
+// ============================================================================
+// ZERO-FILE PROCEDURAL WEBAUDIO SYNTH (6 bespoke sonic identities)
+// ============================================================================
+const SFX = (() => {
+  let ctx = null;
+  let comp = null;
+  let noiseBuf = null;
+  let pulseWave = null;
+  let enabled = true;
+  let panValue = 0;
+
+  function ensure() {
+    if (!enabled) return null;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!ctx) {
+        ctx = new AC({ latencyHint: 'interactive' });
+        comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -16;
+        comp.knee.value = 8;
+        comp.ratio.value = 4;
+        comp.attack.value = 0.003;
+        comp.release.value = 0.09;
+        const master = ctx.createGain();
+        master.gain.value = 0.52;
+        comp.connect(master);
+        master.connect(ctx.destination);
+
+        noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+        const data = noiseBuf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        // Authentic LineJam 3-odd-harmonic rounded square wave (from web/src/sound.ts)
+        pulseWave = ctx.createPeriodicWave(
+          new Float32Array(6),
+          new Float32Array([0, 1, 0, 0.27, 0, 0.09])
+        );
+      }
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      return ctx;
+    } catch {
+      return null;
+    }
+  }
+
+  function route(ac, customPan) {
+    if (ac.createStereoPanner) {
+      const p = ac.createStereoPanner();
+      p.pan.value = Math.max(-0.45, Math.min(0.45, customPan ?? panValue));
+      p.connect(comp);
+      return p;
+    }
+    return comp;
+  }
+
+  function tone(ac, dest, { type = 'sine', freq = 440, toFreq = null, dur = 0.14, gain = 0.16, delay = 0, attack = 0.004, periodic = false }) {
+    const t = ac.currentTime + delay;
+    const osc = ac.createOscillator();
+    const env = ac.createGain();
+    if (periodic && pulseWave) osc.setPeriodicWave(pulseWave);
+    else osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (toFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, toFreq), t + dur * 0.72);
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(gain, t + attack);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(env);
+    env.connect(dest);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  }
+
+  function noise(ac, dest, { from = 1200, to = 3200, q = 1.1, dur = 0.08, gain = 0.09, delay = 0 }) {
+    if (!noiseBuf) return;
+    const t = ac.currentTime + delay;
+    const src = ac.createBufferSource();
+    src.buffer = noiseBuf;
+    const flt = ac.createBiquadFilter();
+    flt.type = 'bandpass';
+    flt.Q.value = q;
+    flt.frequency.setValueAtTime(from, t);
+    flt.frequency.exponentialRampToValueAtTime(Math.max(80, to), t + dur * 0.75);
+    const env = ac.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.linearRampToValueAtTime(gain, t + dur * 0.12);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(flt);
+    flt.connect(env);
+    env.connect(dest);
+    src.start(t, Math.random() * 0.4, dur + 0.02);
+  }
+
+  // Balatro ascending pentatonic scale for word-by-word escalation
+  const SCALE = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99, 880.0];
+
+  function play(dir, cue, arg = 0) {
+    const ac = ensure();
+    if (!ac) return;
+    const dest = route(ac);
+
+    if (cue === 'studio-chime') {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        tone(ac, dest, { type: 'triangle', freq: f, dur: 0.24, gain: 0.11, delay: i * 0.045 });
+      });
+      return;
+    }
+
+    if (cue === 'word') {
+      const idx = Math.max(0, Math.min(SCALE.length - 1, Number(arg) || 0));
+      const f = SCALE[idx];
+      if (dir === 'prism') {
+        tone(ac, dest, { type: 'sine', freq: f * 2, toFreq: f * 1.98, dur: 0.22, gain: 0.12 });
+        tone(ac, dest, { type: 'triangle', freq: f * 2.756, dur: 0.12, gain: 0.045 });
+        noise(ac, dest, { from: 3200, to: 5200, q: 2.2, dur: 0.035, gain: 0.04 });
+      } else if (dir === 'honkish') {
+        tone(ac, dest, { type: 'triangle', freq: f, dur: 0.13, gain: 0.14 });
+        tone(ac, dest, { type: 'sine', freq: f * 2, dur: 0.09, gain: 0.05 });
+        noise(ac, dest, { from: 900, to: 1800, dur: 0.04, gain: 0.05 });
+      } else if (dir === 'pixel') {
+        tone(ac, dest, { periodic: true, freq: f * 1.25, toFreq: f * 1.28, dur: 0.12, gain: 0.085 });
+        noise(ac, dest, { from: 2600, to: 1100, dur: 0.04, gain: 0.045 });
+      } else if (dir === 'ribbon') {
+        noise(ac, dest, { from: 2200, to: 900, q: 1.5, dur: 0.036, gain: 0.11 });
+        tone(ac, dest, { type: 'square', freq: 180 + idx * 24, toFreq: 95, dur: 0.045, gain: 0.05 });
+      } else if (dir === 'orbital') {
+        tone(ac, dest, { type: 'sine', freq: f, dur: 0.28, gain: 0.12 });
+        tone(ac, dest, { type: 'sine', freq: f * 1.5, dur: 0.22, gain: 0.045, delay: 0.02 });
+      } else {
+        // juice
+        tone(ac, dest, { type: 'sine', freq: f * 0.85, toFreq: f * 1.65, dur: 0.11, gain: 0.16 });
+        tone(ac, dest, { type: 'triangle', freq: f * 2, dur: 0.09, gain: 0.06, delay: 0.025 });
+      }
+      return;
+    }
+
+    if (cue === 'target') {
+      // Balatro exact-word-count lock-in chord!
+      if (dir === 'ribbon') {
+        // Mechanical carriage return bell DING!
+        tone(ac, dest, { type: 'sine', freq: 2349.3, dur: 0.42, gain: 0.12 });
+        tone(ac, dest, { type: 'sine', freq: 4720, dur: 0.22, gain: 0.04 });
+        return;
+      }
+      const notes = dir === 'juice' ? [523.25, 659.25, 783.99, 1046.5] : [440, 554.37, 659.25, 880];
+      notes.forEach((f, i) => {
+        tone(ac, dest, {
+          periodic: dir === 'pixel',
+          type: dir === 'prism' ? 'sine' : 'triangle',
+          freq: f,
+          dur: 0.26,
+          gain: dir === 'pixel' ? 0.065 : 0.1,
+          delay: i * 0.032,
+        });
+      });
+      tone(ac, dest, { type: 'sine', freq: 115, toFreq: 52, dur: 0.11, gain: 0.16 });
+      return;
+    }
+
+    if (cue === 'over') {
+      tone(ac, dest, { type: 'triangle', freq: 185, toFreq: 118, dur: 0.14, gain: 0.14 });
+      noise(ac, dest, { from: 1200, to: 420, dur: 0.08, gain: 0.07 });
+      return;
+    }
+
+    if (cue === 'pass') {
+      // Hitstop impact + celebratory upward pass sweep!
+      tone(ac, dest, { type: 'sine', freq: 140, toFreq: 48, dur: 0.16, gain: 0.22 });
+      noise(ac, dest, { from: 900, to: 4600, dur: 0.16, gain: 0.11, delay: 0.02 });
+      const chord = dir === 'orbital' ? [329.63, 493.88, 659.25, 987.77] : [392, 493.88, 587.33, 783.99, 987.77];
+      chord.forEach((f, i) => {
+        tone(ac, dest, {
+          periodic: dir === 'pixel',
+          type: dir === 'juice' ? 'sawtooth' : 'triangle',
+          freq: f,
+          dur: 0.28,
+          gain: dir === 'juice' ? 0.05 : 0.09,
+          delay: 0.055 + i * 0.042,
+        });
+      });
+      return;
+    }
+
+    if (cue === 'arrival') {
+      // Honkish avatar ring arrival chime
+      tone(ac, dest, { type: 'sine', freq: 587.33, dur: 0.18, gain: 0.11 });
+      tone(ac, dest, { type: 'sine', freq: 880, dur: 0.26, gain: 0.1, delay: 0.09 });
+      return;
+    }
+
+    if (cue === 'tick') {
+      // Slot machine / reel click
+      const pitch = 680 + (Number(arg) || 0) * 35;
+      tone(ac, dest, { type: 'triangle', freq: pitch, toFreq: pitch * 0.65, dur: 0.032, gain: 0.09 });
+      noise(ac, dest, { from: 2600, to: 1400, dur: 0.024, gain: 0.05 });
+      return;
+    }
+
+    if (cue === 'lock') {
+      // Slot lock-in / crown drop fanfare
+      tone(ac, dest, { type: 'sine', freq: 130, toFreq: 55, dur: 0.16, gain: 0.22 });
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+        tone(ac, dest, { type: 'triangle', freq: f, dur: 0.36, gain: 0.1, delay: 0.04 + i * 0.05 });
+      });
+      return;
+    }
+
+    if (cue === 'reveal') {
+      // Lush reveal swell
+      noise(ac, dest, { from: 600, to: 3600, dur: 0.22, gain: 0.08 });
+      [261.63, 329.63, 392.0, 493.88, 587.33].forEach((f, i) => {
+        tone(ac, dest, { type: 'sine', freq: f, dur: 0.55, gain: 0.07, delay: i * 0.055 });
+      });
+      return;
+    }
+
+    if (cue === 'collide') {
+      // Emoji collision boing + rising combo ping!
+      const combo = Math.min(10, Number(arg) || 1);
+      const base = 320 * Math.pow(1.075, combo);
+      tone(ac, dest, { type: 'sine', freq: base, toFreq: base * 1.48, dur: 0.09, gain: 0.13 });
+      return;
+    }
+
+    if (cue === 'haptic') {
+      // Relative-coord double-tap tactile glass pop
+      tone(ac, dest, { type: 'sine', freq: 210, toFreq: 90, dur: 0.055, gain: 0.15 });
+      tone(ac, dest, { type: 'sine', freq: 920, toFreq: 1320, dur: 0.09, gain: 0.075, delay: 0.015 });
+      return;
+    }
+
+    if (cue === 'creature') {
+      const hz = Number(arg) || 440;
+      noise(ac, dest, { from: 3000, to: 1500, dur: 0.055, gain: 0.06 });
+      tone(ac, dest, { type: 'sine', freq: 165, toFreq: 130, dur: 0.075, gain: 0.09, delay: 0.008 });
+      tone(ac, dest, { periodic: true, freq: hz, dur: 0.21, gain: 0.065, delay: 0.014 });
+      return;
+    }
+
+    if (cue === 'peel') {
+      noise(ac, dest, { from: 1100, to: 4200, dur: 0.11, gain: 0.09 });
+      tone(ac, dest, { type: 'sine', freq: 440, toFreq: 660, dur: 0.09, gain: 0.07 });
+      return;
+    }
+
+    if (cue === 'charge') {
+      const pct = Math.max(0, Math.min(1, Number(arg) || 0));
+      tone(ac, dest, { type: 'sine', freq: 240 + pct * 440, dur: 0.07, gain: 0.07 });
+      return;
+    }
+
+    // Default crisp tap
+    tone(ac, dest, { type: 'triangle', freq: 520, toFreq: 340, dur: 0.045, gain: 0.08 });
+  }
+
+  return {
+    play,
+    isEnabled: () => enabled,
+    setEnabled(val) {
+      enabled = Boolean(val);
+      if (enabled) play('studio', 'studio-chime');
+    },
+    setPanFromClientX(clientX) {
+      if (typeof window !== 'undefined' && window.innerWidth > 0) {
+        panValue = Math.max(-0.4, Math.min(0.4, (clientX / window.innerWidth - 0.5) * 0.8));
+      }
+    },
+  };
+})();
+
+// ============================================================================
+// PER-PROTOTYPE PARTICLE, STREAMING GRAIN & 2D EMOJI-COLLISION ENGINE
+// ============================================================================
+const FX = (() => {
+  const worlds = new Map();
+  let rafId = null;
+
+  function reducedMotion() {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function getWorld(dirId) {
+    let w = worlds.get(dirId);
+    if (!w) {
+      w = { grains: [], emojis: [], combo: 0, lastHit: 0, canvas: null, ctx: null };
+      worlds.set(dirId, w);
+    }
+    return w;
+  }
+
+  function attachCanvas(dirId, canvas) {
+    const w = getWorld(dirId);
+    w.canvas = canvas;
+    w.ctx = canvas.getContext('2d');
+    syncSize(w);
+  }
+
+  function syncSize(w) {
+    if (!w.canvas) return;
+    const rect = w.canvas.getBoundingClientRect();
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const tw = Math.max(1, Math.round(rect.width * dpr));
+    const th = Math.max(1, Math.round(rect.height * dpr));
+    if (w.canvas.width !== tw || w.canvas.height !== th) {
+      w.canvas.width = tw;
+      w.canvas.height = th;
+    }
+    w.w = rect.width;
+    w.h = rect.height;
+    w.dpr = dpr;
+  }
+
+  function ensureLoop() {
+    if (rafId) return;
+    let last = performance.now();
+    function step(now) {
+      const dt = Math.min(0.035, (now - last) / 1000);
+      last = now;
+      let alive = false;
+      for (const [dirId, w] of worlds.entries()) {
+        if (!w.canvas || !w.ctx || !w.canvas.isConnected) continue;
+        if (!w.grains.length && !w.emojis.length) {
+          if (w.hadFrame) {
+            w.ctx.clearRect(0, 0, w.canvas.width, w.canvas.height);
+            w.hadFrame = false;
+          }
+          continue;
+        }
+        alive = true;
+        w.hadFrame = true;
+        syncSize(w);
+        const c = w.ctx;
+        c.save();
+        c.scale(w.dpr, w.dpr);
+        c.clearRect(0, 0, w.w, w.h);
+
+        // 1. Update & draw streaming grains
+        for (let i = w.grains.length - 1; i >= 0; i--) {
+          const g = w.grains[i];
+          g.life += dt;
+          if (g.life >= g.maxLife) {
+            w.grains.splice(i, 1);
+            continue;
+          }
+          if (g.tx !== undefined) {
+            // Stream smoothly toward target point (Manaburn Flow grain grammar)
+            g.vx += (g.tx - g.x) * 14 * dt;
+            g.vy += (g.ty - g.y) * 14 * dt;
+            g.vx *= 0.91;
+            g.vy *= 0.91;
+          } else {
+            g.vy += (g.gravity || 220) * dt;
+            g.vx *= 0.97;
+          }
+          g.x += g.vx * dt;
+          g.y += g.vy * dt;
+          const alpha = 1 - g.life / g.maxLife;
+          c.globalAlpha = Math.max(0, alpha);
+          c.fillStyle = g.color;
+          c.beginPath();
+          if (g.square) {
+            c.fillRect(g.x - g.r, g.y - g.r, g.r * 2, g.r * 2);
+          } else {
+            c.arc(g.x, g.y, g.r * (0.4 + 0.6 * alpha), 0, Math.PI * 2);
+            c.fill();
+          }
+        }
+
+        // 2. Update & collide 2D physics emojis!
+        for (let i = w.emojis.length - 1; i >= 0; i--) {
+          const e = w.emojis[i];
+          e.life += dt;
+          if (e.life >= e.maxLife) {
+            w.emojis.splice(i, 1);
+            continue;
+          }
+          e.vy += 310 * dt;
+          e.x += e.vx * dt;
+          e.y += e.vy * dt;
+          e.rot += e.vrot * dt;
+
+          // Wall bounce
+          if (e.x < e.r) { e.x = e.r; e.vx = Math.abs(e.vx) * 0.82; }
+          if (e.x > w.w - e.r) { e.x = w.w - e.r; e.vx = -Math.abs(e.vx) * 0.82; }
+          if (e.y < e.r + 36) { e.y = e.r + 36; e.vy = Math.abs(e.vy) * 0.78; }
+          if (e.y > w.h - e.r - 12) {
+            e.y = w.h - e.r - 12;
+            e.vy = -Math.abs(e.vy) * 0.72;
+            e.vx *= 0.92;
+          }
+        }
+
+        // Elastic circle-circle emoji collision!
+        for (let i = 0; i < w.emojis.length; i++) {
+          for (let j = i + 1; j < w.emojis.length; j++) {
+            const a = w.emojis[i];
+            const b = w.emojis[j];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dist = Math.hypot(dx, dy);
+            const minD = a.r + b.r;
+            if (dist > 0.01 && dist < minD) {
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const overlap = (minD - dist) * 0.52;
+              a.x -= nx * overlap; a.y -= ny * overlap;
+              b.x += nx * overlap; b.y += ny * overlap;
+              const dvx = b.vx - a.vx;
+              const dvy = b.vy - a.vy;
+              const rel = dvx * nx + dvy * ny;
+              if (rel < 0) {
+                const imp = -1.65 * rel * 0.5;
+                a.vx -= imp * nx; a.vy -= imp * ny;
+                b.vx += imp * nx; b.vy += imp * ny;
+                a.vrot += (Math.random() - 0.5) * 6;
+                b.vrot += (Math.random() - 0.5) * 6;
+                if (now - w.lastHit > 65) {
+                  w.lastHit = now;
+                  w.combo = Math.min(12, w.combo + 1);
+                  SFX.play(dirId, 'collide', w.combo);
+                  const mx = (a.x + b.x) / 2;
+                  const my = (a.y + b.y) / 2;
+                  for (let k = 0; k < 7; k++) {
+                    const ang = Math.random() * Math.PI * 2;
+                    const spd = 65 + Math.random() * 140;
+                    w.grains.push({
+                      x: mx, y: my, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 40,
+                      r: 3, color: ['#ffd426', '#ff4fa0', '#4ce3d4', '#ffffff'][k % 4],
+                      life: 0, maxLife: 0.48, gravity: 180,
+                    });
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // Draw emojis
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        for (const e of w.emojis) {
+          const fade = e.life > e.maxLife - 0.6 ? (e.maxLife - e.life) / 0.6 : 1;
+          c.save();
+          c.globalAlpha = Math.max(0, fade);
+          c.translate(e.x, e.y);
+          c.rotate(e.rot);
+          c.font = `${Math.round(e.r * 1.65)}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+          c.fillText(e.char, 0, 0);
+          c.restore();
+        }
+        c.restore();
+      }
+      if (alive) rafId = requestAnimationFrame(step);
+      else rafId = null;
+    }
+    rafId = requestAnimationFrame(step);
+  }
+
+  function burst(dirId, x, y, colors, count = 18, square = false) {
+    if (reducedMotion()) return;
+    const w = getWorld(dirId);
+    syncSize(w);
+    const cx = x ?? (w.w || 360) * 0.5;
+    const cy = y ?? (w.h || 500) * 0.48;
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const spd = 85 + Math.random() * 180;
+      w.grains.push({
+        x: cx, y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 65,
+        r: 2.5 + Math.random() * 3,
+        color: colors[i % colors.length],
+        life: 0,
+        maxLife: 0.55 + Math.random() * 0.35,
+        gravity: 240,
+        square,
+      });
+    }
+    ensureLoop();
+  }
+
+  function stream(dirId, fromX, fromY, toX, toY, colors, count = 24, square = false) {
+    if (reducedMotion()) return;
+    const w = getWorld(dirId);
+    syncSize(w);
+    for (let i = 0; i < count; i++) {
+      w.grains.push({
+        x: fromX + (Math.random() - 0.5) * 32,
+        y: fromY + (Math.random() - 0.5) * 20,
+        tx: toX + (Math.random() - 0.5) * 24,
+        ty: toY + (Math.random() - 0.5) * 24,
+        vx: (Math.random() - 0.5) * 160,
+        vy: -80 - Math.random() * 120,
+        r: 2.4 + Math.random() * 2.6,
+        color: colors[i % colors.length],
+        life: 0,
+        maxLife: 0.62 + Math.random() * 0.25,
+        square,
+      });
+    }
+    ensureLoop();
+  }
+
+  function launchEmoji(dirId, char, originX, originY) {
+    const w = getWorld(dirId);
+    syncSize(w);
+    const x = originX ?? (w.w || 360) * (0.25 + Math.random() * 0.5);
+    const y = originY ?? (w.h || 620) * 0.72;
+    if (w.emojis.length > 14) w.emojis.shift();
+    w.emojis.push({
+      char,
+      x, y,
+      vx: (Math.random() - 0.5) * 290,
+      vy: -260 - Math.random() * 180,
+      r: 17,
+      rot: (Math.random() - 0.5) * 0.4,
+      vrot: (Math.random() - 0.5) * 4,
+      life: 0,
+      maxLife: 4.8,
+    });
+    SFX.play(dirId, 'collide', Math.min(8, w.emojis.length));
+    ensureLoop();
+  }
+
+  function hitstop(rootEl, badgeText, bgColor = '#ffd84d', fgColor = '#1a1200') {
+    if (!rootEl) return;
+    if (!reducedMotion()) {
+      rootEl.classList.remove('is-hitstop', 'is-recoil');
+      void rootEl.offsetWidth;
+      rootEl.classList.add('is-hitstop');
+      setTimeout(() => {
+        rootEl.classList.remove('is-hitstop');
+        rootEl.classList.add('is-recoil');
+        setTimeout(() => rootEl.classList.remove('is-recoil'), 300);
+      }, 62);
+    }
+    if (badgeText) {
+      const chip = document.createElement('div');
+      chip.className = 'lj-callout';
+      chip.textContent = badgeText;
+      chip.style.background = bgColor;
+      chip.style.color = fgColor;
+      rootEl.appendChild(chip);
+      setTimeout(() => chip.remove(), 960);
+    }
+    if (navigator.vibrate) {
+      try { navigator.vibrate(14); } catch {}
+    }
+  }
+
+  function doubleTapRipple(rootEl, dirId, relX, relY) {
+    const r = document.createElement('span');
+    r.className = 'lj-ripple';
+    r.style.left = `${relX}px`;
+    r.style.top = `${relY}px`;
+    rootEl.appendChild(r);
+    setTimeout(() => r.remove(), 650);
+    SFX.play(dirId, 'haptic');
+    burst(dirId, relX, relY, ['#ffffff', '#ffd84d', '#ff6fa8', '#66e6ff'], 12, dirId === 'pixel');
+    if (dirId === 'honkish' || dirId === 'juice' || dirId === 'orbital') {
+      const set = ['✨', '🔥', '🐝', '👑', '💜'];
+      launchEmoji(dirId, set[Math.floor(Math.random() * set.length)], relX, relY);
+    }
+    if (navigator.vibrate) {
+      try { navigator.vibrate([10, 20, 10]); } catch {}
+    }
+  }
+
+  return { attachCanvas, burst, stream, launchEmoji, hitstop, doubleTapRipple };
+})();
+
+// ============================================================================
+// AUTHENTIC LINEJAM RULES, CAST, THREADS & PLAYABLE MULTI-ROUND DATA
+// ============================================================================
+const ROUND_WORDS = [1, 2, 3, 4, 5, 4, 3, 2, 1];
+const ROOM_CODE = 'K7M4';
+
+const CAST_LIST = [
+  { id: 'loom', name: 'Gilly', pitch: 330 },
+  { id: 'vesper', name: 'Turnip', pitch: 371.25 },
+  { id: 'prism', name: 'Kindle', pitch: 412.5 },
+  { id: 'clover', name: 'Wisp', pitch: 495 },
+  { id: 'orrery', name: 'Fang', pitch: 550 },
+  { id: 'arch', name: 'Orbit', pitch: 660 },
+  { id: 'pinwheel', name: 'Boba', pitch: 742.5 },
+  { id: 'lattice', name: 'Morel', pitch: 825 },
+];
+
+const TABLE_PLAYERS = [
+  { seat: 0, penName: 'You', emblem: 'loom', isYou: true, isHost: true, thread: 'A pocket full of bees' },
+  { seat: 1, penName: 'Maya', emblem: 'prism', isYou: false, isHost: false, thread: 'The last train' },
+  { seat: 2, penName: 'Devon', emblem: 'vesper', isYou: false, isHost: false, thread: 'A stolen crown' },
+  { seat: 3, penName: 'Sora', emblem: 'clover', isYou: false, isHost: false, thread: 'A midnight feast' },
+];
+
+const EXTRA_FRIENDS = [
+  { penName: 'Jules', emblem: 'orrery', thread: 'A tiny dragon' },
+  { penName: 'Niko', emblem: 'arch', thread: 'A paper boat' },
+  { penName: 'Cleo', emblem: 'pinwheel', thread: 'A talking mirror' },
+  { penName: 'Rory', emblem: 'lattice', thread: 'A broken clock' },
+];
+
+// Real 9-round poetic prompts & joyful one-tap thumb chips (starting live at Round 4!)
+const ROUND_DATA = [
+  { prev: null, prevBy: null, chips: ['Midnight', 'Velvet', 'Lantern', 'Hush', 'Sparks', 'Honey'], sample: 'Midnight' },
+  { prev: 'Midnight', prevBy: 'Devon', chips: ['velvet', 'pockets', 'golden', 'whispered', 'drifted', 'glowed'], sample: 'velvet pockets' },
+  { prev: 'velvet pockets', prevBy: 'Sora', chips: ['hummed', 'like', 'static', 'warm', 'under', 'rain'], sample: 'hummed like static' },
+  { prev: 'hummed like static', prevBy: 'Maya', chips: ['warm', 'gold', 'wings', 'buzzed', 'inside', 'secret', 'honey', 'jars'], sample: 'warm gold wings buzzed' },
+  { prev: 'the conductor swallowed his whistle', prevBy: 'Devon', chips: ['while', 'five', 'tiny', 'bees', 'waltzed', 'across', 'velvet', 'tickets'], sample: 'while tiny bees waltzed softly' },
+  { prev: 'nobody noticed the golden crown', prevBy: 'Sora', chips: ['tilting', 'above', 'our', 'midnight', 'cake', 'quietly', 'shining'], sample: 'tilting above our cake' },
+  { prev: 'sparks jumped from the teacup', prevBy: 'Maya', chips: ['sweet', 'wild', 'thunder', 'laughed', 'twice', 'softly'], sample: 'sweet wild thunder' },
+  { prev: 'the last carriage lifted off', prevBy: 'Devon', chips: ['stars', 'applauded', 'homeward', 'drifting', 'honey', 'dawn'], sample: 'stars applauded' },
+  { prev: 'stars applauded', prevBy: 'Sora', chips: ['Encore!', 'Buzz.', 'Forever.', 'Home.', 'Again!'], sample: 'Encore!' },
+];
+
+const BASE_POEM = [
+  { round: 0, text: 'Midnight', by: 'Devon', emblem: 'vesper' },
+  { round: 1, text: 'velvet pockets', by: 'Sora', emblem: 'clover' },
+  { round: 2, text: 'hummed like static', by: 'Maya', emblem: 'prism' },
+  { round: 3, text: 'warm gold wings buzzed', by: 'You', emblem: 'loom' },
+  { round: 4, text: 'while the last train gasped', by: 'Maya', emblem: 'prism' },
+  { round: 5, text: 'stealing back its crown', by: 'Devon', emblem: 'vesper' },
+  { round: 6, text: 'before midnight dessert', by: 'Sora', emblem: 'clover' },
+  { round: 7, text: 'stars applauded', by: 'Maya', emblem: 'prism' },
+  { round: 8, text: 'Encore!', by: 'You', emblem: 'loom' },
+];
+
+function normalizeLine(text) {
+  return String(text || '').trim().split(/\s+/).filter(Boolean).join(' ');
+}
+function countWords(text) {
+  const n = normalizeLine(text);
+  return n ? n.split(' ').length : 0;
+}
+function wordCountMessage(target) {
+  return `Use ${target} ${target === 1 ? 'word' : 'words'}`;
+}
+
+const DIRECTIONS = [
+  {
+    id: 'prism',
+    num: '01',
+    name: 'Prism Foil',
+    tag: 'Balatro Liquid-Glass Deck',
+    blurb: 'Tilting refractive glass cards, pitch-climbing word chips, 60ms hitstop, flick-to-pass & slot reader reel.',
+    colors: ['#ffd84d', '#7f8cff', '#ff79c6', '#5bf2d6'],
+  },
+  {
+    id: 'honkish',
+    num: '02',
+    name: 'Honkish Table',
+    tag: 'Kinetic Presence Salon',
+    blurb: 'Avatar-ring arrival fills, onscreen stranger signature pad, draining perimeter pill, emoji collisions & crown drop.',
+    colors: ['#ff5c28', '#1f6feb', '#ffd426', '#18b86a'],
+  },
+  {
+    id: 'pixel',
+    num: '03',
+    name: 'Pixel Prism',
+    tag: 'Manaburn Handheld × Glass',
+    blurb: 'Canonical 8 pixel creatures on pentatonic keys, diamond arcade equalizer, thread cartridge & heart-flick.',
+    colors: ['#ffdf4b', '#fb4483', '#52d9bf', '#c6b4f7'],
+  },
+  {
+    id: 'ribbon',
+    num: '04',
+    name: 'Ribbon Press',
+    tag: 'Origami Fold & Tactile Print',
+    blurb: 'Exquisite-corpse creased vellum glass, typewriter carriage bell, 3D accordion unfold & Dawn/Dusk/Midnight seals.',
+    colors: ['#d64026', '#ffb84d', '#72f2eb', '#f5efe4'],
+  },
+  {
+    id: 'orbital',
+    num: '05',
+    name: 'Orbital Lounge',
+    tag: 'One-Handed Thumb-Arc Table',
+    blurb: 'Circular glass table with seat-to-seat grain streams, bottom thumb-arc bubbles & hold-to-charge slingshot orb.',
+    colors: ['#ff715b', '#4ce3d4', '#ffd84d', '#ffffff'],
+  },
+  {
+    id: 'juice',
+    num: '06',
+    name: 'Juice Box',
+    tag: 'Sticker-Glass Party Arcade',
+    blurb: 'Squash-and-stretch word magnets, press-and-hold peelable thread sticker, emoji collision pinball & curtain mic-drop.',
+    colors: ['#ff2e86', '#ffd426', '#275efe', '#18b86a'],
+  },
+];
+
+function createProtoState(dirId) {
+  return {
+    id: dirId,
+    phase: 'write', // 'lobby' | 'write' | 'suspense' | 'reveal'
+    round: 3, // Starts live in Round 4 of 9 (4 words — instantly fun!)
+    draft: '',
+    lastWordCount: 0,
+    error: '',
+    passedRounds: {}, // roundIndex -> user text
+    threadOpen: false,
+    peeling: false,
+    selectedEmblem: 'loom',
+    openStrangerMode: false,
+    signed: false,
+    lobbyCount: 4,
+    arrivingSeat: null,
+    waitingPassed: [true, true, false, false],
+    slotSpinning: false,
+    slotIndex: 0,
+    slotLocked: false,
+    readerTurn: 0,
+    revealedLines: 9,
+    unfoldedCount: 9,
+    largeType: false,
+    hearted: false,
+    hearts: 2,
+    edition: 'dawn', // ribbon press: 'dawn' | 'dusk' | 'midnight'
+    flippedThreads: {},
+    comboCount: 0,
+  };
+}
+
+function getPoemLines(st) {
+  return BASE_POEM.map((line) => {
+    if (st.passedRounds[line.round]) {
+      return {
+        ...line,
+        text: st.passedRounds[line.round],
+        by: 'You',
+        emblem: st.selectedEmblem,
+      };
+    }
+    return line;
+  });
+}
+
+function esc(s) {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// ============================================================================
+// 6 GENUINELY DISTINCT PROTOTYPE RENDERERS & INTERACTIVE CONTROLLER
+// ============================================================================
+const STUDIO = {
+  view: 'all', // 'all' | 'prism' | 'honkish' | 'pixel' | 'ribbon' | 'orbital' | 'juice'
+  viewport: 'phone', // 'phone' | 'desktop'
+  theme: 'light', // 'light' | 'dark'
+  states: {},
+};
+
+for (const d of DIRECTIONS) STUDIO.states[d.id] = createProtoState(d.id);
+
+function emblemSvg(id, cls = 'emb-svg') {
+  const raw = EMBLEM_SVGS[id] || EMBLEM_SVGS.loom;
+  return raw.replace('<svg ', `<svg class="${cls}" `);
+}
+
+function getLobbyPlayers(st) {
+  const list = TABLE_PLAYERS.map((p, i) => (i === 0 ? { ...p, emblem: st.selectedEmblem } : p));
+  for (let i = 4; i < st.lobbyCount && i - 4 < EXTRA_FRIENDS.length; i++) {
+    list.push({ seat: i, ...EXTRA_FRIENDS[i - 4], isYou: false, isHost: false });
+  }
+  return list;
+}
+
+function renderSharedThreads(st, dirId) {
+  const players = TABLE_PLAYERS.map((p, i) => (i === 0 ? { ...p, emblem: st.selectedEmblem } : p));
+  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px;">
+    ${players
+      .map((p) => {
+        const open = Boolean(st.flippedThreads[p.seat]);
+        return `<button type="button" data-act="flip-thread" data-dir="${dirId}" data-seat="${p.seat}"
+          style="border:1px solid currentColor;border-radius:14px;padding:8px 10px;background:${open ? 'rgba(255,212,38,0.22)' : 'rgba(128,128,128,0.09)'};color:inherit;text-align:left;display:flex;align-items:center;gap:8px;opacity:${open ? 1 : 0.88};">
+          ${emblemSvg(p.emblem, 'emb-svg-sm')}
+          <span style="min-width:0;line-height:1.2;">
+            <span style="display:block;font-size:11px;opacity:0.7;font-weight:700;">${esc(p.penName)}</span>
+            <span style="display:block;font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${open ? esc(p.thread) : 'Tap to flip'}</span>
+          </span>
+        </button>`;
+      })
+      .join('')}
+  </div>`;
+}
+
+function renderCastPicker(st, dirId) {
+  return `<div class="px-cast-grid">
+    ${CAST_LIST.map(
+      (c) => `<button type="button" class="px-creature-key${st.selectedEmblem === c.id ? ' is-selected' : ''}" data-act="pick-emblem" data-dir="${dirId}" data-emblem="${c.id}" aria-pressed="${st.selectedEmblem === c.id}">
+        ${emblemSvg(c.id, 'emb-svg-sm')}
+        <span>${c.name}</span>
+      </button>`
+    ).join('')}
+  </div>`;
+}
+
+// ----------------------------------------------------------------------------
+// 1. PRISM FOIL — Balatro Liquid-Glass Deck
+// ----------------------------------------------------------------------------
+function renderPrism(st) {
+  const target = ROUND_WORDS[st.round];
+  const rd = ROUND_DATA[st.round];
+  const words = normalizeLine(st.draft) ? normalizeLine(st.draft).split(' ') : [];
+  const wc = words.length;
+  const over = wc > target;
+  const ready = wc === target;
+
+  const tabs = ['lobby', 'write', 'suspense', 'reveal']
+    .map(
+      (p) => `<button type="button" class="prism-tab${st.phase === p ? ' is-active' : ''}" data-act="phase" data-dir="prism" data-phase="${p}">${p === 'lobby' ? 'Lobby' : p === 'write' ? `R${st.round + 1}/9` : p === 'suspense' ? 'Spin' : 'Reveal'}</button>`
+    )
+    .join('');
+
+  let mainCol = '';
+  let sideCol = '';
+
+  if (st.phase === 'lobby') {
+    const players = getLobbyPlayers(st);
+    mainCol = `<div class="prism-foil-card">
+      <div class="p-row"><span class="p-label">Liquid Glass Room</span><span class="mono" style="font-weight:800;font-size:18px;">${ROOM_CODE}</span></div>
+      <h3 style="margin:6px 0 12px;font-size:21px;letter-spacing:-0.02em;">Deal your foil deck.</h3>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${players
+          .map(
+            (p) => `<div class="p-row" style="padding:8px 12px;border-radius:16px;background:var(--p-glass-strong);border:1px solid var(--p-border);">
+            <span style="display:flex;align-items:center;gap:9px;font-weight:750;">${emblemSvg(p.emblem, 'emb-svg')} ${esc(p.penName)} ${p.isHost ? '<span class="mono" style="font-size:10px;padding:2px 6px;border-radius:99px;background:var(--p-gold);color:var(--p-gold-ink);">HOST</span>' : ''}</span>
+            <span class="mono" style="font-size:11px;opacity:0.7;">Ready</span>
+          </div>`
+          )
+          .join('')}
+      </div>
+      <div class="p-row" style="margin-top:12px;">
+        <button type="button" class="prism-word-btn" data-act="add-friend" data-dir="prism" style="flex:1;">+ Invite friend</button>
+        <button type="button" class="prism-flick-thumb" data-act="phase" data-dir="prism" data-phase="write" style="flex:1;justify-content:center;">Start 9 rounds</button>
+      </div>
+    </div>`;
+    sideCol = `<div class="prism-foil-card">
+      <div class="p-label" style="margin-bottom:8px;">Choose your creature</div>
+      ${renderCastPicker(st, 'prism')}
+      <p style="margin:10px 0 0;font-size:12px;opacity:0.75;">Tip: Double-tap anywhere on a glass card for refraction ripples &amp; audio haptics.</p>
+    </div>`;
+  } else if (st.phase === 'write') {
+    const slotHtml = Array.from({ length: Math.max(target, wc) }, (_, i) => {
+      if (i < wc) {
+        return `<span class="prism-chip${i >= target ? ' prism-chip-over' : ''} lj-pop">${esc(words[i])}</span>`;
+      }
+      return `<span class="prism-chip-empty">${i + 1}</span>`;
+    }).join('');
+
+    mainCol = `<div class="prism-foil-card${ready ? ' is-ready' : ''}" data-tilt-card="prism">
+      <div class="p-row">
+        <span class="p-label">Passed from ${esc(rd.prevBy || 'Fresh poem')}</span>
+        <span class="mono" style="font-weight:800;font-size:12px;padding:3px 9px;border-radius:99px;background:${ready ? 'var(--p-gold)' : 'var(--p-chip-bg)'};color:${ready ? 'var(--p-gold-ink)' : 'inherit'};" data-live-tally="prism">${wc}/${target} WORDS</span>
+      </div>
+      <p class="prism-prev-quote">${rd.prev ? `“${esc(rd.prev)}”` : 'Start the very first word…'}</p>
+      <div class="prism-word-slots" data-live-slots="prism">${slotHtml}</div>
+      <input type="text" class="prism-input" data-input="draft" data-dir="prism" value="${esc(st.draft)}" placeholder="Type ${target} ${target === 1 ? 'word' : 'words'} or tap chips…" aria-label="Your line for Prism Foil" />
+      <p class="p-err" data-live-err="prism">${over ? wordCountMessage(target) : esc(st.error)}</p>
+      <div class="prism-suggestions">
+        ${rd.chips.map((w) => `<button type="button" class="prism-word-btn" data-act="add-word" data-dir="prism" data-word="${esc(w)}">+ ${esc(w)}</button>`).join('')}
+        ${wc > 0 ? `<button type="button" class="prism-word-btn" data-act="clear-draft" data-dir="prism" style="opacity:0.75;">Clear</button>` : ''}
+      </div>
+      <div class="prism-flick-rail flick-track${ready ? ' is-ready' : ''}" data-flick-track="prism">
+        <button type="button" class="prism-flick-thumb flick-knob" data-flick-knob="prism" data-act="pass-line" data-dir="prism" ${ready ? '' : 'disabled'}>
+          <span>Pass it on</span><span>→</span>
+        </button>
+        <span class="prism-flick-label">${ready ? 'Tap or flick right →' : `Need ${target} words`}</span>
+      </div>
+    </div>`;
+
+    sideCol = `<div class="prism-foil-card" style="padding:14px 16px;">
+      <div class="p-row">
+        <span class="p-label">Diamond Rhythm</span>
+        <span class="mono" style="font-size:12px;font-weight:800;">Round ${st.round + 1} of 9</span>
+      </div>
+      <div style="display:flex;gap:4px;margin:10px 0 12px;">
+        ${ROUND_WORDS.map(
+          (w, i) => `<button type="button" data-act="jump-round" data-dir="prism" data-round="${i}" style="flex:1;min-height:44px;border-radius:10px;border:1px solid var(--p-border);background:${i === st.round ? 'var(--p-gold)' : i < st.round ? 'var(--p-chip-bg)' : 'var(--p-glass-strong)'};color:${i === st.round ? 'var(--p-gold-ink)' : 'inherit'};font-weight:850;font-size:13px;" class="mono">${w}</button>`
+        ).join('')}
+      </div>
+      <button type="button" data-act="toggle-thread" data-dir="prism" style="width:100%;border-radius:16px;border:1px solid var(--p-border);background:var(--p-glass-strong);color:inherit;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;font-weight:750;">
+        <span>🧵 ${st.threadOpen ? 'A pocket full of bees' : 'Hidden thread (tap to peek)'}</span>
+        <span class="mono" style="font-size:11px;opacity:0.7;">${st.threadOpen ? 'HIDE' : 'PEEK'}</span>
+      </button>
+    </div>`;
+  } else if (st.phase === 'suspense') {
+    const pick = TABLE_PLAYERS[st.slotIndex % TABLE_PLAYERS.length];
+    mainCol = `<div class="prism-foil-card" style="text-align:center;">
+      <div class="p-label">Honkish Reader Match Spin</div>
+      <h3 style="margin:6px 0 4px;font-size:20px;">Who reads Poem 1 aloud?</h3>
+      <div class="prism-slot-window">
+        <div class="lj-pop" style="display:flex;align-items:center;gap:12px;font-size:22px;font-weight:850;">
+          ${emblemSvg(pick.seat === 0 ? st.selectedEmblem : pick.emblem, 'emb-svg-lg')}
+          <span>${esc(pick.penName)}</span>
+          ${st.slotLocked ? '<span class="lj-crown-drop">👑</span>' : ''}
+        </div>
+      </div>
+      <div class="p-row" style="margin-top:10px;">
+        <button type="button" class="prism-flick-thumb" data-act="spin-slot" data-dir="prism" style="flex:1;justify-content:center;">${st.slotSpinning ? 'Spinning…' : 'Spin reader reel'}</button>
+        <button type="button" class="prism-word-btn" data-act="phase" data-dir="prism" data-phase="reveal" style="flex:1;">Open poem →</button>
+      </div>
+    </div>`;
+    sideCol = `<div class="prism-foil-card">
+      <div class="p-label" style="margin-bottom:8px;">Calm Table Check-in</div>
+      ${TABLE_PLAYERS.map(
+        (p, idx) => `<div class="p-row" style="padding:7px 0;border-bottom:1px solid var(--p-border);">
+          <span style="display:flex;align-items:center;gap:8px;font-weight:700;">${emblemSvg(idx === 0 ? st.selectedEmblem : p.emblem, 'emb-svg-sm')} ${esc(p.penName)}</span>
+          <span class="mono" style="font-size:12px;font-weight:750;opacity:${st.waitingPassed[idx] ? 1 : 0.55};">${st.waitingPassed[idx] ? '✓ Passed' : 'Writing…'}</span>
+        </div>`
+      ).join('')}
+    </div>`;
+  } else {
+    const lines = getPoemLines(st);
+    mainCol = `<div class="prism-foil-card${st.largeType ? ' is-large-type' : ''}">
+      <div class="p-row" style="margin-bottom:8px;">
+        <span class="p-label">Poem 1 of 4 · Read aloud</span>
+        <button type="button" class="prism-word-btn" data-act="toggle-type" data-dir="prism" aria-pressed="${st.largeType}">A / AA</button>
+      </div>
+      <div>
+        ${lines
+          .map(
+            (l, i) => `<div class="p-poem-line lj-burst-line" style="animation-delay:${i * 55}ms;">
+              <span class="p-poem-text">${esc(l.text)}</span>
+              <span class="p-poem-by">${esc(l.by)}</span>
+            </div>`
+          )
+          .join('')}
+      </div>
+      <div class="p-row" style="margin-top:12px;">
+        <button type="button" class="prism-flick-thumb" data-act="heart-poem" data-dir="prism" style="flex:1;justify-content:center;">${st.hearted ? '💖 Hearted' : '🤍 Heart poem'} <span class="mono">${st.hearts}</span></button>
+        <button type="button" class="prism-word-btn" data-act="phase" data-dir="prism" data-phase="write">Write next</button>
+      </div>
+    </div>`;
+    sideCol = `<div class="prism-foil-card">
+      <div class="p-label">Guess the hidden threads</div>
+      <p style="margin:4px 0 8px;font-size:12.5px;opacity:0.75;">Guess aloud together, then flip each glass card.</p>
+      ${renderSharedThreads(st, 'prism')}
+    </div>`;
+  }
+
+  return `<header class="prism-top">
+      <span class="prism-badge">${MARK_SVG} <span>LineJam · Prism</span></span>
+      <span class="prism-badge mono">${ROOM_CODE} · R${st.round + 1}/9</span>
+    </header>
+    <nav class="prism-tabs" aria-label="Prism Foil phases">${tabs}</nav>
+    <div class="prism-body"><div>${mainCol}</div><div>${sideCol}</div></div>`;
+}
+
+// ----------------------------------------------------------------------------
+// 2. HONKISH TABLE — Kinetic Presence & Ring Choreography
+// ----------------------------------------------------------------------------
+function renderHonkish(st) {
+  const target = ROUND_WORDS[st.round];
+  const rd = ROUND_DATA[st.round];
+  const wc = countWords(st.draft);
+  const over = wc > target;
+  const ready = wc === target;
+  const players = getLobbyPlayers(st);
+
+  const nav = ['lobby', 'write', 'suspense', 'reveal']
+    .map(
+      (p) => `<button type="button" class="honk-nav-btn${st.phase === p ? ' is-active' : ''}" data-act="phase" data-dir="honkish" data-phase="${p}">${p === 'lobby' ? 'Arrive' : p === 'write' ? 'Write' : p === 'suspense' ? 'Table' : 'Crown'}</button>`
+    )
+    .join('');
+
+  const avatarStrip = `<div class="honk-card">
+    <div class="p-row" style="margin-bottom:10px;">
+      <span class="p-label">Live Table Presence</span>
+      <button type="button" data-act="add-friend" data-dir="honkish" style="border:1px solid var(--h-line);background:var(--h-card-sub);color:inherit;border-radius:999px;padding:0 12px;font-size:12px;font-weight:750;">+ Ring arrival</button>
+    </div>
+    <div class="honk-avatars">
+      ${players.slice(0, 5).map((p, idx) => {
+        const filled = st.arrivingSeat === idx ? 0 : 138;
+        const passed = st.waitingPassed[idx % 4];
+        return `<div class="honk-seat">
+          <div class="honk-avatar-wrap">
+            <svg class="honk-avatar-ring" viewBox="0 0 54 54">
+              <circle cx="27" cy="27" r="22" fill="none" stroke="var(--h-line)" stroke-width="3.5" />
+              <circle cx="27" cy="27" r="22" fill="none" stroke="${passed ? 'var(--h-accent)' : 'var(--h-accent-2)'}" stroke-width="3.5" stroke-linecap="round"
+                stroke-dasharray="138" stroke-dashoffset="${st.arrivingSeat === idx ? 0 : 14}" class="honk-ring-progress" />
+            </svg>
+            <div class="honk-avatar-core">${emblemSvg(p.emblem, 'emb-svg')}</div>
+          </div>
+          <span style="font-size:11.5px;font-weight:750;">${esc(p.penName)}</span>
+        </div>`;
+      }).join('')}
+    </div>
+  </div>`;
+
+  const emojiArena = `<div class="honk-card" style="padding:12px 14px;">
+    <div class="p-row" style="margin-bottom:8px;">
+      <span class="p-label">Emoji-Collision Reactions</span>
+      <span class="mono" style="font-size:11px;opacity:0.7;">Tap fast to collide!</span>
+    </div>
+    <div class="honk-emoji-bar">
+      ${['🔥', '✨', '😂', '🥹', '👑'].map((em) => `<button type="button" class="honk-emoji-btn" data-act="emoji" data-dir="honkish" data-emoji="${em}">${em}</button>`).join('')}
+    </div>
+  </div>`;
+
+  let mainCol = '';
+  let sideCol = `${avatarStrip}<div style="height:10px;"></div>${emojiArena}`;
+
+  if (st.phase === 'lobby') {
+    mainCol = `<div class="honk-card">
+      <div class="p-row" style="margin-bottom:8px;">
+        <span class="p-label">Onscreen Stranger Signature</span>
+        <button type="button" data-act="toggle-stranger" data-dir="honkish" style="border:1px solid var(--h-line);background:${st.openStrangerMode ? 'var(--h-accent)' : 'var(--h-card-sub)'};color:${st.openStrangerMode ? '#fff' : 'inherit'};border-radius:999px;padding:0 12px;font-size:11.5px;font-weight:750;">${st.openStrangerMode ? 'Open table ON' : 'Private table'}</button>
+      </div>
+      <p style="margin:0 0 8px;font-size:13px;opacity:0.78;">Draw one quick flourish to join an open table (Honkish ritual without legal prose).</p>
+      <canvas class="honk-sig-canvas" data-sig-canvas="honkish" width="320" height="112"></canvas>
+      <div class="p-row" style="margin-top:10px;">
+        <button type="button" data-act="clear-sig" data-dir="honkish" style="border:1px solid var(--h-line);background:transparent;color:inherit;border-radius:12px;padding:0 14px;font-weight:700;">Clear</button>
+        <button type="button" class="honk-cta" data-act="phase" data-dir="honkish" data-phase="write" style="flex:1;">${st.signed ? 'Signed · Enter Table →' : 'Sit at Table →'}</button>
+      </div>
+    </div>`;
+  } else if (st.phase === 'write') {
+    mainCol = `<div class="honk-card">
+      <div class="p-row">
+        <span class="p-label">From ${esc(rd.prevBy || 'Opening')} · Round ${st.round + 1}/9</span>
+        <span class="mono" style="font-weight:850;font-size:13px;color:${ready ? 'var(--h-accent)' : 'inherit'};" data-live-tally="honkish">${wc}/${target}</span>
+      </div>
+      <p style="margin:8px 0 12px;font-size:23px;font-weight:800;letter-spacing:-0.025em;line-height:1.18;">${rd.prev ? esc(rd.prev) : 'Write the opening word.'}</p>
+      <input type="text" data-input="draft" data-dir="honkish" value="${esc(st.draft)}" placeholder="Your ${target}-word continuation…" aria-label="Your line for Honkish Table"
+        style="width:100%;border:1.5px solid var(--h-line);border-radius:16px;background:var(--h-card-sub);color:inherit;padding:12px 14px;font-weight:650;outline:none;" />
+      <p class="p-err" data-live-err="honkish">${over ? wordCountMessage(target) : esc(st.error)}</p>
+      <div class="p-wrap" style="margin:8px 0 12px;">
+        ${rd.chips.map((w) => `<button type="button" data-act="add-word" data-dir="honkish" data-word="${esc(w)}" style="border:1px solid var(--h-line);background:var(--h-card-sub);color:inherit;border-radius:999px;padding:0 13px;font-weight:750;font-size:13.5px;">${esc(w)}</button>`).join('')}
+      </div>
+      <div class="p-row">
+        <button type="button" data-act="toggle-thread" data-dir="honkish" style="border:1px solid var(--h-line);background:transparent;color:inherit;border-radius:14px;padding:0 12px;font-size:12px;font-weight:750;">🧵 ${st.threadOpen ? 'Pocket of bees' : 'Thread'}</button>
+        <button type="button" class="honk-cta" data-act="pass-line" data-dir="honkish" style="flex:1;" ${ready ? '' : 'disabled'}>Pass it on →</button>
+      </div>
+    </div>`;
+  } else if (st.phase === 'suspense') {
+    const pick = TABLE_PLAYERS[st.slotIndex % TABLE_PLAYERS.length];
+    mainCol = `<div class="honk-card" style="text-align:center;">
+      <span class="p-label">Slot-Machine Reader Match</span>
+      <div style="margin:14px auto;padding:14px;border-radius:20px;background:var(--h-card-sub);display:flex;align-items:center;justify-content:center;gap:12px;font-size:21px;font-weight:850;">
+        ${emblemSvg(pick.seat === 0 ? st.selectedEmblem : pick.emblem, 'emb-svg-lg')}
+        <span>${esc(pick.penName)}</span>
+        ${st.slotLocked ? '<span class="lj-crown-drop">👑</span>' : ''}
+      </div>
+      <div class="p-row">
+        <button type="button" class="honk-cta" data-act="spin-slot" data-dir="honkish" style="flex:1;">${st.slotSpinning ? 'Locking in…' : 'Spin table match'}</button>
+        <button type="button" data-act="phase" data-dir="honkish" data-phase="reveal" style="border:1px solid var(--h-line);background:var(--h-card-sub);color:inherit;border-radius:16px;padding:0 16px;font-weight:750;">Read →</button>
+      </div>
+    </div>`;
+  } else {
+    const lines = getPoemLines(st);
+    mainCol = `<div class="honk-card${st.largeType ? ' is-large-type' : ''}">
+      <div class="p-row" style="margin-bottom:8px;">
+        <span class="p-label">1.5s Burst Reveal ${st.hearted ? '<span class="lj-crown-drop">👑</span>' : ''}</span>
+        <button type="button" data-act="toggle-type" data-dir="honkish" style="border:1px solid var(--h-line);background:var(--h-card-sub);color:inherit;border-radius:10px;padding:0 10px;font-weight:800;">A/AA</button>
+      </div>
+      ${lines
+        .map(
+          (l, i) => `<div class="p-poem-line lj-burst-line" style="animation-delay:${i * 75}ms;border-bottom:1px solid var(--h-line);">
+            <span class="p-poem-text">${esc(l.text)}</span>
+            <span class="p-poem-by">${esc(l.by)}</span>
+          </div>`
+        )
+        .join('')}
+      <div class="p-row" style="margin-top:12px;">
+        <button type="button" class="honk-cta" data-act="heart-poem" data-dir="honkish" style="flex:1;">${st.hearted ? '👑 Crowned Poem' : '👑 Drop Crown'} · ${st.hearts}</button>
+      </div>
+      ${renderSharedThreads(st, 'honkish')}
+    </div>`;
+  }
+
+  return `<header class="honk-header">
+      <strong style="font-size:16px;letter-spacing:-0.02em;">LineJam</strong>
+      <div class="honk-pill-timer">
+        <svg class="honk-pill-svg" viewBox="0 0 180 36" preserveAspectRatio="none">
+          <rect x="1.5" y="1.5" width="177" height="33" rx="16.5" fill="none" stroke="var(--h-accent)" stroke-width="2.5" class="honk-drain-rect" />
+        </svg>
+        <span class="mono">ROOM ${ROOM_CODE}</span>
+        <span>· R${st.round + 1}/9</span>
+      </div>
+    </header>
+    <nav class="honk-nav" aria-label="Honkish Table phases">${nav}</nav>
+    <div class="honk-body"><div>${sideCol}</div><div>${mainCol}</div></div>`;
+}
+
+// ----------------------------------------------------------------------------
+// 3. PIXEL PRISM — Evolved Manaburn Handheld × Liquid Glass
+// ----------------------------------------------------------------------------
+function renderPixel(st) {
+  const target = ROUND_WORDS[st.round];
+  const rd = ROUND_DATA[st.round];
+  const wc = countWords(st.draft);
+  const over = wc > target;
+  const ready = wc === target;
+
+  const tabs = ['lobby', 'write', 'suspense', 'reveal']
+    .map(
+      (p) => `<button type="button" class="px-key-btn${st.phase === p ? ' is-active' : ''}" style="flex:1;" data-act="phase" data-dir="pixel" data-phase="${p}">${p === 'lobby' ? 'Cast' : p === 'write' ? 'Deck' : p === 'suspense' ? 'Pass' : 'Poem'}</button>`
+    )
+    .join('');
+
+  const diamondEq = `<div class="px-diamond" aria-label="9 round word diamond">
+    ${ROUND_WORDS.map(
+      (w, i) => `<button type="button" class="px-bar${i < st.round ? ' is-done' : i === st.round ? ' is-now' : ''} mono" style="height:${18 + w * 5}px;min-height:44px;" data-act="jump-round" data-dir="pixel" data-round="${i}">${w}</button>`
+    ).join('')}
+  </div>`;
+
+  let leftCol = `<div class="px-glass-screen">
+    <div class="p-row" style="margin-bottom:8px;">
+      <span class="p-label">Pentatonic Cast Keys</span>
+      <span class="mono" style="font-size:11px;font-weight:800;">Tap to play!</span>
+    </div>
+    ${renderCastPicker(st, 'pixel')}
+    <div style="margin-top:10px;">${diamondEq}</div>
+  </div>`;
+
+  let rightCol = '';
+  if (st.phase === 'lobby') {
+    rightCol = `<div class="px-glass-screen">
+      <div class="p-label">Pixel Pass × Liquid Glass</div>
+      <h3 style="margin:6px 0 10px;font-size:20px;">Gather round · <span class="mono">${ROOM_CODE}</span></h3>
+      <p style="margin:0 0 12px;font-size:13px;opacity:0.82;">Tap any creature key to hear its authentic pentatonic pitch from LineJam.</p>
+      <button type="button" class="px-key-btn is-active" data-act="phase" data-dir="pixel" data-phase="write" style="width:100%;font-size:15px;">Start Game →</button>
+    </div>`;
+  } else if (st.phase === 'write') {
+    rightCol = `<div class="px-glass-screen">
+      <div class="p-row">
+        <span class="p-label">Passed to you · R${st.round + 1}/9</span>
+        <span class="mono" style="font-weight:900;font-size:13px;" data-live-tally="pixel">${wc}/${target}</span>
+      </div>
+      <p style="margin:6px 0 10px;font-size:20px;font-weight:850;">${rd.prev ? `“${esc(rd.prev)}”` : 'Begin with 1 word!'}</p>
+      <input type="text" data-input="draft" data-dir="pixel" value="${esc(st.draft)}" placeholder="Write ${target} ${target === 1 ? 'word' : 'words'}…" aria-label="Your line for Pixel Prism"
+        style="width:100%;border:2px solid var(--px-edge);border-radius:10px;background:var(--px-key);color:var(--px-ink);padding:10px 12px;font-weight:750;" />
+      <p class="p-err" data-live-err="pixel">${over ? wordCountMessage(target) : esc(st.error)}</p>
+      <div class="p-wrap" style="margin:6px 0 10px;">
+        ${rd.chips.map((w) => `<button type="button" class="px-key-btn" data-act="add-word" data-dir="pixel" data-word="${esc(w)}">${esc(w)}</button>`).join('')}
+      </div>
+      <button type="button" class="px-cartridge" data-act="toggle-thread" data-dir="pixel">
+        <span>💾 ${st.threadOpen ? 'A pocket full of bees' : 'Hidden Thread Cartridge'}</span>
+        <span class="mono">${st.threadOpen ? 'EJECT' : 'PEEK'}</span>
+      </button>
+      <div class="prism-flick-rail flick-track${ready ? ' is-ready' : ''}" data-flick-track="pixel" style="border:2px solid var(--px-edge);border-radius:12px;background:var(--px-key);margin-top:10px;">
+        <button type="button" class="px-key-btn is-active flick-knob" data-flick-knob="pixel" data-act="pass-line" data-dir="pixel" style="display:inline-flex;align-items:center;gap:7px;padding:0 16px;" ${ready ? '' : 'disabled'}>
+          <span style="width:18px;height:18px;display:inline-block;">${MARK_SVG}</span><span>Pass it on</span>
+        </button>
+        <span class="prism-flick-label">${ready ? 'Flick heart →' : `Use ${target} words`}</span>
+      </div>
+    </div>`;
+  } else if (st.phase === 'suspense') {
+    const pick = TABLE_PLAYERS[st.slotIndex % TABLE_PLAYERS.length];
+    rightCol = `<div class="px-glass-screen" style="text-align:center;">
+      <div class="p-label">Cartridge Reader Roulette</div>
+      <div style="margin:12px 0;padding:12px;border:2px solid var(--px-edge);border-radius:12px;background:var(--px-key);display:flex;align-items:center;justify-content:center;gap:10px;font-size:20px;font-weight:900;">
+        ${emblemSvg(pick.seat === 0 ? st.selectedEmblem : pick.emblem, 'emb-svg-lg')}
+        <span>${esc(pick.penName)}</span>
+      </div>
+      <div class="p-row">
+        <button type="button" class="px-key-btn is-active" data-act="spin-slot" data-dir="pixel" style="flex:1;">Spin reader</button>
+        <button type="button" class="px-key-btn" data-act="phase" data-dir="pixel" data-phase="reveal" style="flex:1;">Open scroll →</button>
+      </div>
+    </div>`;
+  } else {
+    const lines = getPoemLines(st);
+    rightCol = `<div class="px-glass-screen${st.largeType ? ' is-large-type' : ''}">
+      <div class="p-row" style="margin-bottom:6px;">
+        <span class="p-label">Scroll 1 of 4 · Double-tap for ♥</span>
+        <button type="button" class="px-key-btn" data-act="toggle-type" data-dir="pixel">A/AA</button>
+      </div>
+      ${lines
+        .map(
+          (l, i) => `<div class="p-poem-line lj-burst-line" style="animation-delay:${i * 55}ms;">
+            <span class="p-poem-text">${esc(l.text)}</span>
+            <span class="p-poem-by">${esc(l.by)}</span>
+          </div>`
+        )
+        .join('')}
+      <div class="p-row" style="margin-top:10px;">
+        <button type="button" class="px-key-btn is-active" data-act="heart-poem" data-dir="pixel" style="flex:1;">${st.hearted ? '♥ Hearted' : '♡ Heart'} (${st.hearts})</button>
+        <button type="button" class="px-key-btn" data-act="phase" data-dir="pixel" data-phase="write">Play again</button>
+      </div>
+      ${renderSharedThreads(st, 'pixel')}
+    </div>`;
+  }
+
+  return `<header class="px-top">
+      <div class="px-logo-wrap">${WORDMARK_SVG}</div>
+      <span class="px-code-chip mono">${ROOM_CODE}</span>
+    </header>
+    <nav class="px-tabs" aria-label="Pixel Prism phases">${tabs}</nav>
+    <div class="px-body"><div>${leftCol}</div><div>${rightCol}</div></div>`;
+}
+
+// ----------------------------------------------------------------------------
+// 4. RIBBON PRESS — Kinetic Typewriter & Origami Fold
+// ----------------------------------------------------------------------------
+function renderRibbon(st) {
+  const target = ROUND_WORDS[st.round];
+  const rd = ROUND_DATA[st.round];
+  const wc = countWords(st.draft);
+  const over = wc > target;
+  const ready = wc === target;
+  const lines = getPoemLines(st);
+
+  const nav = ['lobby', 'write', 'suspense', 'reveal']
+    .map(
+      (p) => `<button type="button" class="rib-tab${st.phase === p ? ' is-active' : ''}" data-act="phase" data-dir="ribbon" data-phase="${p}">${p === 'lobby' ? 'Colophon' : p === 'write' ? 'Fold' : p === 'suspense' ? 'Draw' : 'Unfold'}</button>`
+    )
+    .join('');
+
+  let mainCol = '';
+  let sideCol = `<div class="rib-slip" style="padding:14px 16px;">
+    <div class="p-row" style="margin-bottom:8px;">
+      <span class="p-label">Keepsake Ink Edition</span>
+      <span class="mono" style="font-size:11px;">${st.edition.toUpperCase()}</span>
+    </div>
+    <div class="p-row">
+      ${['dawn', 'dusk', 'midnight']
+        .map(
+          (ed) => `<button type="button" data-act="set-edition" data-dir="ribbon" data-edition="${ed}"
+            style="flex:1;border:1px solid var(--r-line);border-radius:8px;background:${st.edition === ed ? 'var(--r-vermilion)' : 'transparent'};color:${st.edition === ed ? '#fff' : 'inherit'};font-weight:750;font-size:12px;text-transform:capitalize;">${ed}</button>`
+        )
+        .join('')}
+    </div>
+    <div style="margin-top:12px;padding-top:10px;border-top:1px dashed var(--r-line);display:flex;justify-content:space-between;align-items:center;">
+      <span style="font-size:12.5px;opacity:0.8;">🧵 Secret thread: <strong>${st.threadOpen ? 'A pocket full of bees' : 'Folded inside'}</strong></span>
+      <button type="button" data-act="toggle-thread" data-dir="ribbon" style="border:1px solid var(--r-line);background:transparent;color:inherit;border-radius:8px;padding:0 12px;font-size:12px;font-weight:700;">${st.threadOpen ? 'Fold' : 'Unfold'}</button>
+    </div>
+  </div>`;
+
+  if (st.phase === 'lobby') {
+    mainCol = `<div class="rib-slip" style="padding:18px;">
+      <span class="p-label">Exquisite Corpse Press · Folio ${ROOM_CODE}</span>
+      <h3 style="margin:8px 0 8px;font-size:24px;font-weight:700;">Write one line, fold the crease, pass the sheet.</h3>
+      <p style="margin:0 0 14px;font-size:14px;opacity:0.78;">Carriage bell rings on exact word count. Accordion unfolds all nine creases for the reading circle.</p>
+      <button type="button" class="rib-seal-btn" data-act="phase" data-dir="ribbon" data-phase="write" style="width:100%;">Insert Paper Slip →</button>
+    </div>`;
+  } else if (st.phase === 'write') {
+    mainCol = `<div class="rib-slip">
+      <div class="rib-crease">
+        <div class="p-row">
+          <span class="p-label">Crease ${st.round} · Peeking line from ${esc(rd.prevBy || 'Blank page')}</span>
+          <span class="mono" style="font-size:12px;font-weight:800;color:${ready ? 'var(--r-vermilion)' : 'inherit'};" data-live-tally="ribbon">${wc}/${target} words</span>
+        </div>
+        <p class="rib-crease-line">${rd.prev ? `“${esc(rd.prev)}”` : '— First crease —'}</p>
+      </div>
+      <div class="rib-compose-zone">
+        <input type="text" data-input="draft" data-dir="ribbon" value="${esc(st.draft)}" placeholder="Type ${target} ${target === 1 ? 'word' : 'words'} on the platen…" aria-label="Your line for Ribbon Press"
+          style="width:100%;border:0;border-bottom:2px solid var(--r-line);background:transparent;color:inherit;padding:10px 4px;font-size:19px;font-family:Georgia,serif;outline:none;" />
+        <p class="p-err" data-live-err="ribbon">${over ? wordCountMessage(target) : esc(st.error)}</p>
+        <div class="p-wrap" style="margin:8px 0 14px;">
+          ${rd.chips.map((w) => `<button type="button" data-act="add-word" data-dir="ribbon" data-word="${esc(w)}" style="border:1px solid var(--r-line);background:var(--r-paper-fold);color:inherit;border-radius:6px;padding:0 11px;font-size:13.5px;font-family:Georgia,serif;">${esc(w)}</button>`).join('')}
+        </div>
+        <div class="p-row">
+          <span class="mono" style="font-size:11.5px;opacity:0.7;">${ready ? '🔔 BELL READY' : `TARGET ${target}`}</span>
+          <button type="button" class="rib-seal-btn" data-act="pass-line" data-dir="ribbon" ${ready ? '' : 'disabled'}>Fold &amp; Pass →</button>
+        </div>
+      </div>
+    </div>`;
+  } else if (st.phase === 'suspense') {
+    const pick = TABLE_PLAYERS[st.slotIndex % TABLE_PLAYERS.length];
+    mainCol = `<div class="rib-slip" style="padding:20px;text-align:center;">
+      <span class="p-label">Drawing the Reader’s Folio</span>
+      <p style="font-size:26px;font-weight:700;margin:14px 0;">${esc(pick.penName)} ${st.slotLocked ? '✦' : ''}</p>
+      <div class="p-row">
+        <button type="button" class="rib-seal-btn" data-act="spin-slot" data-dir="ribbon" style="flex:1;">Draw reader</button>
+        <button type="button" data-act="phase" data-dir="ribbon" data-phase="reveal" style="flex:1;border:1px solid var(--r-line);background:transparent;color:inherit;border-radius:999px;font-weight:700;">Unfold sheet →</button>
+      </div>
+    </div>`;
+  } else {
+    mainCol = `<div class="rib-slip${st.largeType ? ' is-large-type' : ''}">
+      <div class="p-row" style="padding:12px 14px;border-bottom:1px solid var(--r-line);">
+        <span class="p-label">Accordion Proof · ${st.unfoldedCount}/9 creases</span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" data-act="unfold-step" data-dir="ribbon" style="border:1px solid var(--r-line);background:var(--r-paper-fold);color:inherit;border-radius:8px;padding:0 10px;font-size:12px;font-weight:750;">${st.unfoldedCount >= 9 ? 'Re-fold' : 'Unfold next'}</button>
+          <button type="button" data-act="toggle-type" data-dir="ribbon" style="border:1px solid var(--r-line);background:transparent;color:inherit;border-radius:8px;padding:0 10px;font-weight:750;">A/AA</button>
+        </div>
+      </div>
+      <div>
+        ${lines
+          .map(
+            (l, i) => `<div class="rib-accordion-row${i >= st.unfoldedCount ? ' is-folded' : ''}">
+              <span class="p-poem-text" style="font-weight:400;">${esc(l.text)}</span>
+              <span class="p-poem-by mono">${esc(l.by)}</span>
+            </div>`
+          )
+          .join('')}
+      </div>
+      <div class="p-row" style="padding:12px 14px;">
+        <button type="button" class="rib-seal-btn" data-act="heart-poem" data-dir="ribbon" style="flex:1;">${st.hearted ? 'Wax Seal Stamped ♥' : 'Stamp Wax Seal'} · ${st.hearts}</button>
+      </div>
+    </div>`;
+    sideCol += `<div class="rib-slip" style="padding:14px;margin-top:10px;"><div class="p-label">Guess Threads</div>${renderSharedThreads(st, 'ribbon')}</div>`;
+  }
+
+  return `<header class="rib-head">
+      <span style="font-size:17px;font-weight:700;letter-spacing:0.02em;">LINEJAM PRESS</span>
+      <span class="mono" style="font-size:12px;font-weight:700;">№ ${ROOM_CODE} · R${st.round + 1}/9</span>
+    </header>
+    <nav class="rib-nav" aria-label="Ribbon Press phases">${nav}</nav>
+    <div class="rib-body"><div>${mainCol}</div><div>${sideCol}</div></div>`;
+}
+
+// ----------------------------------------------------------------------------
+// 5. ORBITAL LOUNGE — Radial Table & One-Handed Thumb-Arc
+// ----------------------------------------------------------------------------
+function renderOrbital(st) {
+  const target = ROUND_WORDS[st.round];
+  const rd = ROUND_DATA[st.round];
+  const wc = countWords(st.draft);
+  const over = wc > target;
+  const ready = wc === target;
+  const activeSeat = st.phase === 'suspense' ? st.slotIndex % 4 : st.round % 4;
+  const posCls = ['s-bottom', 's-left', 's-top', 's-right'];
+
+  const centerText =
+    st.phase === 'lobby'
+      ? `<div><span class="p-label">Room ${ROOM_CODE}</span><div style="font-size:20px;font-weight:850;margin-top:4px;">4 Seated</div><div style="font-size:12px;opacity:0.75;margin-top:2px;">Double-tap ring for orbit pop</div></div>`
+      : st.phase === 'write'
+        ? `<div><span class="p-label">From ${esc(rd.prevBy || 'Center')}</span><div style="font-size:18px;font-weight:850;margin-top:5px;line-height:1.2;">${rd.prev ? `“${esc(rd.prev)}”` : 'First word'}</div><div class="mono" style="margin-top:8px;font-size:12px;font-weight:800;color:${ready ? 'var(--o-accent)' : 'var(--o-sea)'};" data-live-tally="orbital">${wc}/${target} WORDS</div></div>`
+        : st.phase === 'suspense'
+          ? `<div><span class="p-label">Spotlight</span><div style="font-size:22px;font-weight:850;margin-top:4px;">${esc(TABLE_PLAYERS[activeSeat].penName)}</div><div style="font-size:12px;opacity:0.75;">Reading next</div></div>`
+          : `<div><span class="p-label">Poem 1 of 4</span><div style="font-size:18px;font-weight:850;margin-top:4px;">${st.hearted ? '💖 Hearted' : 'Reading Circle'}</div><div class="mono" style="font-size:12px;margin-top:4px;">${st.hearts} hearts</div></div>`;
+
+  const tableOrb = `<div class="orb-table-wrap" data-orb-table="orbital">
+    ${TABLE_PLAYERS.map(
+      (p, i) => `<div class="orb-seat ${posCls[i]}${activeSeat === i ? ' is-active' : ''}" title="${esc(p.penName)}">
+        ${emblemSvg(i === 0 ? st.selectedEmblem : p.emblem, 'emb-svg')}
+      </div>`
+    ).join('')}
+    ${centerText}
+  </div>`;
+
+  let thumbDeck = '';
+  if (st.phase === 'lobby') {
+    thumbDeck = `<div class="orb-thumb-deck">
+      <div class="p-label">One-Handed Night Table</div>
+      <p style="margin:0;font-size:13px;opacity:0.8;">Every button sits in your bottom thumb arc while poems stream as grains around the glass orbit.</p>
+      <button type="button" class="orb-slingshot is-ready" data-act="phase" data-dir="orbital" data-phase="write">Begin Round 1 →</button>
+    </div>`;
+  } else if (st.phase === 'write') {
+    thumbDeck = `<div class="orb-thumb-deck">
+      <input type="text" data-input="draft" data-dir="orbital" value="${esc(st.draft)}" placeholder="Tap bubbles or type ${target} words…" aria-label="Your line for Orbital Lounge"
+        style="width:100%;border:1px solid var(--o-line);border-radius:16px;background:rgba(255,255,255,0.22);color:inherit;padding:11px 14px;font-weight:700;outline:none;" />
+      <p class="p-err" data-live-err="orbital" style="margin:0;">${over ? wordCountMessage(target) : esc(st.error)}</p>
+      <div class="p-wrap">
+        ${rd.chips.map((w) => `<button type="button" data-act="add-word" data-dir="orbital" data-word="${esc(w)}" style="border:1px solid var(--o-line);background:rgba(255,255,255,0.28);color:inherit;border-radius:999px;padding:0 13px;font-weight:750;font-size:13.5px;">${esc(w)}</button>`).join('')}
+      </div>
+      <button type="button" data-act="toggle-thread" data-dir="orbital" style="width:100%;border:1px solid var(--o-line);border-radius:14px;background:rgba(255,255,255,0.2);color:inherit;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:750;">
+        <span>🧵 ${st.threadOpen ? 'A pocket full of bees' : 'Hidden thread (peek)'}</span>
+        <span class="mono" style="opacity:0.7;">${st.threadOpen ? 'HIDE' : 'PEEK'}</span>
+      </button>
+      <button type="button" class="orb-slingshot${ready ? ' is-ready' : ''}" data-slingshot="orbital" data-act="pass-line" data-dir="orbital" ${ready ? '' : 'disabled'}>
+        <span class="orb-charge-fill" data-charge-fill="orbital"></span>
+        <span style="position:relative;z-index:2;">${ready ? 'Hold or Tap to Slingshot Pass ↗' : `Add ${target - wc > 0 ? target - wc : target} words`}</span>
+      </button>
+    </div>`;
+  } else if (st.phase === 'suspense') {
+    thumbDeck = `<div class="orb-thumb-deck">
+      <div class="p-row">
+        <button type="button" class="orb-slingshot is-ready" data-act="spin-slot" data-dir="orbital" style="flex:1;">Rotate Spotlight</button>
+        <button type="button" data-act="phase" data-dir="orbital" data-phase="reveal" style="border:1px solid var(--o-line);background:transparent;color:inherit;border-radius:999px;padding:0 16px;font-weight:800;">Read →</button>
+      </div>
+    </div>`;
+  } else {
+    const lines = getPoemLines(st);
+    thumbDeck = `<div class="orb-thumb-deck${st.largeType ? ' is-large-type' : ''}">
+      <div class="p-row">
+        <span class="p-label">Spotlight Verse</span>
+        <button type="button" data-act="toggle-type" data-dir="orbital" style="border:1px solid var(--o-line);background:transparent;color:inherit;border-radius:10px;padding:0 10px;font-weight:800;">A/AA</button>
+      </div>
+      <div style="max-height:240px;overflow-y:auto;padding-right:4px;">
+        ${lines.map((l) => `<div class="p-poem-line"><span class="p-poem-text" style="font-size:17px;">${esc(l.text)}</span><span class="p-poem-by">${esc(l.by)}</span></div>`).join('')}
+      </div>
+      <button type="button" class="orb-slingshot is-ready" data-act="heart-poem" data-dir="orbital">${st.hearted ? '💖 Hearted' : '🤍 Heart Poem'} · ${st.hearts}</button>
+      ${renderSharedThreads(st, 'orbital')}
+    </div>`;
+  }
+
+  return `<header class="orb-top">
+      <strong style="font-size:15px;">Orbital · <span class="mono">${ROOM_CODE}</span></strong>
+      <div style="display:flex;gap:4px;">
+        ${['lobby', 'write', 'suspense', 'reveal']
+          .map(
+            (p) => `<button type="button" data-act="phase" data-dir="orbital" data-phase="${p}"
+              style="border:1px solid var(--o-line);border-radius:999px;padding:0 10px;font-size:11.5px;font-weight:800;background:${st.phase === p ? 'var(--o-ink)' : 'transparent'};color:${st.phase === p ? 'var(--o-ring)' : 'inherit'};">${p[0].toUpperCase() + p.slice(1, 5)}</button>`
+          )
+          .join('')}
+      </div>
+    </header>
+    <div class="orb-body"><div>${tableOrb}</div><div>${thumbDeck}</div></div>`;
+}
+
+// ----------------------------------------------------------------------------
+// 6. JUICE BOX — Hyper-Playful Sticker-Glass Party Arcade
+// ----------------------------------------------------------------------------
+function renderJuice(st) {
+  const target = ROUND_WORDS[st.round];
+  const rd = ROUND_DATA[st.round];
+  const wc = countWords(st.draft);
+  const over = wc > target;
+  const ready = wc === target;
+
+  const tabs = ['lobby', 'write', 'suspense', 'reveal']
+    .map(
+      (p) => `<button type="button" class="jc-tab${st.phase === p ? ' is-active' : ''}" data-act="phase" data-dir="juice" data-phase="${p}">${p === 'lobby' ? 'Party' : p === 'write' ? 'Play!' : p === 'suspense' ? 'Spin!' : 'Drop!'}</button>`
+    )
+    .join('');
+
+  const pinballCard = `<div class="jc-sticker-card" style="padding:12px 14px;">
+    <div class="p-row" style="margin-bottom:8px;">
+      <span class="p-label">Emoji Pinball Tank</span>
+      <span class="jc-pill mono" style="padding:2px 8px;">COMBO ×${Math.max(1, st.comboCount)}</span>
+    </div>
+    <div style="display:flex;gap:6px;">
+      ${['🎉', '🐝', '🔥', '👑', '⚡'].map((em) => `<button type="button" class="jc-magnet" style="flex:1;font-size:19px;" data-act="emoji" data-dir="juice" data-emoji="${em}">${em}</button>`).join('')}
+    </div>
+  </div>`;
+
+  let mainCol = '';
+  if (st.phase === 'lobby') {
+    mainCol = `<div class="jc-sticker-card">
+      <div class="p-row"><span class="p-label">Sticker Party Room</span><span class="jc-pill mono">${ROOM_CODE}</span></div>
+      <h3 style="margin:8px 0 10px;font-size:22px;font-weight:900;">Loud laughs. Zero signup.</h3>
+      ${renderCastPicker(st, 'juice')}
+      <button type="button" class="jc-pass-btn" data-act="phase" data-dir="juice" data-phase="write" style="margin-top:12px;">Let’s Jam! →</button>
+    </div>`;
+  } else if (st.phase === 'write') {
+    mainCol = `<div class="jc-sticker-card">
+      <div class="p-row">
+        <span class="p-label">From ${esc(rd.prevBy || 'Opening')} · Round ${st.round + 1}/9</span>
+        <span class="jc-pill mono" data-live-tally="juice">${wc}/${target} ${ready ? '🔥' : ''}</span>
+      </div>
+      <p style="margin:8px 0 10px;font-size:22px;font-weight:900;line-height:1.15;">${rd.prev ? `“${esc(rd.prev)}”` : 'Drop word #1!'}</p>
+      <input type="text" data-input="draft" data-dir="juice" value="${esc(st.draft)}" placeholder="Tap magnets or type ${target} words…" aria-label="Your line for Juice Box"
+        style="width:100%;border:2.5px solid var(--j-border);border-radius:16px;background:rgba(255,255,255,0.42);color:inherit;padding:11px 14px;font-weight:800;outline:none;" />
+      <p class="p-err" data-live-err="juice">${over ? wordCountMessage(target) : esc(st.error)}</p>
+      <div class="p-wrap" style="margin:6px 0 12px;">
+        ${rd.chips.map((w) => `<button type="button" class="jc-magnet" data-act="add-word" data-dir="juice" data-word="${esc(w)}">${esc(w)}</button>`).join('')}
+      </div>
+      <button type="button" class="jc-peel-sticker" data-peel="juice" data-act="toggle-thread" data-dir="juice" style="margin-bottom:10px;">
+        <span>${st.peeling || st.threadOpen ? '🐝 A POCKET FULL OF BEES!' : '👀 Hold or Tap to Peel Secret Thread'}</span>
+        <span>${st.peeling || st.threadOpen ? 'OPEN' : 'PEEL'}</span>
+      </button>
+      <button type="button" class="jc-pass-btn" data-act="pass-line" data-dir="juice" ${ready ? '' : 'disabled'}>${ready ? 'SLAM & PASS IT ON! 💥' : `Need ${target} words`}</button>
+    </div>`;
+  } else if (st.phase === 'suspense') {
+    const pick = TABLE_PLAYERS[st.slotIndex % TABLE_PLAYERS.length];
+    mainCol = `<div class="jc-sticker-card" style="text-align:center;">
+      <span class="p-label">Curtain Call Spinner</span>
+      <div style="margin:12px 0;padding:14px;border:2.5px solid var(--j-border);border-radius:18px;background:var(--j-yellow);color:#1d1033;font-size:24px;font-weight:950;display:flex;align-items:center;justify-content:center;gap:10px;">
+        ${emblemSvg(pick.seat === 0 ? st.selectedEmblem : pick.emblem, 'emb-svg-lg')}
+        <span>${esc(pick.penName)}!</span>
+      </div>
+      <div class="p-row">
+        <button type="button" class="jc-pass-btn" data-act="spin-slot" data-dir="juice" style="flex:1;">SPIN!</button>
+        <button type="button" class="jc-magnet" data-act="phase" data-dir="juice" data-phase="reveal" style="flex:1;">Curtain Up →</button>
+      </div>
+    </div>`;
+  } else {
+    const lines = getPoemLines(st);
+    mainCol = `<div class="jc-sticker-card${st.largeType ? ' is-large-type' : ''}">
+      <div class="p-row" style="margin-bottom:8px;">
+        <span class="jc-pill">MIC DROP REVEAL</span>
+        <button type="button" class="jc-magnet" data-act="toggle-type" data-dir="juice">A/AA</button>
+      </div>
+      ${lines
+        .map(
+          (l, i) => `<div class="p-poem-line lj-burst-line" style="animation-delay:${i * 65}ms;${i === 4 || i === 8 ? 'background:rgba(255,212,38,0.28);padding:6px 8px;border-radius:10px;margin:2px 0;' : ''}">
+            <span class="p-poem-text">${esc(l.text)}</span>
+            <span class="p-poem-by">${esc(l.by)}</span>
+          </div>`
+        )
+        .join('')}
+      <button type="button" class="jc-pass-btn" data-act="heart-poem" data-dir="juice" style="margin-top:10px;">${st.hearted ? '💖 SUPER HEARTED!' : '💥 HEART THIS POEM'} (${st.hearts})</button>
+      ${renderSharedThreads(st, 'juice')}
+    </div>`;
+  }
+
+  return `<header class="jc-top">
+      <strong style="font-size:17px;font-weight:950;letter-spacing:-0.02em;">JUICE BOX</strong>
+      <span class="jc-pill mono">${ROOM_CODE} · R${st.round + 1}/9</span>
+    </header>
+    <nav class="jc-tabs" aria-label="Juice Box phases">${tabs}</nav>
+    <div class="jc-body"><div>${mainCol}</div><div>${pinballCard}</div></div>`;
+}
+
+const RENDERERS = {
+  prism: renderPrism,
+  honkish: renderHonkish,
+  pixel: renderPixel,
+  ribbon: renderRibbon,
+  orbital: renderOrbital,
+  juice: renderJuice,
+};
+
+// ============================================================================
+// STUDIO SHELL RENDER & SURGICAL PROTOTYPE UPDATES
+// ============================================================================
+function renderDirectionContent(dirId) {
+  const host = document.querySelector(`[data-proto-content="${dirId}"]`);
+  const root = document.querySelector(`[data-proto-root="${dirId}"]`);
+  if (!host || !root) return;
+  const st = STUDIO.states[dirId];
+  if (dirId === 'ribbon') root.setAttribute('data-edition', st.edition);
+  host.innerHTML = RENDERERS[dirId](st);
+  const canvas = root.querySelector('.proto-fx-canvas');
+  if (canvas) FX.attachCanvas(dirId, canvas);
+  if (dirId === 'honkish' && st.phase === 'lobby') setupSignaturePad(root);
+}
+
+function renderStudio() {
+  document.documentElement.setAttribute('data-theme', STUDIO.theme);
+  const stage = document.getElementById('studio-stage');
+  const isDesktop = STUDIO.viewport === 'desktop';
+  const showAll = STUDIO.view === 'all' && !isDesktop;
+  const activeDirs = showAll ? DIRECTIONS : [DIRECTIONS.find((d) => d.id === STUDIO.view) || DIRECTIONS[0]];
+
+  // Update top bar active pills
+  document.querySelectorAll('[data-studio-view]').forEach((b) => {
+    const v = b.getAttribute('data-studio-view');
+    const isAct = (showAll && v === 'all') || (!showAll && activeDirs[0].id === v);
+    b.classList.toggle('is-active', isAct);
+    b.setAttribute('aria-pressed', String(isAct));
+  });
+  document.querySelectorAll('[data-studio-vp]').forEach((b) => {
+    const isAct = b.getAttribute('data-studio-vp') === STUDIO.viewport;
+    b.classList.toggle('is-active', isAct);
+    b.setAttribute('aria-pressed', String(isAct));
+  });
+  document.querySelectorAll('[data-studio-theme]').forEach((b) => {
+    const isAct = b.getAttribute('data-studio-theme') === STUDIO.theme;
+    b.classList.toggle('is-active', isAct);
+    b.setAttribute('aria-pressed', String(isAct));
+  });
+  const soundBtn = document.querySelector('[data-studio-sound]');
+  if (soundBtn) {
+    soundBtn.classList.toggle('is-on', SFX.isEnabled());
+    soundBtn.setAttribute('aria-pressed', String(SFX.isEnabled()));
+    soundBtn.querySelector('[data-sound-label]').textContent = SFX.isEnabled() ? 'Sound ON' : 'Sound OFF';
+  }
+
+  stage.className = `studio-stage ${showAll ? 'is-all-grid' : 'is-single'}`;
+  stage.innerHTML = activeDirs
+    .map(
+      (d) => `<article class="way-wrap ${isDesktop ? 'is-desktop-wrap' : 'is-phone-wrap'}" data-way="${d.id}">
+        <div class="way-meta">
+          <div class="way-meta-left">
+            <div class="way-meta-kicker">
+              <span class="way-num mono">${d.num}</span>
+              <span>${d.name}</span>
+              <span style="font-weight:500;opacity:0.65;">· ${d.tag}</span>
+            </div>
+            <p class="way-meta-blurb">${d.blurb}</p>
+          </div>
+          <button type="button" class="way-focus-btn" data-studio-focus="${d.id}">${showAll ? 'Focus' : 'All 6'}</button>
+        </div>
+        <div class="device-frame ${isDesktop ? 'shell-desktop' : 'shell-phone'}">
+          <section class="proto-root d-${d.id}" data-proto-root="${d.id}" data-dir="${d.id}" aria-label="${d.name} interactive prototype">
+            <canvas class="proto-fx-canvas" aria-hidden="true"></canvas>
+            <div class="proto-content" data-proto-content="${d.id}"></div>
+            <div style="position:relative;z-index:5;text-align:center;font-size:11px;opacity:0.58;padding:4px 10px 10px;pointer-events:none;">Double-tap glass surface anywhere for haptic ripple &amp; sound</div>
+          </section>
+        </div>
+      </article>`
+    )
+    .join('');
+
+  for (const d of activeDirs) renderDirectionContent(d.id);
+}
+
+// ============================================================================
+// INTERACTIONS: TYPING, CHIP TAPS, FLICK-PASS, SLOT SPIN, SIGNATURE, DOUBLE-TAP
+// ============================================================================
+function updateDraftLive(dirId, newVal, fromChip = false) {
+  const st = STUDIO.states[dirId];
+  const root = document.querySelector(`[data-proto-root="${dirId}"]`);
+  const target = ROUND_WORDS[st.round];
+  const prevWc = st.lastWordCount;
+  st.draft = newVal;
+  const words = normalizeLine(newVal) ? normalizeLine(newVal).split(' ') : [];
+  const wc = words.length;
+  st.lastWordCount = wc;
+  st.error = '';
+
+  if (wc > prevWc) {
+    if (wc === target) {
+      SFX.play(dirId, 'target');
+      const d = DIRECTIONS.find((x) => x.id === dirId);
+      FX.hitstop(root, `${wc}/${target} LOCKED!`, d.colors[0], '#16120c');
+      FX.burst(dirId, null, null, d.colors, 20, dirId === 'pixel');
+    } else if (wc > target) {
+      SFX.play(dirId, 'over');
+      if (root) {
+        root.classList.remove('lj-wobble');
+        void root.offsetWidth;
+        root.classList.add('lj-wobble');
+      }
+    } else {
+      SFX.play(dirId, 'word', wc - 1);
+    }
+  }
+
+  if (fromChip) {
+    renderDirectionContent(dirId);
+    return;
+  }
+
+  // Surgical live update while typing so input focus & caret stay intact!
+  const tally = root?.querySelector(`[data-live-tally="${dirId}"]`);
+  if (tally) tally.textContent = dirId === 'prism' || dirId === 'orbital' ? `${wc}/${target} WORDS` : `${wc}/${target}`;
+  const errEl = root?.querySelector(`[data-live-err="${dirId}"]`);
+  if (errEl) errEl.textContent = wc > target ? wordCountMessage(target) : '';
+  const slots = root?.querySelector(`[data-live-slots="${dirId}"]`);
+  if (slots) {
+    slots.innerHTML = Array.from({ length: Math.max(target, wc) }, (_, i) =>
+      i < wc ? `<span class="prism-chip${i >= target ? ' prism-chip-over' : ''}">${esc(words[i])}</span>` : `<span class="prism-chip-empty">${i + 1}</span>`
+    ).join('');
+  }
+  const passBtn = root?.querySelector(`[data-act="pass-line"][data-dir="${dirId}"]`);
+  const ready = wc === target;
+  if (passBtn) passBtn.disabled = !ready;
+  const card = root?.querySelector('.prism-foil-card');
+  if (card) card.classList.toggle('is-ready', ready);
+  const rail = root?.querySelector(`[data-flick-track="${dirId}"]`);
+  if (rail) rail.classList.toggle('is-ready', ready);
+  const sling = root?.querySelector(`[data-slingshot="${dirId}"]`);
+  if (sling) sling.classList.toggle('is-ready', ready);
+}
+
+function passCurrentLine(dirId) {
+  const st = STUDIO.states[dirId];
+  const root = document.querySelector(`[data-proto-root="${dirId}"]`);
+  const target = ROUND_WORDS[st.round];
+  const clean = normalizeLine(st.draft);
+  if (countWords(clean) !== target) {
+    st.error = wordCountMessage(target);
+    SFX.play(dirId, 'over');
+    renderDirectionContent(dirId);
+    return;
+  }
+  st.passedRounds[st.round] = clean;
+  st.draft = '';
+  st.lastWordCount = 0;
+  st.error = '';
+  st.comboCount += 1;
+  SFX.play(dirId, 'pass');
+  const d = DIRECTIONS.find((x) => x.id === dirId);
+  const label = st.round === 4 ? 'CREST ×5 PASSED!' : st.round === 8 ? 'FINAL LINE PASSED!' : `ROUND ${st.round + 1} PASSED!`;
+  FX.hitstop(root, label, d.colors[0], '#16120c');
+  const rect = root?.getBoundingClientRect();
+  if (rect) {
+    FX.stream(dirId, rect.width * 0.5, rect.height * 0.72, rect.width * 0.5, rect.height * 0.14, d.colors, 26, dirId === 'pixel');
+  }
+  if (st.round < 8) {
+    st.round += 1;
+    st.waitingPassed = [true, true, true, false];
+    setTimeout(() => {
+      st.waitingPassed = [true, true, true, true];
+      if (STUDIO.states[dirId].phase === 'suspense') renderDirectionContent(dirId);
+    }, 650);
+  } else {
+    st.phase = 'suspense';
+    st.slotLocked = false;
+  }
+  renderDirectionContent(dirId);
+}
+
+function runSlotSpin(dirId) {
+  const st = STUDIO.states[dirId];
+  if (st.slotSpinning) return;
+  st.slotSpinning = true;
+  st.slotLocked = false;
+  let step = 0;
+  const totalSteps = 14;
+  function tick() {
+    st.slotIndex = (st.slotIndex + 1) % TABLE_PLAYERS.length;
+    SFX.play(dirId, 'tick', step);
+    renderDirectionContent(dirId);
+    step++;
+    if (step < totalSteps) {
+      setTimeout(tick, 65 + step * step * 1.8);
+    } else {
+      st.slotSpinning = false;
+      st.slotLocked = true;
+      SFX.play(dirId, 'lock');
+      const root = document.querySelector(`[data-proto-root="${dirId}"]`);
+      const d = DIRECTIONS.find((x) => x.id === dirId);
+      FX.hitstop(root, `${TABLE_PLAYERS[st.slotIndex].penName.toUpperCase()} READS!`, d.colors[0], '#16120c');
+      FX.burst(dirId, null, null, d.colors, 24, dirId === 'pixel');
+      renderDirectionContent(dirId);
+    }
+  }
+  tick();
+}
+
+function setupSignaturePad(root) {
+  const canvas = root.querySelector('[data-sig-canvas="honkish"]');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  let drawing = false;
+  let last = null;
+  function pt(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * canvas.width, y: ((e.clientY - r.top) / r.height) * canvas.height };
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    drawing = true;
+    last = pt(e);
+    canvas.setPointerCapture?.(e.pointerId);
+    SFX.play('honkish', 'word', 2);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drawing || !last) return;
+    const cur = pt(e);
+    ctx.strokeStyle = STUDIO.theme === 'dark' ? '#ff7342' : '#171614';
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(last.x, last.y);
+    ctx.lineTo(cur.x, cur.y);
+    ctx.stroke();
+    last = cur;
+    STUDIO.states.honkish.signed = true;
+  });
+  const end = () => {
+    if (!drawing) return;
+    drawing = false;
+    last = null;
+    SFX.play('honkish', 'arrival');
+  };
+  canvas.addEventListener('pointerup', end);
+  canvas.addEventListener('pointercancel', end);
+}
+
+// Flick-to-pass pointer gesture + Hold-to-charge slingshot + Double-tap relative-coord haptics!
+let dragState = null;
+let chargeTimer = null;
+const lastTapByDir = {};
+
+document.addEventListener('pointerdown', (e) => {
+  SFX.setPanFromClientX(e.clientX);
+
+  // 1. Flick-to-pass knob
+  const knob = e.target.closest('[data-flick-knob]');
+  if (knob && !knob.disabled) {
+    const dirId = knob.getAttribute('data-flick-knob');
+    const track = knob.closest('[data-flick-track]');
+    if (track) {
+      dragState = {
+        dirId,
+        knob,
+        startX: e.clientX,
+        maxX: Math.max(40, track.clientWidth - knob.clientWidth - 10),
+        dx: 0,
+      };
+      knob.classList.add('is-dragging');
+      knob.setPointerCapture?.(e.pointerId);
+    }
+    return;
+  }
+
+  // 1b. Juice Box Press-and-Hold Peelable Thread Sticker
+  const peelBtn = e.target.closest('[data-peel="juice"]');
+  if (peelBtn) {
+    STUDIO.states.juice.peeling = true;
+    SFX.play('juice', 'peel');
+    renderDirectionContent('juice');
+    const releasePeel = () => {
+      STUDIO.states.juice.peeling = false;
+      renderDirectionContent('juice');
+      window.removeEventListener('pointerup', releasePeel);
+      window.removeEventListener('pointercancel', releasePeel);
+    };
+    window.addEventListener('pointerup', releasePeel);
+    window.addEventListener('pointercancel', releasePeel);
+    return;
+  }
+
+  // 2. Orbital Hold-to-charge Slingshot
+  const sling = e.target.closest('[data-slingshot]');
+  if (sling && !sling.disabled) {
+    const dirId = sling.getAttribute('data-slingshot');
+    const fill = sling.querySelector('[data-charge-fill]');
+    let pct = 0;
+    clearInterval(chargeTimer);
+    chargeTimer = setInterval(() => {
+      pct = Math.min(1, pct + 0.16);
+      if (fill) fill.style.transform = `scaleX(${pct})`;
+      SFX.play(dirId, 'charge', pct);
+      if (pct >= 1) clearInterval(chargeTimer);
+    }, 65);
+    return;
+  }
+
+  // 3. Relative-coordinate Double-Tap Haptics on any prototype surface (ignoring form inputs/buttons)
+  const root = e.target.closest('[data-proto-root]');
+  if (root && !e.target.closest('button, input, textarea, canvas[data-sig-canvas]')) {
+    const dirId = root.getAttribute('data-proto-root');
+    const now = performance.now();
+    const prev = lastTapByDir[dirId] || 0;
+    lastTapByDir[dirId] = now;
+    if (now - prev < 360) {
+      lastTapByDir[dirId] = 0;
+      const r = root.getBoundingClientRect();
+      FX.doubleTapRipple(root, dirId, e.clientX - r.left, e.clientY - r.top);
+    }
+  }
+});
+
+document.addEventListener('pointermove', (e) => {
+  // Liquid glass specular follow on Prism Foil card
+  const tilt = e.target.closest?.('[data-tilt-card]');
+  if (tilt) {
+    const r = tilt.getBoundingClientRect();
+    const gx = ((e.clientX - r.left) / r.width) * 100;
+    const gy = ((e.clientY - r.top) / r.height) * 100;
+    tilt.style.setProperty('--gx', `${gx.toFixed(1)}%`);
+    tilt.style.setProperty('--gy', `${gy.toFixed(1)}%`);
+  }
+
+  if (dragState) {
+    dragState.dx = Math.max(0, Math.min(dragState.maxX, e.clientX - dragState.startX));
+    dragState.knob.style.transform = `translateX(${dragState.dx}px)`;
+  }
+});
+
+document.addEventListener('pointerup', () => {
+  if (chargeTimer) {
+    clearInterval(chargeTimer);
+    chargeTimer = null;
+  }
+  if (dragState) {
+    const { dirId, knob, dx, maxX } = dragState;
+    knob.classList.remove('is-dragging');
+    knob.style.transform = '';
+    dragState = null;
+    if (dx > maxX * 0.45) {
+      passCurrentLine(dirId);
+    }
+  }
+});
+
+document.addEventListener('input', (e) => {
+  const inp = e.target.closest('[data-input="draft"]');
+  if (!inp) return;
+  const dirId = inp.getAttribute('data-dir');
+  updateDraftLive(dirId, inp.value, false);
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.matches('[data-input="draft"]')) {
+    e.preventDefault();
+    passCurrentLine(e.target.getAttribute('data-dir'));
+  }
+});
+
+document.addEventListener('click', (e) => {
+  SFX.setPanFromClientX(e.clientX);
+
+  // Studio controls
+  const sv = e.target.closest('[data-studio-view]');
+  if (sv) {
+    const targetView = sv.getAttribute('data-studio-view');
+    STUDIO.view = targetView;
+    if (targetView === 'all' && STUDIO.viewport === 'desktop') STUDIO.viewport = 'phone';
+    SFX.play('studio', 'tap');
+    renderStudio();
+    return;
+  }
+  const svp = e.target.closest('[data-studio-vp]');
+  if (svp) {
+    STUDIO.viewport = svp.getAttribute('data-studio-vp');
+    if (STUDIO.viewport === 'desktop' && STUDIO.view === 'all') STUDIO.view = 'prism';
+    SFX.play('studio', 'tap');
+    renderStudio();
+    return;
+  }
+  const sth = e.target.closest('[data-studio-theme]');
+  if (sth) {
+    STUDIO.theme = sth.getAttribute('data-studio-theme');
+    SFX.play('studio', 'tap');
+    renderStudio();
+    return;
+  }
+  const snd = e.target.closest('[data-studio-sound]');
+  if (snd) {
+    SFX.setEnabled(!SFX.isEnabled());
+    renderStudio();
+    return;
+  }
+  const foc = e.target.closest('[data-studio-focus]');
+  if (foc) {
+    const id = foc.getAttribute('data-studio-focus');
+    if (STUDIO.view === 'all') {
+      STUDIO.view = id;
+    } else {
+      STUDIO.view = 'all';
+      STUDIO.viewport = 'phone';
+    }
+    SFX.play(id, 'tap');
+    renderStudio();
+    return;
+  }
+
+  // Prototype interactions
+  const btn = e.target.closest('[data-act]');
+  if (!btn) return;
+  const act = btn.getAttribute('data-act');
+  const dirId = btn.getAttribute('data-dir');
+  const st = STUDIO.states[dirId];
+  const root = document.querySelector(`[data-proto-root="${dirId}"]`);
+  const d = DIRECTIONS.find((x) => x.id === dirId);
+  if (!st || !d) return;
+
+  if (act === 'phase') {
+    st.phase = btn.getAttribute('data-phase');
+    if (st.phase === 'reveal') {
+      st.unfoldedCount = 9;
+      SFX.play(dirId, 'reveal');
+      FX.burst(dirId, null, null, d.colors, 16, dirId === 'pixel');
+    } else {
+      SFX.play(dirId, 'tap');
+    }
+    renderDirectionContent(dirId);
+  } else if (act === 'add-word') {
+    const word = btn.getAttribute('data-word');
+    const next = normalizeLine(`${st.draft} ${word}`);
+    updateDraftLive(dirId, next, true);
+  } else if (act === 'clear-draft') {
+    updateDraftLive(dirId, '', true);
+    SFX.play(dirId, 'tap');
+  } else if (act === 'pass-line') {
+    passCurrentLine(dirId);
+  } else if (act === 'jump-round') {
+    st.round = Number(btn.getAttribute('data-round')) || 0;
+    st.draft = '';
+    st.lastWordCount = 0;
+    st.error = '';
+    SFX.play(dirId, 'word', st.round);
+    renderDirectionContent(dirId);
+  } else if (act === 'toggle-thread') {
+    st.threadOpen = !st.threadOpen;
+    SFX.play(dirId, 'peel');
+    renderDirectionContent(dirId);
+  } else if (act === 'pick-emblem') {
+    const emb = btn.getAttribute('data-emblem');
+    st.selectedEmblem = emb;
+    const item = CAST_LIST.find((c) => c.id === emb);
+    SFX.play(dirId, 'creature', item?.pitch || 440);
+    const r = btn.getBoundingClientRect();
+    const rr = root.getBoundingClientRect();
+    FX.burst(dirId, r.left - rr.left + r.width / 2, r.top - rr.top + r.height / 2, d.colors, 10, dirId === 'pixel');
+    renderDirectionContent(dirId);
+  } else if (act === 'add-friend') {
+    st.lobbyCount = st.lobbyCount < 8 ? st.lobbyCount + 1 : 4;
+    st.arrivingSeat = Math.min(4, st.lobbyCount - 1);
+    SFX.play(dirId, 'arrival');
+    renderDirectionContent(dirId);
+    setTimeout(() => {
+      st.arrivingSeat = null;
+      renderDirectionContent(dirId);
+    }, 1250);
+  } else if (act === 'toggle-stranger') {
+    st.openStrangerMode = !st.openStrangerMode;
+    SFX.play(dirId, 'tap');
+    renderDirectionContent(dirId);
+  } else if (act === 'clear-sig') {
+    st.signed = false;
+    SFX.play(dirId, 'tap');
+    renderDirectionContent(dirId);
+  } else if (act === 'spin-slot') {
+    runSlotSpin(dirId);
+  } else if (act === 'toggle-type') {
+    st.largeType = !st.largeType;
+    SFX.play(dirId, 'tap');
+    renderDirectionContent(dirId);
+  } else if (act === 'heart-poem') {
+    st.hearted = !st.hearted;
+    st.hearts += st.hearted ? 1 : -1;
+    SFX.play(dirId, st.hearted ? 'lock' : 'tap');
+    if (st.hearted) {
+      FX.hitstop(root, dirId === 'honkish' ? 'CROWNED!' : 'HEARTED!', d.colors[0], '#16120c');
+      FX.burst(dirId, null, null, d.colors, 26, dirId === 'pixel');
+    }
+    renderDirectionContent(dirId);
+  } else if (act === 'flip-thread') {
+    const seat = Number(btn.getAttribute('data-seat'));
+    st.flippedThreads[seat] = !st.flippedThreads[seat];
+    SFX.play(dirId, 'peel');
+    renderDirectionContent(dirId);
+  } else if (act === 'set-edition') {
+    st.edition = btn.getAttribute('data-edition');
+    SFX.play(dirId, 'tap');
+    renderDirectionContent(dirId);
+  } else if (act === 'unfold-step') {
+    st.unfoldedCount = st.unfoldedCount >= 9 ? 1 : st.unfoldedCount + 1;
+    SFX.play(dirId, 'word', st.unfoldedCount - 1);
+    renderDirectionContent(dirId);
+  } else if (act === 'emoji') {
+    const em = btn.getAttribute('data-emoji') || '✨';
+    st.comboCount += 1;
+    const r = btn.getBoundingClientRect();
+    const rr = root.getBoundingClientRect();
+    FX.launchEmoji(dirId, em, r.left - rr.left + r.width / 2, r.top - rr.top);
+    const pill = root?.querySelector('.jc-pill.mono');
+    if (pill && dirId === 'juice') pill.textContent = `COMBO ×${st.comboCount}`;
+  }
+});
+
+// Boot!
+renderStudio();
+
+})();
+</script>
+</body>
+</html>
