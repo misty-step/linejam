@@ -2132,7 +2132,8 @@ async function accountScenario(browser, rawOrigin) {
       await player.locator('#line-input').waitFor();
       await player.locator('#line-input').fill(LINES.host[round]);
       await player.locator('[data-pass]:not([disabled])').click();
-      await player.locator('.tucked, .round-now').first().waitFor();
+      // The round heading is already visible before the first writer submits.
+      await player.locator('.tucked:has-text("Line passed")').waitFor();
       await friend.locator('#line-input').waitFor();
       await friend.locator('#line-input').fill(LINES.guest[round]);
       await friend.locator('[data-pass]:not([disabled])').click();
