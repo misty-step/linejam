@@ -4,6 +4,7 @@
 //
 //   xvfb-run -a node e2e/walkthrough.mjs            # all 9 viewport × mode runs
 //   xvfb-run -a node e2e/walkthrough.mjs --only desktop-light
+//   node e2e/walkthrough.mjs --headless --only desktop-light,desktop-dark,phone-light,phone-dark
 //
 // Every run asserts as it goes and fails loudly. Evidence lands in e2e/out/.
 import { execFileSync } from 'node:child_process';
@@ -19,6 +20,8 @@ import { root, startLocalWorker } from '../scripts/local.mjs';
 const args = process.argv.slice(2);
 const flag = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
 const only = flag('--only');
+const headless = args.includes('--headless');
+const browserMode = headless ? 'headless' : 'headed';
 const out = flag('--out') ?? join(root, 'e2e/out');
 const port = Number(flag('--port') ?? 8791);
 
@@ -492,7 +495,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
   const config = `${viewportName}-${modeName}`;
   const viewport = VIEWPORTS[viewportName];
   const mode = MODES[modeName];
-  const recording = RECORD.has(config);
+  const recording = !headless && RECORD.has(config);
   const ledger = {
     config,
     viewport: `${viewport.width}x${viewport.height}`,
@@ -588,6 +591,10 @@ async function runConfig(browser, origin, viewportName, modeName) {
       await film.evaluate((v, name) => v.currentSrc.endsWith(`/film/${name}.mp4`) && v.textTracks.length === 1, cut),
       `${config}: trailer cut or captions`
     );
+    // Check the same recovery control a player sees if the video fails to decode.
+    await film.dispatchEvent('error', { bubbles: false });
+    const fallback = await host.locator('.cinema a').boundingBox();
+    check(fallback && fallback.width >= 44 && fallback.height >= 44, `${config}: small trailer recovery link`);
     await host.keyboard.press('Escape');
     await film.waitFor({ state: 'detached' });
     check(
@@ -2258,7 +2265,7 @@ check(
   /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin),
   `Refusing to run the walkthrough against ${origin}: local targets only`
 );
-console.log(`walkthrough: headed Chrome against ${origin} (wrangler dev, workerd + SQLite Durable Objects)`);
+console.log(`walkthrough: ${browserMode} Chrome against ${origin} (wrangler dev, workerd + SQLite Durable Objects)`);
 
 const { release } = await (await fetch(origin + '/api/health')).json();
 const configs = [];
@@ -2266,7 +2273,7 @@ for (const viewportName of Object.keys(VIEWPORTS))
   for (const modeName of Object.keys(MODES)) configs.push([viewportName, modeName]);
 const selected = configs.filter(([v, m]) => !only || only.split(',').includes(`${v}-${m}`));
 
-const browser = await chromium.launch({ channel: 'chrome', headless: false, args: ['--window-size=1500,1000'] });
+const browser = await chromium.launch({ channel: 'chrome', headless, args: ['--window-size=1500,1000'] });
 const version = browser.version();
 const reports = [];
 let fallback = null;
@@ -2323,7 +2330,7 @@ const failed = reports.filter((r) => r.result !== 'pass');
 const sum = (key) => reports.reduce((n, r) => n + r[key].length, 0);
 const summary = {
   target: 'local wrangler dev (workerd + SQLite Durable Objects)',
-  browser: `Google Chrome ${version} (headed)`,
+  browser: `Google Chrome ${version} (${browserMode})`,
   release,
   commit: process.env.LINEJAM_RELEASE ? null : execFileSync('git', ['-C', root, 'rev-parse', 'HEAD']).toString().trim(),
   dirty: process.env.LINEJAM_RELEASE ? null : release.endsWith('-dirty'),

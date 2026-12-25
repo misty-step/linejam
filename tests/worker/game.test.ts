@@ -44,6 +44,13 @@ describe('[L1-2.6] room codes', () => {
     expect((await state(code, players[0]!)).body.members).toHaveLength(2);
   });
 
+  it('treats malformed UTF-8 as an invalid invitation rather than a server error', async () => {
+    const friend = await guest();
+    const reply = await call('POST', '/api/rooms/%C3%28/join', { token: friend.token });
+    expect(reply.status).toBe(404);
+    expect(reply.body.error.code).toBe('room_not_found');
+  });
+
   it('answers an unknown code with a visible error and no phantom seat', async () => {
     const friend = await guest('Bea');
     const joined = await call('POST', '/api/rooms/ZZZZ/join', {

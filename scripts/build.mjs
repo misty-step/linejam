@@ -224,8 +224,26 @@ await cp(join(root, 'node_modules/parlor/LICENSE'), join(out, 'parlor-license.tx
 // ── 6. Static files and the client bundle ──
 await cp(join(root, 'web/static'), out, { recursive: true });
 
+// Only the public home page has a canonical URL. An invitation or shared
+// poem must keep its own destination when a messaging app previews it.
+const site = 'https://linejam.mistystep.io';
+const shell = await readFile(join(out, 'index.html'), 'utf8');
+await writeFile(
+  join(out, 'home.html'),
+  shell.replace(
+    '<head>',
+    `<head>
+    <link rel="canonical" href="${site}/" />
+    <meta property="og:url" content="${site}/" />`
+  )
+);
+
 // Real documents: reading either policy never boots the game or needs a session.
 const policies = { privacy: 'Privacy Policy', terms: 'Terms of Service' };
+const descriptions = {
+  privacy: 'How Linejam handles guest sessions, accounts, saved poems and shared links.',
+  terms: 'The rules for playing Linejam, your rights to your lines and how to share poems with other writers.',
+};
 for (const [slug, title] of Object.entries(policies)) {
   const other = slug === 'privacy' ? 'terms' : 'privacy';
   const content = await readFile(join(root, 'web/legal', slug + '.html'), 'utf8');
@@ -238,6 +256,8 @@ for (const [slug, title] of Object.entries(policies)) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${title} · Linejam</title>
+  <meta name="description" content="${descriptions[slug]}">
+  <link rel="canonical" href="${site}/${slug}">
   <link rel="icon" href="/favicon.ico">
   <link rel="preload" href="/fonts/pixelify-sans-latin-600-normal.woff2" as="font" crossorigin>
   <link rel="preload" href="/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" crossorigin>

@@ -2572,6 +2572,9 @@ html:has(.cinema[open]) {
   text-align: center;
 }
 .cinema a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--gold);
 }
 

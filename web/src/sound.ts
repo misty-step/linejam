@@ -1,4 +1,5 @@
 import { isEmblem } from '../../shared/rules.ts';
+import { createPlayback } from './playback.ts';
 import { contact, type Cue } from './feedback.ts';
 
 function makeInstrument() {
@@ -74,32 +75,17 @@ function makeInstrument() {
   return { audio, strike, stop };
 }
 
-let instrument: ReturnType<typeof makeInstrument> | undefined;
 let muted: () => boolean = () => false;
 let pan = 0;
-let generation = 0;
+const playback = createPlayback(
+  makeInstrument,
+  () => muted() || document.hidden || !navigator.userActivation?.hasBeenActive
+);
 
-export function stopSound(): void {
-  generation++;
-  instrument?.stop();
-}
+export const stopSound = playback.stop;
 
-export async function play(cue: Cue, round = 0): Promise<void> {
-  if (muted() || document.hidden || !navigator.userActivation?.hasBeenActive) return;
-  try {
-    const stamp = ++generation;
-    const { audio, strike } = (instrument ??= makeInstrument());
-    if (audio.state !== 'running') {
-      // Never replay a backlog after a browser interruption or a mute.
-      const start = performance.now();
-      await audio.resume();
-      if (generation !== stamp || document.hidden || muted() || performance.now() - start > 180) return;
-    }
-    strike(cue, round, pan);
-  } catch {
-    // Audio can be disabled at the device. Never hold up the gesture.
-    stopSound();
-  }
+export function play(cue: Cue, round = 0): Promise<void> {
+  return playback.play(cue, round, pan);
 }
 
 const controls = 'button, a[href], input, textarea';

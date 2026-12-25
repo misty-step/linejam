@@ -1,5 +1,5 @@
 import { allocateRoomCode, parseRoomCode } from 'parlor/packages/core/src/index.ts';
-import { normalizeCode } from '../shared/rules.ts';
+import { roomCodeFromPath } from '../shared/rules.ts';
 import {
   accountPrincipal,
   authFor,
@@ -76,7 +76,7 @@ function secured(response: Response): Response {
 }
 
 function roomCode(raw: string): string {
-  const code = parseRoomCode(normalizeCode(decodeURIComponent(raw)));
+  const code = parseRoomCode(roomCodeFromPath(raw));
   if (!code.ok) throw new Reject(404, 'room_not_found', 'Room code not found');
   return code.value;
 }
@@ -436,10 +436,11 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext):
 
 async function page(request: Request, env: Env, url: URL): Promise<Response> {
   const shell = async (status: number) => {
-    const asset = await env.ASSETS.fetch(new Request(new URL('/index.html', url), { headers: request.headers }));
+    const path = new URL(url.pathname === '/' ? '/home.html' : '/index.html', url);
+    const asset = await env.ASSETS.fetch(new Request(path, { headers: request.headers }));
     // A conditional request may answer 304; a page with a non-200 status always carries the body.
     if (status === 200 && asset.status === 304) return asset;
-    const full = asset.status === 200 ? asset : await env.ASSETS.fetch(new URL('/index.html', url));
+    const full = asset.status === 200 ? asset : await env.ASSETS.fetch(path);
     const headers = new Headers(full.headers);
     headers.set('cache-control', 'no-cache');
     if (status !== 200) {

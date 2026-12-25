@@ -1,0 +1,15 @@
+# Linejam
+
+> Linejam is a poetry party game by Misty Step for 2–8 friends in the same room. Each person plays in a browser. Guests need no account.
+
+One player starts a room and shares the four-character code or QR invitation. Each writer picks a pen name and an emblem.
+
+Everyone writes one line per round and passes the poem on. Only the previous line is visible. Over nine rounds the word counts rise from one to five and fall back to one. Each reader opens a finished poem to read aloud. After the last reading, the writers can revisit the poems in a private recap.
+
+An invitation is for joining a room. Sharing a poem or recap is a separate action. Writers can revoke a shared link.
+
+## Public pages
+
+- [Play Linejam](https://linejam.mistystep.io/): Start a room, join friends or learn how to play.
+- [Privacy Policy](https://linejam.mistystep.io/privacy): Guest sessions, saved poems and sharing.
+- [Terms of Service](https://linejam.mistystep.io/terms): Rights to your writing and responsible play.

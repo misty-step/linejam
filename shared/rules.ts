@@ -47,9 +47,18 @@ export function wordCountMessage(target: number): string {
   return `Use ${target} ${target === 1 ? 'word' : 'words'}`;
 }
 
-/** Typed codes are uppercased and stripped of separators. */
+/** Filter before casing: Unicode expansion (e.g. ß → SS) must never supply code characters. */
 export function normalizeCode(input: string): string {
-  return input.toUpperCase().replace(/[^0-9A-Z]/g, '');
+  return input.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+}
+
+/** A malformed escape is an invalid invitation on both the client and the Worker. */
+export function roomCodeFromPath(segment: string): string {
+  try {
+    return normalizeCode(decodeURIComponent(segment));
+  } catch {
+    return '';
+  }
 }
 
 export function isRoomCode(code: string): boolean {

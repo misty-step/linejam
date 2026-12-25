@@ -53,8 +53,10 @@ Detailed acceptance:
   host separately. A new room begins in its lobby.
 - An invitation has a four-character code, a copy-code action, a shareable join
   link and a scannable QR code. Following the link prefills the join code, not
-  the person's pen name. Typed codes are uppercased and stripped of non-letter/
-  digit separators. Copy/share failure offers retry without claiming success.
+  the person's pen name. Only ASCII letters and digits contribute to a code.
+  Strip other characters before uppercasing so `ß23` cannot become `SS23`.
+  Malformed URL escapes invalidate the code. Copy/share failure offers retry
+  without claiming success.
   An invitation admits people; it does not publish any poems.
 - Join requires a code and pen name. Unknown, closed or full rooms give a visible
   error rather than a phantom seat; capacity is eight. Rejoining with the same
@@ -179,9 +181,11 @@ Detailed acceptance:
   choice. Reduced motion removes movement; nothing depends on it.
 - Use quiet, varied tactile cues for gestures, selection, editing and results.
   Ignore disabled controls, background activity and held-key repeats. It waits for a trusted
-  interaction rather than playing on page load. Muting suppresses future sound;
-  the explicit preference persists and synchronizes with same-origin tabs. Reduced motion does not itself mute sound. Sound and visual
-  celebration never substitute for visible success or error feedback.
+  interaction rather than playing on page load. When audio wakes slowly, play
+  the latest deliberate cue once. Muting or hiding the page cancels pending
+  feedback. The mute setting persists and synchronizes across same-origin tabs.
+  Reduced motion does not itself mute sound. Sound and visual celebration never
+  substitute for visible success or error feedback.
 
 No generated player lines, extra modes, competitive player rankings or fabricated
 replacement lines for an absent writer. A completed browser journey and a
@@ -370,6 +374,12 @@ separate, explicitly authorized operations
 ([operations](docs/operations.md)). Existing guest credentials, accepted poems,
 published links and archives are migrated or honored; no player data is
 invented, reset or silently dropped.
+
+## Public discovery
+
+`/llms.txt` describes the game and links to the public home and policy pages.
+These pages identify their canonical URLs. Invitations and shared pages keep
+their own destinations and include no private content in previews.
 
 ## Player policies
 

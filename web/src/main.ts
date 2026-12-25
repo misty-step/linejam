@@ -9,6 +9,7 @@ import {
   isRoomCode,
   normalizeCode,
   normalizePenName,
+  roomCodeFromPath,
   type Emblem,
 } from '../../shared/rules.ts';
 import type {
@@ -67,8 +68,7 @@ function parseRoute(): Route {
       joining: true,
       code: normalizeCode(searchParams.get('code') ?? '').slice(0, CODE_LENGTH),
     };
-  if ((match = /^\/room\/([^/]+)$/.exec(pathname)))
-    return { name: 'room', code: normalizeCode(decodeURIComponent(match[1]!)) };
+  if ((match = /^\/room\/([^/]+)$/.exec(pathname))) return { name: 'room', code: roomCodeFromPath(match[1]!) };
   if (pathname === '/poems') return { name: 'poems' };
   if ((match = /^\/poem\/([^/]+)$/.exec(pathname))) return { name: 'poem', id: decodeURIComponent(match[1]!), share };
   if ((match = /^\/recap\/([^/]+)$/.exec(pathname))) return { name: 'recap', id: decodeURIComponent(match[1]!), share };
