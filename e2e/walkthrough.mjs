@@ -4,6 +4,7 @@
 //
 //   xvfb-run -a node e2e/walkthrough.mjs            # all 9 viewport × mode runs
 //   xvfb-run -a node e2e/walkthrough.mjs --only desktop-light
+//   node e2e/walkthrough.mjs --headless --only desktop-light,desktop-dark,phone-light,phone-dark
 //
 // Every run asserts as it goes and fails loudly. Evidence lands in e2e/out/.
 import { execFileSync } from 'node:child_process';
@@ -19,6 +20,8 @@ import { root, startLocalWorker } from '../scripts/local.mjs';
 const args = process.argv.slice(2);
 const flag = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null);
 const only = flag('--only');
+const headless = args.includes('--headless');
+const browserMode = headless ? 'headless' : 'headed';
 const out = flag('--out') ?? join(root, 'e2e/out');
 const port = Number(flag('--port') ?? 8791);
 
@@ -492,7 +495,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
   const config = `${viewportName}-${modeName}`;
   const viewport = VIEWPORTS[viewportName];
   const mode = MODES[modeName];
-  const recording = RECORD.has(config);
+  const recording = !headless && RECORD.has(config);
   const ledger = {
     config,
     viewport: `${viewport.width}x${viewport.height}`,
@@ -588,6 +591,10 @@ async function runConfig(browser, origin, viewportName, modeName) {
       await film.evaluate((v, name) => v.currentSrc.endsWith(`/film/${name}.mp4`) && v.textTracks.length === 1, cut),
       `${config}: trailer cut or captions`
     );
+    // Check the same recovery control a player sees if the video fails to decode.
+    await film.dispatchEvent('error', { bubbles: false });
+    const fallback = await host.locator('.cinema a').boundingBox();
+    check(fallback && fallback.width >= 44 && fallback.height >= 44, `${config}: small trailer recovery link`);
     await host.keyboard.press('Escape');
     await film.waitFor({ state: 'detached' });
     check(
@@ -799,7 +806,6 @@ async function runConfig(browser, origin, viewportName, modeName) {
     step('host started the game with 2 players');
 
     const pages = { host, guest };
-    let hiddenThread;
     const hidden = []; // every line accepted so far
     for (let round = 0; round < 9; round++) {
       const words = [1, 2, 3, 4, 5, 4, 3, 2, 1][round];
@@ -885,32 +891,6 @@ async function runConfig(browser, origin, viewportName, modeName) {
         `${config}: tally is not ${words}/${words}`
       );
       check((await host.locator('.word-marks .filled').count()) === words, `${config}: ink did not track the words`);
-      if (round <= 1) {
-        const card = host.locator('.thread-card');
-        check(await card.evaluate((button) => button.type === 'button'), `${config}: clue button could submit a draft`);
-        await card.click();
-        const thread = await card.locator('strong').innerText();
-        if (!round) hiddenThread = thread;
-        check(thread === hiddenThread, `${config}: card changed between rounds or on reload`);
-        check(
-          (await host.locator('#line-input').inputValue()) === LINES.host[round],
-          `${config}: peeking disturbed draft`
-        );
-        check(
-          (await guest.locator('.thread-card strong').count()) === 0,
-          `${config}: peek opened another player's clue`
-        );
-        if (!round && modeName === 'light') {
-          await audit(host, 'thread', viewportName, ledger);
-          await shot(host, config, 'thread', ledger.screenshots);
-        }
-        await card.click();
-        check(
-          (await host.locator('[data-pass].is-ready').count()) === 1 &&
-            (await host.locator('#line-input').inputValue()) === LINES.host[round],
-          `${config}: hiding the clue passed or lost the line`
-        );
-      }
       if (round === 2) {
         await audit(host, 'writing', viewportName, ledger);
         const compose = await host.evaluate(() => {
@@ -966,6 +946,10 @@ async function runConfig(browser, origin, viewportName, modeName) {
           await host.mouse.move(x, y);
           await host.mouse.down();
           await host.mouse.move(x + distance * box.width, y, { steps: 6 });
+          check(
+            (await pass.evaluate((button) => button.classList.contains('is-armed'))) === distance >= 1 / 3,
+            `${config}: flick feedback did not match the release threshold`
+          );
           await host.mouse.up();
           if (distance < 0.3) {
             check(await pass.isEnabled(), `${config}: short drag submitted the line`);
@@ -1272,11 +1256,6 @@ async function runConfig(browser, origin, viewportName, modeName) {
       for (const frame of ledger.frames[name]) {
         if (frame === 'pong') continue;
         const game = JSON.parse(frame).state.game;
-        for (const w of game?.writers ?? []) {
-          const cardAllowed =
-            name !== 'spectator' && (game.status === 'complete' || (game.status === 'writing' && w.isYou));
-          check(cardAllowed === Boolean(w.thread), `${config}: unexpected thread visibility for ${name}`);
-        }
         if (!game?.circle) continue;
         for (const entry of game.circle.poems) {
           const allowed =
@@ -1291,17 +1270,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
     check((await host.locator('[data-action="play-poem"]').count()) === 0, `${config}: poem playback remains`);
     step('only the active reader got verse on either turn, then the writers got their private recap');
 
-    check(
-      (await spectator.locator('.thread-card,[data-action=studio]').count()) === 0,
-      `${config}: spectator received keepsakes`
-    );
-    const cards = host.locator('.guesses .thread-card');
-    check((await cards.count()) === 2, `${config}: reveal cards missing`);
-    const myCard = cards.filter({ hasText: 'Marlowe' });
-    await myCard.click();
-    check((await myCard.locator('strong').innerText()) === hiddenThread, `${config}: wrong thread at recap`);
-    check((await guest.locator('.guesses strong').count()) === 0, `${config}: reveal crossed devices`);
-    await myCard.click();
+    check((await spectator.locator('[data-action=studio]').count()) === 0, `${config}: spectator received keepsakes`);
     await host.locator('[data-action=studio]').click();
     const studio = host.locator('.studio[open]');
     await studio.locator('canvas').waitFor();
@@ -1330,7 +1299,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
     await audit(host, 'studio', viewportName, ledger);
     if (modeName === 'light') await shot(host, config, 'studio', ledger.screenshots);
     await studio.locator('[data-close]').click();
-    step('private threads survived refresh, large type stayed private, writer previewed three print inks');
+    step('large type stayed private, writer previewed three print inks');
 
     // ── Heart (a private save) ──
     await host.locator('.poem-actions [data-action="share"]').waitFor();
@@ -1905,14 +1874,16 @@ async function rapidSubmitScenario(browser, origin) {
     await host.locator('#line-input').press('Enter');
     await host.locator('.tucked:has-text("Line passed")').waitFor();
 
-    // Hold back the guest's room-state reads: the round-1 submit cannot settle.
+    // Hold the submit's follow-up read, excluding background refreshes (?v=...).
+    const held = Promise.withResolvers();
     let inFlight = 0;
     await guest.route(
-      (url) => url.pathname === `/api/rooms/${code}`,
+      (url) => url.pathname === `/api/rooms/${code}` && !url.search,
       async (route) => {
         if (route.request().method() !== 'GET') return route.continue();
         report.heldReads++;
         inFlight++;
+        held.resolve();
         await release.promise;
         inFlight--;
         await route.continue().catch(() => undefined);
@@ -1923,8 +1894,10 @@ async function rapidSubmitScenario(browser, origin) {
     // The round advances over the socket while the round-1 submit is still settling.
     await guest.locator('.round[aria-label="Round 2 of 9"]').waitFor({ timeout: 3000 });
     await guest.locator('#line-input').fill('cold river');
+    // The socket can paint round 2 before Chrome has intercepted the HTTP read.
+    await Promise.race([held.promise, guest.waitForTimeout(3000)]);
     report.inFlightAtEnter = inFlight;
-    check(report.inFlightAtEnter > 0, 'rapid-submit: the round-1 submit had already settled; race not exercised');
+    check(report.inFlightAtEnter > 0, 'rapid-submit: round-1 read was not held; race not exercised');
     const enterAt = Date.now();
     const sent = guest.waitForRequest(
       (request) =>
@@ -2121,7 +2094,8 @@ async function accountScenario(browser, rawOrigin) {
       await player.locator('#line-input').waitFor();
       await player.locator('#line-input').fill(LINES.host[round]);
       await player.locator('[data-pass]:not([disabled])').click();
-      await player.locator('.tucked, .round-now').first().waitFor();
+      // The round heading is already visible before the first writer submits.
+      await player.locator('.tucked:has-text("Line passed")').waitFor();
       await friend.locator('#line-input').waitFor();
       await friend.locator('#line-input').fill(LINES.guest[round]);
       await friend.locator('[data-pass]:not([disabled])').click();
@@ -2258,7 +2232,7 @@ check(
   /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(origin),
   `Refusing to run the walkthrough against ${origin}: local targets only`
 );
-console.log(`walkthrough: headed Chrome against ${origin} (wrangler dev, workerd + SQLite Durable Objects)`);
+console.log(`walkthrough: ${browserMode} Chrome against ${origin} (wrangler dev, workerd + SQLite Durable Objects)`);
 
 const { release } = await (await fetch(origin + '/api/health')).json();
 const configs = [];
@@ -2266,7 +2240,7 @@ for (const viewportName of Object.keys(VIEWPORTS))
   for (const modeName of Object.keys(MODES)) configs.push([viewportName, modeName]);
 const selected = configs.filter(([v, m]) => !only || only.split(',').includes(`${v}-${m}`));
 
-const browser = await chromium.launch({ channel: 'chrome', headless: false, args: ['--window-size=1500,1000'] });
+const browser = await chromium.launch({ channel: 'chrome', headless, args: ['--window-size=1500,1000'] });
 const version = browser.version();
 const reports = [];
 let fallback = null;
@@ -2323,7 +2297,7 @@ const failed = reports.filter((r) => r.result !== 'pass');
 const sum = (key) => reports.reduce((n, r) => n + r[key].length, 0);
 const summary = {
   target: 'local wrangler dev (workerd + SQLite Durable Objects)',
-  browser: `Google Chrome ${version} (headed)`,
+  browser: `Google Chrome ${version} (${browserMode})`,
   release,
   commit: process.env.LINEJAM_RELEASE ? null : execFileSync('git', ['-C', root, 'rev-parse', 'HEAD']).toString().trim(),
   dirty: process.env.LINEJAM_RELEASE ? null : release.endsWith('-dirty'),

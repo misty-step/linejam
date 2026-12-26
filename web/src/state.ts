@@ -64,7 +64,6 @@ export interface State {
   tally: number;
   lineError: string | null;
   replay: string | null;
-  threadSeat: number | null;
   largeType: boolean;
   /** Share status per poem id, or `recap:<gameId>`. Undefined until loaded. */
   shares: Record<string, { active: boolean; path: string | null } | undefined>;

@@ -9,6 +9,7 @@ import {
   isRoomCode,
   normalizeCode,
   normalizePenName,
+  roomCodeFromPath,
   type Emblem,
 } from '../../shared/rules.ts';
 import type {
@@ -67,8 +68,7 @@ function parseRoute(): Route {
       joining: true,
       code: normalizeCode(searchParams.get('code') ?? '').slice(0, CODE_LENGTH),
     };
-  if ((match = /^\/room\/([^/]+)$/.exec(pathname)))
-    return { name: 'room', code: normalizeCode(decodeURIComponent(match[1]!)) };
+  if ((match = /^\/room\/([^/]+)$/.exec(pathname))) return { name: 'room', code: roomCodeFromPath(match[1]!) };
   if (pathname === '/poems') return { name: 'poems' };
   if ((match = /^\/poem\/([^/]+)$/.exec(pathname))) return { name: 'poem', id: decodeURIComponent(match[1]!), share };
   if ((match = /^\/recap\/([^/]+)$/.exec(pathname))) return { name: 'recap', id: decodeURIComponent(match[1]!), share };
@@ -116,7 +116,6 @@ const state: State = {
   tally: 0,
   lineError: null,
   replay: null,
-  threadSeat: null,
   largeType: false,
   shares: {},
   archive: { status: 'loading', entries: [] },
@@ -368,7 +367,6 @@ function navigate(path: string, replace = false): void {
 async function enter(): Promise<void> {
   link?.stop();
   link = null;
-  state.threadSeat = null;
   state.route = parseRoute();
   state.menuOpen = false;
   state.errors = {};
@@ -399,12 +397,6 @@ function showRoom(room: RoomView): void {
     turn(room)?.id !== turn(state.room)?.id ||
     turn(room)?.readerIsYou !== turn(state.room)?.readerIsYou;
   if (changed) state.replay = null;
-  if (
-    changed ||
-    room.game?.round !== state.room?.game?.round ||
-    room.game?.assignment?.submitted !== state.room?.game?.assignment?.submitted
-  )
-    state.threadSeat = null;
   state.room = room;
   render();
   if (changed) window.scrollTo(0, 0);
@@ -729,7 +721,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     closeMenu(true);
     await dialog({
       title: 'How to play',
-      body: `<ol class="help"><li><strong>Write</strong> one line each round. You see the line before yours, nothing else.</li><li><strong>Pass</strong> for nine rounds: <span class="mono">1 2 3 4 5 4 3 2 1</span> words.</li><li><strong>Hide a thread</strong> if you like. Peek at your card, then leave clues in your own lines. Guess the cards together after the readings.</li><li><strong>Read</strong> your poem aloud. Only you see the words. Listen to the others, then revisit the poems together.</li></ol>`,
+      body: `<ol class="help"><li><strong>Write</strong> one line each round. You see the line before yours, nothing else.</li><li><strong>Pass</strong> for nine rounds: <span class="mono">1 2 3 4 5 4 3 2 1</span> words.</li><li><strong>Read</strong> your poem aloud. Only you see the words. Listen to the others, then revisit the poems together.</li></ol>`,
       safe: 'Close',
     });
   },
@@ -774,6 +766,7 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     state.emblem = id;
     write(localStorage, 'linejam:emblem', id);
     render();
+    el.classList.add('is-picked');
   },
   'join-form'() {
     if (state.route.name !== 'landing' || state.entryBusy) return;
@@ -811,11 +804,6 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     } catch {
       flash('share-invite', 'Not shared. Try again', 'error');
     }
-  },
-  thread(el) {
-    const seat = Number(el.dataset.seat);
-    state.threadSeat = state.threadSeat === seat ? null : seat;
-    render();
   },
   'type-size'() {
     state.largeType = !state.largeType;
@@ -1209,11 +1197,6 @@ root.addEventListener('keydown', (event) => {
     void actions['join-form']!(target);
     return;
   }
-  if (event.key === 'Escape' && !state.menuOpen && state.threadSeat !== null) {
-    state.threadSeat = null;
-    render();
-    return;
-  }
   if (event.key === 'Escape' && state.menuOpen) {
     event.preventDefault();
     closeMenu(true);
@@ -1237,10 +1220,11 @@ root.addEventListener('keydown', (event) => {
     const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
     const index = EMBLEMS.indexOf(state.emblem);
     const next = EMBLEMS[(index + step + EMBLEMS.length) % EMBLEMS.length] as Emblem;
-    state.emblem = next;
-    write(localStorage, 'linejam:emblem', next);
-    render();
-    (root.querySelector(`[data-emblem="${next}"]`) as HTMLElement | null)?.focus();
+    const key = root.querySelector<HTMLElement>(`[data-emblem="${next}"]`);
+    if (key) {
+      void actions.emblem!(key);
+      key.focus();
+    }
   }
   if (target.classList.contains('menu-item') && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
     event.preventDefault();

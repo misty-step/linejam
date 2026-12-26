@@ -29,7 +29,6 @@ const pitches: Record<Emblem, number> = {
 // Light contacts dry up quickly. Deeper ones let the wood ring out a little.
 export const contacts = {
   turn: [sweep(720, 3200, 0.069, 96), sweep(3000, 680, 0.058, 82, 47), knock(285, 0.043, 100, 62)],
-  tuck: [sweep(2400, 570, 0.068, 90), knock(178, 0.052, 78, 61)],
   ink: [sweep(3400, 1500, 0.046, 75), knock(417, 0.034, 109, 15), knock(1230, 0.009, 53, 22)],
   print: [
     sweep(820, 3500, 0.092, 128),
@@ -41,14 +40,16 @@ export const contacts = {
   space: [sweep(2900, 1050, 0.034, 51), knock(405, 0.019, 63)],
   lift: [sweep(620, 2400, 0.07, 102), sweep(2250, 500, 0.04, 95, 49)],
   brush: [sweep(950, 2600, 0.036, 54)],
-  press: [knock(182, 0.036, 52, 0, 1.8), sweep(910, 540, 0.05, 35)],
-  tap: [pixel(412.5, 0.026, 76, 0, 1.25), sweep(2900, 900, 0.042, 46)],
+  // A short edge above the key's low thump survives a small phone speaker.
+  press: [sweep(3700, 1200, 0.061, 14), knock(215, 0.044, 48, 2, 1.9)],
+  tap: [sweep(1250, 3200, 0.048, 19), pixel(412.5, 0.027, 66, 5, 1.16)],
   switch: [knock(317, 0.047, 77), sweep(1900, 900, 0.065, 47), pixel(660, 0.024, 81, 29)],
   page: [sweep(1100, 4300, 0.094, 114), sweep(3200, 650, 0.057, 94, 32)],
   pencil: [sweep(2200, 3400, 0.039, 47), sweep(4100, 1800, 0.026, 41, 12)],
   erase: [sweep(1280, 700, 0.076, 81), sweep(820, 1670, 0.043, 57, 27)],
   fit: [sweep(2500, 910, 0.05, 65), pixel(660, 0.023, 107, 9)],
-  slide: [sweep(900, 3600, 0.07, 84), sweep(3800, 1300, 0.04, 44, 17)],
+  slide: [sweep(900, 3100, 0.048, 44)],
+  snap: [sweep(4100, 1800, 0.08, 15), knock(380, 0.05, 37, 3, 2.4)],
   join: [sweep(800, 3300, 0.11, 138), knock(222, 0.075, 128, 45), pixel(495, 0.03, 162, 48)],
   start: [
     sweep(810, 3400, 0.11, 121),
@@ -77,7 +78,8 @@ export function contact(cue: Cue, round: number) {
   const hz = bars[cue - 1];
   if (!hz) return [];
   return [
-    sweep(1130, 4520, 0.122, 114),
+    sweep(4300, 1050, 0.115, 18),
+    sweep(1130, 4520, 0.095, 100, 9),
     sweep(3900, 590, 0.095, 103, 26),
     knock(143, 0.081, 108, 43, 1.7),
     knock(hz, 0.088, 256, 51, 1.018),

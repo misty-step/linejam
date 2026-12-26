@@ -1,4 +1,5 @@
 import { isEmblem } from '../../shared/rules.ts';
+import { createPlayback } from './playback.ts';
 import { contact, type Cue } from './feedback.ts';
 
 function makeInstrument() {
@@ -74,32 +75,17 @@ function makeInstrument() {
   return { audio, strike, stop };
 }
 
-let instrument: ReturnType<typeof makeInstrument> | undefined;
 let muted: () => boolean = () => false;
 let pan = 0;
-let generation = 0;
+const playback = createPlayback(
+  makeInstrument,
+  () => muted() || document.hidden || !navigator.userActivation?.hasBeenActive
+);
 
-export function stopSound(): void {
-  generation++;
-  instrument?.stop();
-}
+export const stopSound = playback.stop;
 
-export async function play(cue: Cue, round = 0): Promise<void> {
-  if (muted() || document.hidden || !navigator.userActivation?.hasBeenActive) return;
-  try {
-    const stamp = ++generation;
-    const { audio, strike } = (instrument ??= makeInstrument());
-    if (audio.state !== 'running') {
-      // Never replay a backlog after a browser interruption or a mute.
-      const start = performance.now();
-      await audio.resume();
-      if (generation !== stamp || document.hidden || muted() || performance.now() - start > 180) return;
-    }
-    strike(cue, round, pan);
-  } catch {
-    // Audio can be disabled at the device. Never hold up the gesture.
-    stopSound();
-  }
+export function play(cue: Cue, round = 0): Promise<void> {
+  return playback.play(cue, round, pan);
 }
 
 const controls = 'button, a[href], input, textarea';
@@ -145,6 +131,7 @@ export function installFeedback(isMuted: () => boolean): void {
     if (!el) return;
     const sliding = el.matches('[data-pass].is-dragging');
     if (sliding) {
+      if (el.classList.contains('is-armed')) return;
       if (Math.abs(event.clientX - dragX) < 21 || event.timeStamp - lastBrush < 35) return;
       dragX = event.clientX;
     } else if (event.buttons || event.pointerType !== 'mouse' || previous === el || event.timeStamp - lastBrush < 92) {
@@ -161,10 +148,8 @@ export function installFeedback(isMuted: () => boolean): void {
     'click',
     (event) => {
       const el = control(event);
-      if (!el || held || (event.detail && el.hasAttribute('data-pass'))) return;
-      if (el.matches('[data-action="thread"]'))
-        void play(el.getAttribute('aria-expanded') === 'true' ? 'tuck' : 'turn');
-      else if (el.matches('.ink-choice')) void play('ink');
+      if (!el || held || el.hasAttribute('data-pass')) return;
+      if (el.matches('.ink-choice')) void play('ink');
       else if (el.matches('[data-action="studio"],[data-action="type-size"]')) void play('turn');
       else if (el.matches('[data-action="theme"]')) void play('switch');
       else if (isEmblem(el.dataset.emblem)) void play(el.dataset.emblem);

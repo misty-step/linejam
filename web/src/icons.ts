@@ -31,7 +31,6 @@ export const icons = {
     '<path d="M4.5 9.5v5h3l4 3.5v-12l-4 3.5Z"/><path d="M15 9.2a4 4 0 0 1 0 5.6M17.6 6.8a7.5 7.5 0 0 1 0 10.4"/>'
   ),
   soundOff: glyph('<path d="M4.5 9.5v5h3l4 3.5v-12l-4 3.5Z"/><path d="m15.5 9.5 5 5M20.5 9.5l-5 5"/>'),
-  thread: glyph('<path d="M7 4h10M7 20h10M8 5v13m8-13v13M8 7l8 3-8 3 8 3-8 2M16 8c6 4 1 9 6 11"/>'),
   arrow: glyph('<path d="M4 12h15m-6-6 6 6-6 6"/>'),
   book: glyph('<path d="M12 7Q8 4 2 5v14q6-1 10 2 4-3 10-2V5q-6-1-10 2v14"/>'),
   help: glyph('<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4 2.3Q12 12.1 12 13.5m0 3v.1"/>'),

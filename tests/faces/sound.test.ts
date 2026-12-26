@@ -30,7 +30,7 @@ describe('[L1-7.9] [L1-7.10] tactile feedback', () => {
   });
 
   it('answers each accepted line with a quiet fifth and leaves drags and returns unpitched', () => {
-    for (const cue of ['lift', 'slide', 'spring'] as const) {
+    for (const cue of ['lift', 'slide', 'snap', 'spring'] as const) {
       expect(contact(cue, 0).some((layer) => 'pixel' in layer)).toBe(false);
     }
     ROUND_WORDS.forEach((words, round) => {
@@ -41,6 +41,15 @@ describe('[L1-7.9] [L1-7.10] tactile feedback', () => {
       expect(chime.level).toBeLessThan(bar.level);
       expect(chime.delay).toBeGreaterThan(bar.delay);
     });
+  });
+
+  it('gives keys and the flick threshold a short attack without masking the receipt', () => {
+    for (const layers of [contacts.press, contacts.tap, contacts.snap, contact(3, 2)]) {
+      expect(layers[0]).toMatchObject({ noise: true, delay: 0 });
+      expect(layers[0]!.duration).toBeLessThanOrEqual(20);
+    }
+    expect(contacts.snap[0]!.level).toBeGreaterThan(contacts.slide[0]!.level);
+    expect(contacts.snap[0]!.level).toBeLessThan(contact(3, 2)[0]!.level);
   });
 
   it('keeps incidental contact softer than a successful pass and gives erasing a different grain', () => {

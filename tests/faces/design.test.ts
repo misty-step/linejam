@@ -39,6 +39,14 @@ describe('[L1-1] shared rules', () => {
     for (const bad of ['AB0C', 'AB1C', 'ABOC', 'ABIC', 'ABC', 'ABCDE']) expect(isRoomCode(bad)).toBe(false);
   });
 
+  it('only lets ASCII letters and digits contribute to a room code', () => {
+    for (const input of ['ß23', 'ſ23', 'ﬀ23', 'ＳＳ23']) {
+      expect(normalizeCode(input)).toBe('23');
+      expect(isRoomCode(normalizeCode(input))).toBe(false);
+    }
+    expect(normalizeCode('aßb–2 c')).toBe('AB2C');
+  });
+
   it('deals one poem per writer and preserves the rotation for older games', () => {
     expect([...ROUND_WORDS]).toEqual([1, 2, 3, 4, 5, 4, 3, 2, 1]);
     for (let writers = 2; writers <= 8; writers++) {
@@ -104,6 +112,12 @@ describe('[D1-1] [D1-2.5] [D1-6] the stylesheet uses tokens only', () => {
       for (const layer of value.split(','))
         expect(layer).toMatch(/^(?:\s*inset)?\s*0 (?:0|-?\d+px) (?:0 (?:\d+px )?)?var\(--(b|finish)-[a-z0-9]+\)\s*$/);
     }
+  });
+
+  it('gives the trailer recovery link a full-height tap target', () => {
+    const link = css.match(/\.cinema a\s*\{([^}]*)\}/)?.[1];
+    expect(link).toContain('display: inline-flex');
+    expect(link).toContain('min-height: 44px');
   });
 
   it('keeps theme-color in step with the token canvas colors', () => {

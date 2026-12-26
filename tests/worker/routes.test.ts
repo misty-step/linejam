@@ -48,6 +48,30 @@ describe('[L1-5.2] the Worker serves the UI directly', () => {
   });
 });
 
+describe('public discovery', () => {
+  const site = 'https://linejam.mistystep.io';
+
+  it('serves a plain-text guide linking only to public pages', async () => {
+    const response = await raw('/llms.txt');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toContain('text/plain');
+    const guide = await response.text();
+    expect(guide).toMatch(/^# Linejam\n\n> /);
+    expect(guide.match(/https?:[^)\s]+/g)).toEqual([site + '/', site + '/privacy', site + '/terms']);
+  });
+
+  it('identifies the home page without redirecting invite or share previews to it', async () => {
+    const home = await (await raw('/')).text();
+    expect(home).toContain(`rel="canonical" href="${site}/"`);
+    expect(home).toContain(`property="og:url" content="${site}/"`);
+    expect(home).toContain('property="og:site_name" content="Linejam"');
+    for (const path of ['/join?code=ABCD', '/room/ABCD', '/poem/p_private']) {
+      const shell = await (await raw(path)).text();
+      expect(shell).not.toMatch(/rel="canonical"|og:url|ABCD|p_private/);
+    }
+  });
+});
+
 describe('[D1-2] canonical assets are served byte-exact', () => {
   it('matches every SHA-256 in folio/assets/checksums.json', async () => {
     const manifest = (await (await raw('/folio/checksums.json')).json()) as Record<string, string>;
@@ -118,6 +142,8 @@ describe('Player policies', () => {
     expect(response.headers.get('content-type')).toContain('text/html');
     const page = await response.text();
     expect(page).toContain(`<h1>${title}</h1>`);
+    expect(page).toContain(`rel="canonical" href="https://linejam.mistystep.io${path}"`);
+    expect(page).toMatch(/name="description" content="[^"]+"/);
     expect(page).toContain(detail);
     expect(page).toContain('mailto:hello@mistystep.io');
     expect(page).toContain(`href="${other}"`);
