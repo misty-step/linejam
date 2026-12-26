@@ -131,6 +131,7 @@ export function installFeedback(isMuted: () => boolean): void {
     if (!el) return;
     const sliding = el.matches('[data-pass].is-dragging');
     if (sliding) {
+      if (el.classList.contains('is-armed')) return;
       if (Math.abs(event.clientX - dragX) < 21 || event.timeStamp - lastBrush < 35) return;
       dragX = event.clientX;
     } else if (event.buttons || event.pointerType !== 'mouse' || previous === el || event.timeStamp - lastBrush < 92) {
@@ -147,10 +148,8 @@ export function installFeedback(isMuted: () => boolean): void {
     'click',
     (event) => {
       const el = control(event);
-      if (!el || held || (event.detail && el.hasAttribute('data-pass'))) return;
-      if (el.matches('[data-action="thread"]'))
-        void play(el.getAttribute('aria-expanded') === 'true' ? 'tuck' : 'turn');
-      else if (el.matches('.ink-choice')) void play('ink');
+      if (!el || held || el.hasAttribute('data-pass')) return;
+      if (el.matches('.ink-choice')) void play('ink');
       else if (el.matches('[data-action="studio"],[data-action="type-size"]')) void play('turn');
       else if (el.matches('[data-action="theme"]')) void play('switch');
       else if (isEmblem(el.dataset.emblem)) void play(el.dataset.emblem);

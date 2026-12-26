@@ -91,7 +91,7 @@
 ## [D1-5] Copy
 
 - **[D1-5.1]** Identify the poetry game and its player count on the cover.
-  Keep the game clear of narration. Use a short gesture hint and explain the optional thread in play.
+  Keep the game clear of narration. Use a short gesture hint for passing.
 - **[D1-5.2]** Keep Pen name, Emblem, New room, Room code, Join, Share invite,
   Start game, Passed to you, Pass it on, Line passed, Read aloud,
   Done reading and Play again. Keep sharing disclosures at the point of action.

@@ -1,10 +1,17 @@
 import { play } from './sound.ts';
 import { mark } from './icons.ts';
+
+// The tactile threshold and the release must agree, including on diagonal drags.
+function inRange(button: HTMLButtonElement, dx: number, dy: number): boolean {
+  return dx >= button.clientWidth / 3 && Math.abs(dy) <= button.clientHeight;
+}
+
 // A drag is an alternative to activating the submit button. Its form is
 // keyed by assignment, so a late release cannot send the next round's draft.
 export function installFlick(root: HTMLElement): void {
   const tapSlop = 9;
-  let drag: { start: PointerEvent; button: HTMLButtonElement; travel: number; moved: boolean } | undefined;
+  let drag:
+    { start: PointerEvent; button: HTMLButtonElement; travel: number; moved: boolean; snapped: boolean } | undefined;
   let suppress: HTMLButtonElement | undefined;
 
   root.addEventListener('pointerdown', (event) => {
@@ -16,19 +23,23 @@ export function installFlick(root: HTMLElement): void {
     button.setPointerCapture(event.pointerId);
     const arrow = button.querySelector<HTMLElement>('.pass-arrow')!;
     const travel = button.clientWidth - arrow.offsetWidth - 2 * arrow.offsetLeft;
-    drag = { start: event, button, travel, moved: false };
+    drag = { start: event, button, travel, moved: false, snapped: false };
   });
 
   root.addEventListener('pointermove', (event) => {
     if (!drag || event.pointerId !== drag.start.pointerId) return;
     const dx = event.clientX - drag.start.clientX;
-    drag.moved ||= Math.hypot(dx, event.clientY - drag.start.clientY) > tapSlop;
+    const dy = event.clientY - drag.start.clientY;
+    drag.moved ||= Math.hypot(dx, dy) > tapSlop;
     if (!drag.moved) return;
     drag.button.classList.add('is-dragging');
-    drag.button.style.setProperty(
-      '--bank',
-      `${Math.max(-16, Math.min(12, (event.clientY - drag.start.clientY) * 0.8 - dx * 0.05))}deg`
-    );
+    const armed = inRange(drag.button, dx, dy);
+    drag.button.classList.toggle('is-armed', armed);
+    if (armed && !drag.snapped && event.isTrusted) {
+      drag.snapped = true;
+      void play('snap');
+    }
+    drag.button.style.setProperty('--bank', `${Math.max(-16, Math.min(12, dy * 0.8 - dx * 0.05))}deg`);
     drag.button.style.setProperty('--travel', `${Math.max(0, Math.min(dx, drag.travel))}px`);
   });
 
@@ -36,7 +47,7 @@ export function installFlick(root: HTMLElement): void {
     if (!drag || event.pointerId !== drag.start.pointerId) return;
     const { button, start, moved } = drag;
     drag = undefined;
-    button.classList.remove('is-dragging');
+    button.classList.remove('is-dragging', 'is-armed');
     button.style.removeProperty('--travel');
     button.style.removeProperty('--bank');
     const dx = event.clientX - start.clientX;
@@ -47,8 +58,7 @@ export function installFlick(root: HTMLElement): void {
       event.type === 'pointerup' &&
       root.contains(button) &&
       button.matches('.is-ready:enabled') &&
-      dx >= button.clientWidth / 3 &&
-      Math.abs(dy) <= button.clientHeight
+      inRange(button, dx, dy)
     ) {
       button.form?.requestSubmit(button);
     } else if (moved && event.type === 'pointerup' && root.contains(button)) void play('spring');

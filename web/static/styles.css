@@ -1023,22 +1023,6 @@ em,
 .member {
   animation: rise var(--screen) var(--ease-out);
 }
-.brief {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  font-family: var(--font-sans);
-  font-size: 0.97rem;
-  line-height: 1.46;
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 400;
-  color: var(--ink-secondary);
-}
-.brief .glyph {
-  flex: none;
-  color: var(--accent);
-}
 #start-note {
   color: var(--ink-muted);
   text-align: center;
@@ -1051,57 +1035,6 @@ em,
 }
 
 /* The hand, the count, and the throw */
-.thread-card {
-  width: 100%;
-  max-width: 400px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 56px;
-  text-align: left;
-  border-radius: var(--radius-tag);
-  border: 1px dashed var(--hairline-strong);
-  padding: 12px 16px;
-  background: var(--surface);
-  line-height: 1.4;
-  transition:
-    transform var(--micro) var(--ease-out),
-    border-color var(--micro) var(--ease-out);
-}
-.thread-card:hover,
-.thread-card[aria-expanded='true'] {
-  border-color: var(--accent);
-}
-.thread-card .glyph {
-  color: var(--accent);
-  flex: none;
-}
-.thread-card:active {
-  transform: scale(0.975);
-}
-.fold {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-.fold > span {
-  font-weight: 500;
-}
-.fold strong {
-  font: 400 1.95rem/1.14 var(--font-serif);
-  color: var(--accent);
-  animation: rise var(--screen) var(--ease-out);
-}
-.fold small {
-  font-size: 0.9rem;
-  color: var(--ink-secondary);
-  text-wrap: pretty;
-}
-.turn-card {
-  margin-left: auto;
-  color: var(--accent);
-  flex: none;
-}
 .round-now,
 .tally-now {
   animation: tick var(--micro) var(--ease-out);
@@ -1157,6 +1090,9 @@ em,
 .pass.is-dragging .pass-arrow {
   transition: none;
 }
+.pass.is-armed .mark svg {
+  transform: scale(1.2);
+}
 .pass.is-dragging > span + span {
   opacity: 0;
 }
@@ -1177,6 +1113,50 @@ em,
 .dispatch .mark svg {
   width: 46px;
   height: 46px;
+}
+/* Two stepped glints travel with the confirmed pass, outside the layout. */
+.dispatch::before,
+.dispatch::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: var(--gold);
+  clip-path: polygon(
+    33% 0,
+    67% 0,
+    67% 33%,
+    100% 33%,
+    100% 67%,
+    67% 67%,
+    67% 100%,
+    33% 100%,
+    33% 67%,
+    0 67%,
+    0 33%,
+    33% 33%
+  );
+  animation: glint var(--screen) steps(4) both;
+}
+.dispatch::before {
+  top: 0;
+  right: -9px;
+}
+.dispatch::after {
+  bottom: 10px;
+  left: -9px;
+  animation-delay: var(--tap);
+}
+@keyframes glint {
+  from {
+    transform: scale(0);
+  }
+  40% {
+    transform: scale(1.2);
+  }
+  to {
+    transform: translateY(-12px) scale(0);
+  }
 }
 @keyframes fly {
   from {
@@ -1301,21 +1281,13 @@ em,
   align-items: start;
 }
 .binding,
-.circle-actions,
-.guesses {
+.circle-actions {
   display: grid;
   gap: 12px;
   grid-template-columns: minmax(0, 1fr);
 }
 .binding {
   gap: 28px;
-}
-.guesses .title {
-  font-size: 2.15rem;
-}
-.guesses .thread-card {
-  min-height: 48px;
-  max-width: none;
 }
 .circle-actions .share {
   margin-top: 12px;
@@ -1421,9 +1393,6 @@ em,
   .players .roster {
     order: 3;
   }
-  .players .brief {
-    order: 4;
-  }
   .players .sheet-head {
     order: 2;
     margin: 0;
@@ -1475,13 +1444,6 @@ em,
   .handoff {
     gap: 13px;
   }
-  .thread-card {
-    gap: 10px;
-    padding: 10px 14px;
-  }
-  .turn-card {
-    font-size: 0.7rem;
-  }
   .title {
     font-size: 2.88rem;
   }
@@ -1510,9 +1472,6 @@ em,
   }
   .turn-name {
     font-size: 3.1rem;
-  }
-  .fold > span {
-    font-size: 0.93rem;
   }
   .poem-actions .btn {
     padding-inline: 9px;
@@ -1787,6 +1746,25 @@ a.btn-primary,
 .face[aria-checked='true'] .emblem {
   transform: translateY(-3px) scale(1.09);
 }
+/* The creature recoils independently of its key and its hit area. */
+.face.is-picked .emblem svg {
+  transform-origin: 50% 85%;
+  animation: pluck var(--screen) var(--ease-out);
+}
+@keyframes pluck {
+  0% {
+    transform: scale(1.13, 0.8);
+  }
+  38% {
+    transform: translateY(-5px) rotate(-7deg) scale(0.93, 1.09);
+  }
+  75% {
+    transform: rotate(3deg) scale(1.04, 0.95);
+  }
+  100% {
+    transform: none;
+  }
+}
 .entry-actions,
 .join {
   display: grid;
@@ -2041,12 +2019,11 @@ a.btn-primary,
 }
 .compose-foot {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(166px, 48%);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 12px;
 }
 .compose-foot .pass {
-  grid-column: 2;
   position: relative;
   width: 100%;
   touch-action: pan-y pinch-zoom;
@@ -2054,7 +2031,7 @@ a.btn-primary,
 }
 .compose-foot .pass:not(.btn-quiet) {
   min-height: 52px;
-  padding: 7px 7px 7px 41px;
+  padding: 7px 41px;
   font-size: 21px;
 }
 .pass-arrow {
@@ -2063,32 +2040,6 @@ a.btn-primary,
 }
 .pass-arrow .mark {
   display: flex;
-}
-.compose-foot .hint {
-  grid-column: 2;
-}
-.compose-foot .thread-card {
-  max-width: none;
-}
-.compose-foot .thread-card[aria-expanded='true'] {
-  grid-column: 1/-1;
-}
-.compose-foot .thread-card[aria-expanded='false'] {
-  padding: 0;
-  min-height: 44px;
-  font: 600 17px/1 var(--font-display);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  color: var(--ink);
-  background: transparent;
-  border: 0;
-}
-.compose-foot .thread-card[aria-expanded='false'] :is(.glyph, .turn-card) {
-  display: none;
-}
-.compose-foot:not(:has(.thread-card)) {
-  grid-template-columns: 0 1fr;
-  column-gap: 0;
 }
 .is-tucked {
   gap: 10px;
@@ -2155,9 +2106,6 @@ a.btn-primary,
   .b-rail .round,
   .cadence-step {
     font-size: 14px;
-  }
-  .compose-foot {
-    grid-template-columns: minmax(0, 1fr) 150px;
   }
   .compose-foot .pass:not(.btn-quiet) {
     font-size: 17px;
@@ -2361,6 +2309,9 @@ a.btn-primary,
     transition-property: color, background-color, border-color, opacity !important;
     transition-duration: 120ms !important;
     animation: none !important;
+  }
+  .pass.is-armed .mark svg {
+    transform: none;
   }
   .screen {
     animation: crossfade 120ms linear !important;

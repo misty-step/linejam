@@ -215,7 +215,6 @@ function lobby(state: State, room: RoomView): string {
         <ul class="roster">${roster(room)}</ul>
         ${start}
         ${flash(state, 'start')}
-        <p class="brief">${icons.thread}<span>Each writer gets a hidden thread. Leave clues in your lines and guess the threads after the readings.</span></p>
       </section>
     </div>
   </main>`;
@@ -237,27 +236,6 @@ function progress(room: RoomView): string {
       return `<li class="member" data-key="w${w.seat}">${emblem(w.emblem, { you: w.isYou })}<span class="member-name">${esc(w.penName)}</span><span class="presence${w.submitted ? ' is-done' : ''}">${status}</span></li>`;
     })
     .join('')}</ul>`;
-}
-
-function threadCard(state: State, room: RoomView, recap = false) {
-  const cards = room.game!.writers.filter((w) => w.thread);
-  if (!cards.length) return '';
-  const entries = cards
-    .map((w) => {
-      const open = state.threadSeat === w.seat;
-      return `<button type="button" class="thread-card" data-action="thread" data-seat="${w.seat}" aria-expanded="${open}" data-key="thread-${w.seat}">
-      ${recap ? emblem(w.emblem, { you: w.isYou }) : icons.thread}
-      <span class="fold">
-        <span>${recap ? esc(w.penName) : 'Hidden thread'}</span>
-        ${open ? `<strong data-key="answer">${esc(w.thread!)}</strong>${recap ? '' : '<small>Leave clues in your lines without naming it. The others guess after the readings.</small>'}` : ''}
-      </span>
-      <span class="turn-card">${open ? 'Hide' : recap ? 'Reveal' : 'Peek'}</span>
-    </button>`;
-    })
-    .join('');
-  return recap
-    ? `<section class="guesses"><h2 class="title">Guess the <em>threads.</em></h2><p class="note">Only on your screen. Guess aloud, then turn over a name.</p>${entries}</section>`
-    : entries;
 }
 
 function wordMarks(target: number, count: number) {
@@ -294,7 +272,7 @@ function writing(state: State, room: RoomView): string {
         </div>
         <textarea id="line-input" class="line-input" name="line" rows="2" placeholder="${round === 0 ? 'One word…' : round === 8 ? 'The last word…' : 'Your line…'}" maxlength="600" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" data-input="line" aria-describedby="tally line-error" aria-invalid="${Boolean(problem)}">${esc(state.draft)}</textarea>
         <p class="field-error" id="line-error" role="alert">${esc(problem ?? '')}</p>
-        <div class="compose-foot">${threadCard(state, room)}
+        <div class="compose-foot">
           <button class="btn btn-primary pass${state.tally === assignment.words ? ' is-ready' : ''}" data-pass type="submit" ${tucking || over ? 'disabled' : ''}><span class="pass-arrow" aria-hidden="true">${mark()}</span><span>${tucking ? 'Passing…' : 'Pass it on'}</span></button>
           <p class="hint">Tap or flick right</p>
         </div>
@@ -320,7 +298,6 @@ function writing(state: State, room: RoomView): string {
       </div>
       <div class="b-letter">
         ${right}
-        ${assignment?.submitted !== null ? threadCard(state, room) : ''}
       </div>
     </div>
   </main>`;
@@ -466,7 +443,6 @@ function recap(state: State, room: RoomView): string {
       ${sheet || '<div class="handoff">' + valley('listen') + '<h2 class="title">All poems read</h2><p class="note">The recap is private to the writers.</p></div>'}
       <div class="binding">
         ${rail(room, selected)}
-        ${threadCard(state, room, true)}
         <div class="circle-actions">${host}${flash(state, 'circle')}${share}</div>
       </div>
     </div>

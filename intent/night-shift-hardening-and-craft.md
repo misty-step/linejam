@@ -15,7 +15,7 @@ Dark Phaedrus rated Linejam `7.5/10` — praising its living pixel Day/Dusk worl
 4. **Immediate over-count validation & small state clarity:**
    - As soon as a writer exceeds 1 word (`2/1`), show `"Use 1 word"` immediately and visibly restyle/disable submit rather than waiting for a failed click.
    - Make the theme toggle feedback unmistakable on first tap (clearly indicate current `System` / `Light` / `Dark` state).
-   - Remove the empty navy strip under the waiting-card artwork, and clearly state whether thread reveals are local (`"Only on your screen"`) or synced.
+   - Remove the empty navy strip under the waiting-card artwork.
 5. **Visual & version hygiene:**
    - Preserve living pixel Day (Light) and Dusk (Dark) OS `prefers-color-scheme` parity, zero horizontal overflow, `≥44px` tap targets, canonical `IDENTITY.md`, and honest `v0` SemVer (`v0.31.x`).
 

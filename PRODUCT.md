@@ -156,18 +156,6 @@ Playing never depends on that capability.
   `(gameId, lineIndex)`. A line still settling from one round never blocks the
   next: under rapid concurrent submissions across a round transition, an Enter
   keypress on the next round's line is never dropped.
-
-### Hidden threads
-
-- **[L1-3.12]** In new games each writer has a different hidden thread, an
-  image to suggest without naming it. The writer can peek at it or leave it
-  folded. It never fills the draft or changes the deal or word counts.
-  Only that writer receives it during writing. A refresh keeps the same
-  thread. Preserve games already in progress without inventing a deal.
-- **[L1-3.13]** Put the threads away while people read. After the last
-  reading, writers can guess one another’s threads out loud and turn over
-  each card locally. No score, timer, enforced guess or turn to wait for.
-  Keep the answers out of spectator views, saved poems and public links.
 - **[L1-3.14]** The first word starts a poem. Show the previous line and
   the new line as one continuous thought thereafter. Each new word fills
   a place in the line. Keep the writer in control of the pass. On receipt
@@ -335,7 +323,7 @@ Playing never depends on that capability.
   confirmed pass sends the heart across the screen and sounds its note.
 - **[L1-7.11]** A saved print carries the Pixel Pass illustration, all nine lines
   and the names as written. Writers can choose a colorway and inspect the
-  actual print before saving. No publication, hidden clues or account details.
+  actual print before saving. No publication or account details.
 
 ## [L1-8] Production observability and automated incident triage
 

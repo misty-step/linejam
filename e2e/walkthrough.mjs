@@ -806,7 +806,6 @@ async function runConfig(browser, origin, viewportName, modeName) {
     step('host started the game with 2 players');
 
     const pages = { host, guest };
-    let hiddenThread;
     const hidden = []; // every line accepted so far
     for (let round = 0; round < 9; round++) {
       const words = [1, 2, 3, 4, 5, 4, 3, 2, 1][round];
@@ -892,32 +891,6 @@ async function runConfig(browser, origin, viewportName, modeName) {
         `${config}: tally is not ${words}/${words}`
       );
       check((await host.locator('.word-marks .filled').count()) === words, `${config}: ink did not track the words`);
-      if (round <= 1) {
-        const card = host.locator('.thread-card');
-        check(await card.evaluate((button) => button.type === 'button'), `${config}: clue button could submit a draft`);
-        await card.click();
-        const thread = await card.locator('strong').innerText();
-        if (!round) hiddenThread = thread;
-        check(thread === hiddenThread, `${config}: card changed between rounds or on reload`);
-        check(
-          (await host.locator('#line-input').inputValue()) === LINES.host[round],
-          `${config}: peeking disturbed draft`
-        );
-        check(
-          (await guest.locator('.thread-card strong').count()) === 0,
-          `${config}: peek opened another player's clue`
-        );
-        if (!round && modeName === 'light') {
-          await audit(host, 'thread', viewportName, ledger);
-          await shot(host, config, 'thread', ledger.screenshots);
-        }
-        await card.click();
-        check(
-          (await host.locator('[data-pass].is-ready').count()) === 1 &&
-            (await host.locator('#line-input').inputValue()) === LINES.host[round],
-          `${config}: hiding the clue passed or lost the line`
-        );
-      }
       if (round === 2) {
         await audit(host, 'writing', viewportName, ledger);
         const compose = await host.evaluate(() => {
@@ -973,6 +946,10 @@ async function runConfig(browser, origin, viewportName, modeName) {
           await host.mouse.move(x, y);
           await host.mouse.down();
           await host.mouse.move(x + distance * box.width, y, { steps: 6 });
+          check(
+            (await pass.evaluate((button) => button.classList.contains('is-armed'))) === distance >= 1 / 3,
+            `${config}: flick feedback did not match the release threshold`
+          );
           await host.mouse.up();
           if (distance < 0.3) {
             check(await pass.isEnabled(), `${config}: short drag submitted the line`);
@@ -1279,11 +1256,6 @@ async function runConfig(browser, origin, viewportName, modeName) {
       for (const frame of ledger.frames[name]) {
         if (frame === 'pong') continue;
         const game = JSON.parse(frame).state.game;
-        for (const w of game?.writers ?? []) {
-          const cardAllowed =
-            name !== 'spectator' && (game.status === 'complete' || (game.status === 'writing' && w.isYou));
-          check(cardAllowed === Boolean(w.thread), `${config}: unexpected thread visibility for ${name}`);
-        }
         if (!game?.circle) continue;
         for (const entry of game.circle.poems) {
           const allowed =
@@ -1298,17 +1270,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
     check((await host.locator('[data-action="play-poem"]').count()) === 0, `${config}: poem playback remains`);
     step('only the active reader got verse on either turn, then the writers got their private recap');
 
-    check(
-      (await spectator.locator('.thread-card,[data-action=studio]').count()) === 0,
-      `${config}: spectator received keepsakes`
-    );
-    const cards = host.locator('.guesses .thread-card');
-    check((await cards.count()) === 2, `${config}: reveal cards missing`);
-    const myCard = cards.filter({ hasText: 'Marlowe' });
-    await myCard.click();
-    check((await myCard.locator('strong').innerText()) === hiddenThread, `${config}: wrong thread at recap`);
-    check((await guest.locator('.guesses strong').count()) === 0, `${config}: reveal crossed devices`);
-    await myCard.click();
+    check((await spectator.locator('[data-action=studio]').count()) === 0, `${config}: spectator received keepsakes`);
     await host.locator('[data-action=studio]').click();
     const studio = host.locator('.studio[open]');
     await studio.locator('canvas').waitFor();
@@ -1337,7 +1299,7 @@ async function runConfig(browser, origin, viewportName, modeName) {
     await audit(host, 'studio', viewportName, ledger);
     if (modeName === 'light') await shot(host, config, 'studio', ledger.screenshots);
     await studio.locator('[data-close]').click();
-    step('private threads survived refresh, large type stayed private, writer previewed three print inks');
+    step('large type stayed private, writer previewed three print inks');
 
     // ── Heart (a private save) ──
     await host.locator('.poem-actions [data-action="share"]').waitFor();
