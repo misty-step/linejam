@@ -667,7 +667,7 @@ function readingPage(state: State, name: 'poem' | 'recap'): string {
 function invitation(title: string): string {
   return `<header class="invitation">
     <h1 class="title">${title}</h1>
-    <p>Friends write it one line at a time, each seeing only the line before.</p>
+    <p>Read a friend’s line. Add yours.</p>
     <a class="btn btn-primary" href="/" data-link>Play Linejam →</a>
   </header>`;
 }
