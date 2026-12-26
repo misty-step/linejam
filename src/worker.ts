@@ -15,6 +15,7 @@ import {
 import {
   accountPrincipal,
   authFor,
+  clearProfile,
   countPasskeys,
   displayEmail,
   isGuestLinkedTo,
@@ -126,6 +127,28 @@ async function body(request: Request): Promise<Record<string, unknown>> {
   return parsed as Record<string, unknown>;
 }
 
+async function optionalBody(request: Request): Promise<Record<string, unknown>> {
+  const contentType = request.headers.get('content-type');
+  const raw = await request.text();
+  if (contentType && !contentType.includes('application/json')) {
+    throw new Reject(415, 'bad_request', 'Expected application/json');
+  }
+  if (!raw.trim()) return {};
+  if (!contentType) {
+    throw new Reject(415, 'bad_request', 'Expected application/json');
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Reject(400, 'bad_request', 'Malformed JSON');
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Reject(400, 'bad_request', 'Expected a JSON object');
+  }
+  return parsed as Record<string, unknown>;
+}
+
 function send<T>(result: Result<T>, status = 200): Response {
   return json(unwrap(result), status);
 }
@@ -216,7 +239,17 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext, 
   const ensureLinked = async (userId: string, guestId: string): Promise<boolean> => {
     if (!env.DB) return false;
     if (await isGuestLinkedTo(env.DB, guestId, userId)) return false;
-    unwrap(await archive().linkGuest({ guestId, accountId: accountPrincipal(userId) }));
+    const accountId = accountPrincipal(userId);
+    unwrap(await archive().linkGuest({ guestId, accountId }));
+    const existingProfile = await readProfile(env.DB, userId);
+    if (existingProfile?.penName) {
+      unwrap(
+        await archive().setPreferences({
+          guestId: accountId,
+          patch: { penName: existingProfile.penName, emblem: existingProfile.emblem },
+        })
+      );
+    }
     await recordGuestLink(env.DB, guestId, userId);
     return true;
   };
@@ -273,9 +306,16 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext, 
       if (!session) throw new Reject(401, 'unauthorized', 'Sign in first');
       const input = await body(request);
       const profile = await saveProfile(env.DB!, session.id, { penName: input.penName, emblem: input.emblem });
+      unwrap(
+        await archive().setPreferences({
+          guestId: accountPrincipal(session.id),
+          patch: { penName: profile.penName, emblem: profile.emblem },
+        })
+      );
       return json({ profile });
     }
     if (is('POST', 'account', 'sign-out')) {
+      await optionalBody(request);
       const auth = await authFor(request, env);
       const session = await readSession(request, env);
       const guestId = await optionalGuestId();
@@ -299,7 +339,7 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext, 
   // ── guest identity ──
   if (is('POST', 'guest')) {
     const secret = requireSecret(env.GUEST_TOKEN_SECRET);
-    const input = await body(request);
+    const input = await optionalBody(request);
     if (input.fresh !== undefined && typeof input.fresh !== 'boolean') {
       throw new Reject(400, 'bad_request', 'Expected fresh to be a boolean');
     }
@@ -417,27 +457,39 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext, 
       }
       if (is('GET', 'rooms', null, 'assignment')) return send(await stub.assignment({ guestId }));
       if (method === 'POST' && segments.length === 3) {
-        const input = await body(request);
         switch (segments[2]) {
-          case 'join':
+          case 'join': {
+            const input = await body(request);
             return send(await stub.join({ guestId, penName: input.penName, emblem: input.emblem }));
+          }
           case 'start':
+            await optionalBody(request);
             return send(await stub.start({ guestId }));
-          case 'lines':
+          case 'lines': {
+            const input = await body(request);
             return send(
               await stub.submit({ guestId, poemId: input.poemId, lineIndex: input.lineIndex, text: input.text })
             );
-          case 'reveal':
+          }
+          case 'reveal': {
+            const input = await body(request);
             return send(await stub.reveal({ guestId, poemId: input.poemId }));
-          case 'finish-reading':
+          }
+          case 'finish-reading': {
+            const input = await body(request);
             return send(await stub.finishReading({ guestId, poemId: input.poemId }));
+          }
           case 'end':
+            await optionalBody(request);
             return send(await stub.endGame({ guestId }));
           case 'lobby':
+            await optionalBody(request);
             return send(await stub.toLobby({ guestId }));
           case 'close':
+            await optionalBody(request);
             return send(await stub.close({ guestId }));
           case 'leave':
+            await optionalBody(request);
             return send(await stub.leave({ guestId }));
         }
       }
@@ -449,13 +501,13 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext, 
   const principal = (await archivePrincipal(true))!;
   if (is('GET', 'preferences')) {
     const prefs: PlayerPreferences = unwrap(await archive().getPreferences({ guestId: principal }));
-    if (principal.startsWith('account:') && env.DB && (prefs.penName === null || prefs.emblem === null)) {
+    if (principal.startsWith('account:') && env.DB) {
       const profile = await readProfile(env.DB, principal.slice('account:'.length));
       if (profile) {
         return json({
           ...prefs,
-          penName: prefs.penName ?? (profile.penName || null),
-          emblem: prefs.emblem ?? profile.emblem,
+          penName: profile.penName || prefs.penName,
+          emblem: profile.emblem,
         });
       }
     }
@@ -463,12 +515,26 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext, 
   }
   if (is('PUT', 'preferences') || is('PATCH', 'preferences')) {
     const input = await body(request);
-    const saved = unwrap(await archive().setPreferences({ guestId: principal, patch: input }));
-    if (principal.startsWith('account:') && env.DB && saved.penName !== null) {
-      await saveProfile(env.DB, principal.slice('account:'.length), {
-        penName: saved.penName,
-        emblem: saved.emblem,
-      });
+    const patch: Record<string, unknown> = { ...input };
+    const profileTouched = 'penName' in input || 'emblem' in input;
+    if (principal.startsWith('account:') && env.DB && (!('penName' in patch) || !('emblem' in patch))) {
+      const profile = await readProfile(env.DB, principal.slice('account:'.length));
+      if (profile) {
+        if (!('penName' in patch) && profile.penName) patch.penName = profile.penName;
+        if (!('emblem' in patch)) patch.emblem = profile.emblem;
+      }
+    }
+    const saved = unwrap(await archive().setPreferences({ guestId: principal, patch }));
+    if (principal.startsWith('account:') && env.DB && profileTouched) {
+      const userId = principal.slice('account:'.length);
+      if (saved.penName !== null) {
+        await saveProfile(env.DB, userId, {
+          penName: saved.penName,
+          emblem: saved.emblem,
+        });
+      } else if ('penName' in input) {
+        await clearProfile(env.DB, userId);
+      }
     }
     return json(saved);
   }
@@ -479,7 +545,7 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext, 
   if (kind && segments[1] && method !== 'GET') {
     const id = decodeURIComponent(segments[1]);
     if (kind === 'poem' && is('POST', 'poems', null, 'favorite')) {
-      const input = await body(request);
+      const input = await optionalBody(request);
       if (input.on !== undefined && input.on !== null && typeof input.on !== 'boolean') {
         throw new Reject(400, 'bad_request', 'Expected on to be a boolean');
       }
@@ -491,7 +557,7 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext, 
       return send(await archive().setFavorite({ guestId: principal, poemId: id, on, shareToken: token }));
     }
     if (is('POST', segments[0]!, null, 'share')) {
-      await body(request);
+      await optionalBody(request);
       return send(await archive().beginShare({ guestId: principal, kind, id }), 201);
     }
     if (is('POST', segments[0]!, null, 'share', 'confirm')) {

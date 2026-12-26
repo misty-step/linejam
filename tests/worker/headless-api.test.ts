@@ -80,6 +80,16 @@ describe('Headless-by-Default contract: /openapi.json, /llms.txt, /api/v1/rules'
       '/api/v1/account',
       '/api/v1/account/profile',
       '/api/v1/account/sign-out',
+      '/api/auth/sign-in/magic-link',
+      '/api/auth/magic-link/verify',
+      '/api/auth/get-session',
+      '/api/auth/passkey/generate-register-options',
+      '/api/auth/passkey/verify-registration',
+      '/api/auth/passkey/generate-authenticate-options',
+      '/api/auth/passkey/verify-authentication',
+      '/api/auth/passkey/list-user-passkeys',
+      '/api/auth/passkey/update-passkey',
+      '/api/auth/passkey/delete-passkey',
       '/api/v1/rooms',
       '/api/v1/rooms/{code}',
       '/api/v1/rooms/{code}/ws',
@@ -294,7 +304,72 @@ describe('Headless player preferences (/api/v1/preferences)', () => {
     await req('PUT', '/api/v1/preferences', { penName: 'Admiral Grace', emblem: 'arch', largeType: true });
     const updatedAcct = (await req('GET', '/api/v1/account')).body as AccountView;
     expect(updatedAcct.profile).toEqual({ penName: 'Admiral Grace', emblem: 'arch' });
-  });
+
+    // Saving a new name and emblem via /api/account/profile (as Chrome does) must NOT revert
+    // when subsequently changing only mute through /api/v1/preferences
+    const savedProfile = await req('PUT', '/api/account/profile', { penName: 'Grace Hopper', emblem: 'vesper' });
+    expect(savedProfile.status).toBe(200);
+    expect(savedProfile.body.profile).toEqual({ penName: 'Grace Hopper', emblem: 'vesper' });
+
+    const mutePatch = await req('PATCH', '/api/v1/preferences', { muted: false });
+    expect(mutePatch.status).toBe(200);
+    expect(mutePatch.body).toMatchObject({
+      penName: 'Grace Hopper',
+      emblem: 'vesper',
+      theme: 'light',
+      muted: false,
+      largeType: true,
+    });
+    expect((await req('GET', '/api/v1/preferences')).body).toMatchObject({
+      penName: 'Grace Hopper',
+      emblem: 'vesper',
+      muted: false,
+    });
+    expect((await req('GET', '/api/account')).body.profile).toEqual({
+      penName: 'Grace Hopper',
+      emblem: 'vesper',
+    });
+
+    // Also verify PUT /api/v1/preferences with only muted preserves profile
+    const mutePut = await req('PUT', '/api/v1/preferences', { muted: true });
+    expect(mutePut.status).toBe(200);
+    expect(mutePut.body).toMatchObject({ penName: 'Grace Hopper', emblem: 'vesper', muted: true });
+    expect((await req('GET', '/api/account')).body.profile).toEqual({
+      penName: 'Grace Hopper',
+      emblem: 'vesper',
+    });
+
+    // Clearing penName via preferences clears D1 profile consistently (does not resurrect on GET)
+    const cleared = await req('PATCH', '/api/v1/preferences', { penName: null });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.penName).toBeNull();
+    expect((await req('GET', '/api/v1/preferences')).body.penName).toBeNull();
+    expect((await req('GET', '/api/account')).body.profile).toBeNull();
+
+    // Verify passkey registration options endpoint documented in OpenAPI works live (both /api/auth and /api/v1/auth)
+    const pkOpts = await req('GET', '/api/auth/passkey/generate-register-options?name=Linejam');
+    expect(pkOpts.status).toBe(200);
+    expect(typeof pkOpts.body.challenge).toBe('string');
+    expect(pkOpts.body.rp?.name).toBe('Linejam');
+    const pkOptsV1 = await req('GET', '/api/v1/auth/passkey/generate-register-options?name=Linejam');
+    expect(pkOptsV1.status).toBe(200);
+    expect(typeof pkOptsV1.body.challenge).toBe('string');
+
+    // Sign out without a request body (optional body parity)
+    const rawSignOut = await worker.fetch(
+      new Request(ORIGIN + '/api/v1/account/sign-out', {
+        method: 'POST',
+        headers: {
+          origin: ORIGIN,
+          cookie: [...cookies.entries()].map(([k, v]) => `${k}=${v}`).join('; '),
+        },
+      }),
+      env,
+      ctx
+    );
+    expect(rawSignOut.status).toBe(200);
+    expect(await rawSignOut.json()).toEqual({ ok: true });
+  }, 20_000);
 });
 
 describe('Strict input validation across /api/v1/* endpoints', () => {
@@ -500,5 +575,129 @@ describe('Full 3-player game lifecycle purely over /api/v1/* HTTP JSON', () => {
       left: true,
     });
     expect((await call('POST', `/api/v1/rooms/${code}/close`, { token: host.token })).body).toEqual({ closed: true });
+  });
+
+  it('accepts omitted bodies on every optional-body POST endpoint while still rejecting non-JSON content types', async () => {
+    const rawFetch = async (
+      method: string,
+      path: string,
+      options: { token?: string; body?: string; contentType?: string } = {}
+    ) => {
+      const headers: Record<string, string> = {};
+      if (options.token) headers.authorization = `Bearer ${options.token}`;
+      if (options.contentType) headers['content-type'] = options.contentType;
+      const res = await worker.fetch(new Request(ORIGIN + path, { method, headers, body: options.body }), bindings, {
+        waitUntil() {},
+        passThroughOnException() {},
+      } as unknown as ExecutionContext);
+      const text = await res.text();
+      return { status: res.status, body: text ? JSON.parse(text) : null };
+    };
+
+    // POST /api/v1/guest with NO body and NO Content-Type
+    const g1 = await rawFetch('POST', '/api/v1/guest');
+    expect(g1.status).toBe(201);
+    const g2 = await rawFetch('POST', '/api/v1/guest', { contentType: 'application/json', body: '' });
+    expect(g2.status).toBe(201);
+
+    const created = await call<RoomView>('POST', '/api/v1/rooms', {
+      token: g1.body.token,
+      body: { penName: 'Ada', emblem: 'loom' },
+    });
+    expect(created.status).toBe(201);
+    const code = created.body.code;
+    await call('POST', `/api/v1/rooms/${code}/join`, {
+      token: g2.body.token,
+      body: { penName: 'Bea', emblem: 'vesper' },
+    });
+
+    // Reject text/plain even with empty body, and reject non-empty body without application/json
+    expect(
+      (await rawFetch('POST', `/api/v1/rooms/${code}/start`, { token: g1.body.token, contentType: 'text/plain' }))
+        .status
+    ).toBe(415);
+    expect((await rawFetch('POST', `/api/v1/rooms/${code}/start`, { token: g1.body.token, body: '{}' })).status).toBe(
+      415
+    );
+    expect(
+      (
+        await rawFetch('POST', `/api/v1/rooms/${code}/start`, {
+          token: g1.body.token,
+          contentType: 'application/json',
+          body: '{bad',
+        })
+      ).status
+    ).toBe(400);
+
+    // POST /api/v1/rooms/{code}/start with NO body and NO Content-Type succeeds
+    const started = await rawFetch('POST', `/api/v1/rooms/${code}/start`, { token: g1.body.token });
+    expect(started.status).toBe(200);
+    expect(started.body.phase).toBe('writing');
+    const gameId = started.body.game.id;
+
+    // Play through writing + reading
+    const players = [
+      { token: g1.body.token, name: 'Ada' },
+      { token: g2.body.token, name: 'Bea' },
+    ];
+    for (let round = 0; round < ROUNDS; round++) {
+      for (const p of players) {
+        const assign = (await call<any>('GET', `/api/v1/rooms/${code}/assignment`, { token: p.token })).body.assignment;
+        await call('POST', `/api/v1/rooms/${code}/lines`, {
+          token: p.token,
+          body: { poemId: assign.poemId, lineIndex: round, text: line(`${p.name}r${round}`, ROUND_WORDS[round]!) },
+        });
+      }
+    }
+    for (let i = 0; i < players.length; i++) {
+      for (const p of players) {
+        const view = (await call<RoomView>('GET', `/api/v1/rooms/${code}`, { token: p.token })).body;
+        if (view.game?.circle?.canReveal) {
+          const poemId = view.game.circle.nextPoemId!;
+          await call('POST', `/api/v1/rooms/${code}/reveal`, { token: p.token, body: { poemId } });
+          await call('POST', `/api/v1/rooms/${code}/finish-reading`, { token: p.token, body: { poemId } });
+          break;
+        }
+      }
+    }
+
+    const recap = (await call<RecapView>('GET', `/api/v1/recaps/${gameId}`, { token: g1.body.token })).body;
+    const poemId = recap.poems[0]!.id;
+
+    // POST /favorite, /poems/{id}/share, /recaps/{gameId}/share all succeed with NO body and NO Content-Type
+    const fav = await rawFetch('POST', `/api/v1/poems/${poemId}/favorite`, { token: g1.body.token });
+    expect(fav.status).toBe(200);
+    expect(fav.body.favorited).toBe(true);
+
+    const poemShare = await rawFetch('POST', `/api/v1/poems/${poemId}/share`, { token: g1.body.token });
+    expect(poemShare.status).toBe(201);
+    expect(poemShare.body.active).toBe(false);
+
+    const recapShare = await rawFetch('POST', `/api/v1/recaps/${gameId}/share`, {
+      token: g1.body.token,
+      contentType: 'application/json',
+      body: '',
+    });
+    expect(recapShare.status).toBe(201);
+    expect(recapShare.body.active).toBe(false);
+
+    // Room lifecycle POST endpoints succeed without body
+    expect((await rawFetch('POST', `/api/v1/rooms/${code}/lobby`, { token: g1.body.token })).status).toBe(200);
+    expect(
+      (
+        await rawFetch('POST', `/api/v1/rooms/${code}/start`, {
+          token: g1.body.token,
+          contentType: 'application/json',
+          body: '',
+        })
+      ).status
+    ).toBe(200);
+    expect((await rawFetch('POST', `/api/v1/rooms/${code}/end`, { token: g1.body.token })).status).toBe(200);
+    expect((await rawFetch('POST', `/api/v1/rooms/${code}/leave`, { token: g2.body.token })).body).toEqual({
+      left: true,
+    });
+    expect((await rawFetch('POST', `/api/v1/rooms/${code}/close`, { token: g1.body.token })).body).toEqual({
+      closed: true,
+    });
   });
 });

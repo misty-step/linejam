@@ -20,12 +20,12 @@ async function requestJson(
 ) {
   const headers = { accept };
   if (token) headers.authorization = `Bearer ${token}`;
-  const hasBody = method !== 'GET' && method !== 'HEAD' && method !== 'DELETE';
+  const hasBody = body !== undefined;
   if (hasBody) headers['content-type'] = 'application/json';
   const response = await fetch(baseUrl + path, {
     method,
     headers,
-    body: hasBody ? JSON.stringify(body ?? {}) : undefined,
+    body: hasBody ? JSON.stringify(body) : undefined,
   });
   const text = await response.text();
   let json = null;
@@ -58,6 +58,14 @@ export async function runHeadlessGame({
   assert.equal(openapi.status, 200, 'GET /openapi.json must succeed');
   assert.equal(openapi.json?.openapi, '3.1.0', 'OpenAPI version must be 3.1.0');
   assert.ok(openapi.json?.paths?.['/api/v1/rooms'], 'OpenAPI must document /api/v1/rooms');
+  assert.ok(
+    openapi.json?.paths?.['/api/auth/passkey/generate-register-options'],
+    'OpenAPI must document passkey registration options'
+  );
+  assert.ok(
+    openapi.json?.paths?.['/api/auth/passkey/verify-registration'],
+    'OpenAPI must document passkey registration verification'
+  );
 
   const llms = await requestJson(baseUrl, 'GET', '/llms.txt', { accept: 'text/plain' });
   assert.equal(llms.status, 200, 'GET /llms.txt must succeed');
