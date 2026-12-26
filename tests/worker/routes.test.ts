@@ -40,6 +40,15 @@ describe('[L1-5.2] the Worker serves the UI directly', () => {
     }
   );
 
+  it.each(['/poem/%', '/recap/%E0%A4', '/poem/p_%ZZ?share=test', '/recap/g_%FF?share=test'])(
+    '%s serves the not-found page for a malformed ID',
+    async (path) => {
+      const response = await raw(path, 'text/html');
+      expect(response.status).toBe(404);
+      expect(response.headers.get('content-type')).toContain('text/html');
+    }
+  );
+
   it('answers unknown paths and unknown API routes with 404', async () => {
     expect((await raw('/nope', 'text/html')).status).toBe(404);
     expect((await raw('/host', 'text/html')).status).toBe(404);

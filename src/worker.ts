@@ -9,6 +9,7 @@ import {
   ROUNDS,
   ROUND_WORDS,
   THEMES,
+  decodePathSegment,
   emblemCatalog,
   roomCodeFromPath,
 } from '../shared/rules.ts';
@@ -615,10 +616,13 @@ async function page(request: Request, env: Env, url: URL): Promise<Response> {
   // poem: an inactive link is a not-found page, decided before any HTML leaves.
   const share = url.searchParams.get('share');
   const shared = /^\/(poem|recap)\/([^/]+)$/.exec(url.pathname);
-  if (shared && share !== null) {
+  if (shared) {
+    const id = decodePathSegment(shared[2]!);
+    if (id === null) return shell(404);
+    if (share === null) return shell(200);
     const active = await env.ARCHIVE.get(env.ARCHIVE.idFromName('archive')).shareIsActive({
       kind: shared[1] as ShareKind,
-      id: decodeURIComponent(shared[2]!),
+      id,
       token: share,
     });
     if (!active) return shell(404);
