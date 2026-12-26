@@ -264,9 +264,10 @@ Detailed acceptance:
   Eligibility is not a guaranteed deletion instant: deletion runs only where
   an operator has enabled it, and otherwise the sweep only reports.
 
-A signed-out reader of a shared poem sees the poem and its bylines only: no
-action footer, rule or spacing is rendered when no action is available
-(`[L1-3.11]`).
+A shared poem or recap opens with a title, a one-line explanation of the game
+and a Play Linejam link to the start screen (`[D1-6.6]`). A signed-out reader
+sees the poem and its bylines without an empty action footer, rule or extra
+spacing below the verse (`[L1-3.11]`).
 
 No hidden unpublished text in spectator responses, metadata, images or previews.
 Knowing a room code, poem identifier or inactive share URL is not permission.

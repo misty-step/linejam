@@ -1354,6 +1354,15 @@ async function runConfig(browser, origin, viewportName, modeName) {
     const opened = await reader.goto(shareUrl);
     check(opened.status() === 200, `${config}: shared link answered ${opened.status()}`);
     await reader.locator('.poem .verse').nth(8).waitFor();
+    const explanationLines = await reader.locator('.invitation p').evaluate(async (el) => {
+      await document.fonts.ready;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length;
+    });
+    check(explanationLines === 1, `${config}: shared poem explanation spans ${explanationLines} lines`);
+    const play = reader.getByRole('link', { name: /Play Linejam/ });
+    check((await play.isVisible()) && (await play.getAttribute('href')) === '/', `${config}: missing play link`);
     check(
       JSON.stringify(await reader.locator('.poem .verse').allInnerTexts()) === JSON.stringify(expectedPoem),
       `${config}: shared page shows a different poem`
