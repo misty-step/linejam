@@ -1,6 +1,7 @@
 // The one HTTP client behind the CLI and the MCP server. It calls the same
-// Worker routes as the browser, with the same guest credential, and nothing
-// else: no admin key, no direct storage access, no rule of its own.
+// versioned Worker routes (`/api/v1/*`) as every other client, with the same
+// guest credential, and nothing else: no admin key, no direct storage access,
+// no rule of its own.
 
 export class Rejection extends Error {
   readonly status: number;
@@ -16,6 +17,8 @@ export interface MintedGuest {
   guestId: string;
   guestToken: string;
 }
+
+export type ShareKind = 'poem' | 'recap';
 
 export function baseUrl(): string {
   const url = process.env.LINEJAM_URL;
@@ -39,17 +42,19 @@ export class Linejam {
   private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const headers: Record<string, string> = {};
     if (this.token) headers.authorization = `Bearer ${this.token}`;
-    if (method !== 'GET') headers['content-type'] = 'application/json';
+    const hasBody = method !== 'GET' && method !== 'HEAD' && method !== 'DELETE';
+    if (hasBody) headers['content-type'] = 'application/json';
     let response: Response;
     try {
       response = await fetch(this.url + path, {
         method,
         headers,
-        body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
+        body: hasBody ? JSON.stringify(body ?? {}) : undefined,
       });
     } catch (error) {
       throw new Rejection(0, 'unreachable', `Cannot reach ${this.url}: ${(error as Error).message}`);
     }
+    if (response.status === 204) return null as T;
     const text = await response.text();
     let parsed: unknown = null;
     try {
@@ -64,47 +69,103 @@ export class Linejam {
     return parsed as T;
   }
 
+  health() {
+    return this.request('GET', '/api/v1/health');
+  }
+  rules() {
+    return this.request('GET', '/api/v1/rules');
+  }
   async mintGuest(): Promise<MintedGuest> {
-    const minted = await new Linejam(this.url).request<{ guestId: string; token: string }>('POST', '/api/guest', {
+    const minted = await new Linejam(this.url).request<{ guestId: string; token: string }>('POST', '/api/v1/guest', {
       fresh: true,
     });
     return { guestId: minted.guestId, guestToken: minted.token };
   }
-
+  guestStatus() {
+    return this.request('GET', '/api/v1/guest');
+  }
+  account(detail = false) {
+    return this.request('GET', detail ? '/api/v1/account?detail=1' : '/api/v1/account');
+  }
+  getPreferences() {
+    return this.request('GET', '/api/v1/preferences');
+  }
+  setPreferences(patch: Record<string, unknown>) {
+    return this.request('PUT', '/api/v1/preferences', patch);
+  }
   createRoom(penName: string, emblem: string) {
-    return this.request('POST', '/api/rooms', { penName, emblem });
+    return this.request('POST', '/api/v1/rooms', { penName, emblem });
   }
   joinRoom(code: string, penName: string, emblem: string) {
-    return this.request('POST', `/api/rooms/${encodeURIComponent(code)}/join`, { penName, emblem });
+    return this.request('POST', `/api/v1/rooms/${encodeURIComponent(code)}/join`, { penName, emblem });
   }
-  roomState(code: string) {
-    return this.request('GET', `/api/rooms/${encodeURIComponent(code)}`);
+  roomState(code: string, since?: number) {
+    const query = since !== undefined ? `?v=${encodeURIComponent(String(since))}` : '';
+    return this.request('GET', `/api/v1/rooms/${encodeURIComponent(code)}${query}`);
   }
   startGame(code: string) {
-    return this.request('POST', `/api/rooms/${encodeURIComponent(code)}/start`);
+    return this.request('POST', `/api/v1/rooms/${encodeURIComponent(code)}/start`);
   }
   assignment(code: string) {
-    return this.request('GET', `/api/rooms/${encodeURIComponent(code)}/assignment`);
+    return this.request('GET', `/api/v1/rooms/${encodeURIComponent(code)}/assignment`);
   }
   submitLine(code: string, poemId: string, lineIndex: number, text: string) {
-    return this.request('POST', `/api/rooms/${encodeURIComponent(code)}/lines`, { poemId, lineIndex, text });
+    return this.request('POST', `/api/v1/rooms/${encodeURIComponent(code)}/lines`, { poemId, lineIndex, text });
   }
   revealPoem(code: string, poemId: string) {
-    return this.request('POST', `/api/rooms/${encodeURIComponent(code)}/reveal`, { poemId });
+    return this.request('POST', `/api/v1/rooms/${encodeURIComponent(code)}/reveal`, { poemId });
   }
   finishReading(code: string, poemId: string) {
-    return this.request('POST', `/api/rooms/${encodeURIComponent(code)}/finish-reading`, { poemId });
+    return this.request('POST', `/api/v1/rooms/${encodeURIComponent(code)}/finish-reading`, { poemId });
+  }
+  endGame(code: string) {
+    return this.request('POST', `/api/v1/rooms/${encodeURIComponent(code)}/end`);
+  }
+  toLobby(code: string) {
+    return this.request('POST', `/api/v1/rooms/${encodeURIComponent(code)}/lobby`);
+  }
+  closeRoom(code: string) {
+    return this.request('POST', `/api/v1/rooms/${encodeURIComponent(code)}/close`);
+  }
+  leaveRoom(code: string) {
+    return this.request('POST', `/api/v1/rooms/${encodeURIComponent(code)}/leave`);
   }
   listPoems() {
-    return this.request('GET', '/api/poems');
+    return this.request('GET', '/api/v1/poems');
   }
-  getPoem(poemId: string) {
-    return this.request('GET', `/api/poems/${encodeURIComponent(poemId)}`);
+  getPoem(poemId: string, share?: string) {
+    const query = share ? `?share=${encodeURIComponent(share)}` : '';
+    return this.request('GET', `/api/v1/poems/${encodeURIComponent(poemId)}${query}`);
   }
-  toggleFavorite(poemId: string) {
-    return this.request('POST', `/api/poems/${encodeURIComponent(poemId)}/favorite`);
+  listRecaps() {
+    return this.request('GET', '/api/v1/recaps');
+  }
+  getRecap(gameId: string, share?: string) {
+    const query = share ? `?share=${encodeURIComponent(share)}` : '';
+    return this.request('GET', `/api/v1/recaps/${encodeURIComponent(gameId)}${query}`);
+  }
+  toggleFavorite(poemId: string, options?: { on?: boolean; share?: string }) {
+    const body: Record<string, unknown> = {};
+    if (options?.on !== undefined) body.on = options.on;
+    if (options?.share !== undefined) body.share = options.share;
+    return this.request('POST', `/api/v1/poems/${encodeURIComponent(poemId)}/favorite`, body);
   }
   listFavorites() {
-    return this.request('GET', '/api/favorites');
+    return this.request('GET', '/api/v1/favorites');
+  }
+  private shareBase(kind: ShareKind, id: string): string {
+    return `/api/v1/${kind === 'poem' ? 'poems' : 'recaps'}/${encodeURIComponent(id)}/share`;
+  }
+  beginShare(kind: ShareKind, id: string) {
+    return this.request('POST', this.shareBase(kind, id));
+  }
+  confirmShare(kind: ShareKind, id: string, token: string) {
+    return this.request('POST', `${this.shareBase(kind, id)}/confirm`, { token });
+  }
+  cancelShare(kind: ShareKind, id: string, token: string) {
+    return this.request('POST', `${this.shareBase(kind, id)}/cancel`, { token });
+  }
+  revokeShare(kind: ShareKind, id: string) {
+    return this.request('DELETE', this.shareBase(kind, id));
   }
 }

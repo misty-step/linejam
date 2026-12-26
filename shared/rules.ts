@@ -14,8 +14,15 @@ export const CODE_LENGTH = 4;
 export const EMBLEMS = ['loom', 'vesper', 'prism', 'clover', 'orrery', 'arch', 'pinwheel', 'lattice'] as const;
 export type Emblem = (typeof EMBLEMS)[number];
 
+export const THEMES = ['system', 'light', 'dark'] as const;
+export type Theme = (typeof THEMES)[number];
+
 export function isEmblem(value: unknown): value is Emblem {
   return typeof value === 'string' && (EMBLEMS as readonly string[]).includes(value);
+}
+
+export function isTheme(value: unknown): value is Theme {
+  return typeof value === 'string' && (THEMES as readonly string[]).includes(value);
 }
 
 // IDs also live in saved seats and guest preferences. Change only the display names.
@@ -31,6 +38,10 @@ const CAST: Record<Emblem, string> = {
 };
 export function emblemName(emblem: Emblem): string {
   return CAST[emblem];
+}
+
+export function emblemCatalog(): { id: Emblem; name: string }[] {
+  return EMBLEMS.map((id) => ({ id, name: CAST[id] }));
 }
 
 /** Leading/trailing whitespace is ignored; tabs and newlines collapse to single spaces. */

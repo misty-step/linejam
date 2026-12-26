@@ -147,6 +147,10 @@ export async function saveProfile(
   return { penName, emblem };
 }
 
+export async function clearProfile(db: D1Database, userId: string): Promise<void> {
+  await db.prepare('DELETE FROM player_profile WHERE user_id = ?').bind(userId).run();
+}
+
 export async function isGuestLinkedTo(db: D1Database, guestId: string, userId: string): Promise<boolean> {
   const row = await db
     .prepare('SELECT user_id FROM player_guest WHERE guest_id = ?')

@@ -1,15 +1,50 @@
 # Linejam
 
-> Linejam is a poetry party game by Misty Step for 2–8 friends in the same room. Each person plays in a browser. Guests need no account.
+> Linejam is a poetry party game by Misty Step for 2–8 friends in the same room. Each person plays in a browser, CLI, MCP client, or native mobile client over the same versioned HTTP JSON API. Guests need no account.
 
 One player starts a room and shares the four-character code or QR invitation. Each writer picks a pen name and an emblem.
 
-Everyone writes one line per round and passes the poem on. Only the previous line is visible. Over nine rounds the word counts rise from one to five and fall back to one. Each reader opens a finished poem to read aloud. After the last reading, the writers can revisit the poems in a private recap.
+Everyone writes one line per round and passes the poem on. Only the previous line is visible. Over nine rounds the word counts rise from one to five and fall back to one (`1 2 3 4 5 4 3 2 1`). Each reader opens a finished poem to read aloud. After the last reading, the writers can revisit the poems in a private recap.
 
-An invitation is for joining a room. Sharing a poem or recap is a separate action. Writers can revoke a shared link.
+An invitation is for joining a room. Sharing a poem or recap is a separate two-step action. Writers can revoke a shared link at any time.
 
 ## Public pages
 
 - [Play Linejam](https://linejam.mistystep.io/): Start a room, join friends or learn how to play.
 - [Privacy Policy](https://linejam.mistystep.io/privacy): Guest sessions, saved poems and sharing.
 - [Terms of Service](https://linejam.mistystep.io/terms): Rights to your writing and responsible play.
+
+## Headless HTTP API & Contract
+
+Linejam is Headless-by-Default: every human action is exposed on `/api/v1/*` with deterministic JSON responses, strict input validation, and structured errors (`{"error":{"code","message"}}`). Unversioned `/api/*` paths remain backwards-compatible aliases.
+
+- OpenAPI 3.1 contract: `GET /openapi.json` (also `GET /api/v1/openapi.json`)
+- Authoritative game rules & cast emblems: `GET /api/v1/rules`
+- Service health & release metadata: `GET /api/v1/health`
+
+## Authentication
+
+1. Mint a signed guest token with `POST /api/v1/guest` and body `{"fresh": true}` (`Content-Type: application/json`). The response returns `{"guestId", "token"}` and sets an `HttpOnly` cookie.
+2. Send `Authorization: Bearer <token>` on all subsequent requests (or use the cookie in browsers).
+3. Inspect token status with `GET /api/v1/guest` (`ready`, `none`, or `invalid`).
+4. Optional passwordless player accounts (email magic links / passkeys) live under `/api/auth/*`, `/api/v1/account`, `/api/v1/account/profile`, and `/api/v1/account/sign-out`.
+
+## Driving a Full Multi-Player Game Over HTTP
+
+1. **Identity & preferences**: Each player calls `POST /api/v1/guest` (`{"fresh": true}`) and optionally persists preferences via `PUT /api/v1/preferences` (`penName`, `emblem`, `theme`, `muted`, `largeType`).
+2. **Create & join**: Host calls `POST /api/v1/rooms` with `{"penName", "emblem"}` to get a 4-character `code`. Other players call `POST /api/v1/rooms/{code}/join` with `{"penName", "emblem"}`.
+3. **Start**: Host calls `POST /api/v1/rooms/{code}/start` once at least 2 players are `present` (each HTTP call renews a 45-second presence lease).
+4. **Write (9 rounds, index 0..8)**: Each writer calls `GET /api/v1/rooms/{code}/assignment` to read `poemId`, `lineIndex`, target `words`, and `previous` (null on round 0), then submits with `POST /api/v1/rooms/{code}/lines` (`{"poemId", "lineIndex", "text"}`). Submissions are idempotent; once every writer submits, the round advances automatically (and enters `reading` after round 8).
+5. **Reading circle**: Poll `GET /api/v1/rooms/{code}` (or `?v={version}` for `204` unchanged, or WebSocket `GET /api/v1/rooms/{code}/ws`). Whoever sees `game.circle.canReveal === true` opens `nextPoemId` via `POST /api/v1/rooms/{code}/reveal` (`{"poemId"}`) — only that active reader receives the 9 lines — then passes the turn with `POST /api/v1/rooms/{code}/finish-reading` (`{"poemId"}`). Finishing the final poem moves `phase` to `complete` and archives the game.
+6. **Recap, poems, hearts & sharing**:
+   - `GET /api/v1/recaps` and `GET /api/v1/recaps/{gameId}` (full game recap)
+   - `GET /api/v1/poems` and `GET /api/v1/poems/{id}` (individual poems)
+   - `POST /api/v1/poems/{id}/favorite` (`{"on": true|false}` or `{}` to toggle) and `GET /api/v1/favorites`
+   - Two-step sharing for poems or recaps: `POST /api/v1/{poems|recaps}/{id}/share` -> `POST .../share/confirm` (`{"token"}`) -> public read via `?share={token}`; cancel pending with `POST .../share/cancel` (`{"token"}`); revoke anytime with `DELETE .../share`.
+7. **Room lifecycle**: Host can call `POST /api/v1/rooms/{code}/lobby` (rematch), `POST /api/v1/rooms/{code}/end` (abandon writing game), or `POST /api/v1/rooms/{code}/close`; any player can call `POST /api/v1/rooms/{code}/leave`.
+
+## CLI, MCP & Headless Smoke Driver
+
+- CLI: `pnpm cli` (`cli/linejam.ts`)
+- MCP stdio server: `pnpm mcp` (`cli/mcp.ts`)
+- Zero-dependency end-to-end HTTP driver: `node scripts/headless-game.mjs --url <origin>`

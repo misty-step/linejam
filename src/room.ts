@@ -905,6 +905,9 @@ export class RoomDO extends DurableObject<Env> {
   private readingTurn(input: { guestId: string; poemId: unknown }) {
     this.openRoom();
     this.member(input.guestId);
+    if (typeof input.poemId !== 'string' || !input.poemId.trim()) {
+      throw new Reject(400, 'bad_request', 'Expected poemId');
+    }
     const now = Date.now();
     this.touch(input.guestId, now);
     const game = this.currentGame();

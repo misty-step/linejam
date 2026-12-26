@@ -10,20 +10,44 @@ Set the target with `LINEJAM_URL` (for example `http://127.0.0.1:8787`).
 ## CLI
 
 ```sh
+pnpm cli system health
+pnpm cli system rules
 pnpm cli guest mint
+pnpm cli guest status
+pnpm cli account get [--detail]
+pnpm cli prefs get
+pnpm cli prefs set [--pen-name NAME] [--emblem ID] [--theme THEME] [--muted true|false] [--large-type true|false]
 pnpm cli room create <penName> [--emblem ID]
 pnpm cli room join <code> <penName> [--emblem ID]
 pnpm cli room state <code>
+pnpm cli room leave <code>
+pnpm cli room lobby <code>
+pnpm cli room close <code>
 pnpm cli game start <code>
 pnpm cli game assignment <code>
 pnpm cli game submit-line <code> <poemId> <lineIndex> <text...>
 pnpm cli game reveal <code> <poemId>
 pnpm cli game finish-reading <code> <poemId>
+pnpm cli game end <code>
 pnpm cli poems list
-pnpm cli poems get <poemId>
-pnpm cli favorites toggle <poemId>
+pnpm cli poems get <poemId> [--share TOKEN]
+pnpm cli recaps list
+pnpm cli recaps get <gameId> [--share TOKEN]
+pnpm cli favorites toggle <poemId> [--on true|false] [--share TOKEN]
 pnpm cli favorites list
+pnpm cli share begin <poem|recap> <id>
+pnpm cli share confirm <poem|recap> <id> <token>
+pnpm cli share cancel <poem|recap> <id> <token>
+pnpm cli share revoke <poem|recap> <id>
 ```
+
+## Headless HTTP smoke driver & OpenAPI
+
+- `GET /openapi.json` (and `GET /api/v1/openapi.json`) serves the complete
+  OpenAPI 3.1.0 contract for agents and native mobile clients.
+- `node scripts/headless-game.mjs --url http://127.0.0.1:8787 --players 3`
+  drives a full multi-player game purely over `/api/v1/*` HTTP JSON with zero
+  external dependencies and zero browser DOM.
 
 - Identity: `--guest-token TOKEN` or `LINEJAM_GUEST_TOKEN`. `room create` and
   `room join` mint a guest when none is given.

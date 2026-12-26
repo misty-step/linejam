@@ -1,10 +1,13 @@
 import { DurableObject } from 'cloudflare:workers';
+import { MAX_PEN_NAME_CHARS, isEmblem, isTheme, normalizePenName, type Emblem, type Theme } from '../shared/rules.ts';
 import type {
   ArchiveEntry,
   ArchiveStats,
   FavoriteEntry,
+  PlayerPreferences,
   PoemLine,
   PoemView,
+  RecapSummary,
   RecapView,
   ShareAttempt,
 } from '../shared/types.ts';
@@ -50,6 +53,18 @@ interface GameRow extends Row {
   completed_at: number;
   writers_json: string;
 }
+
+interface PreferenceRow extends Row {
+  guest_id: string;
+  pen_name: string | null;
+  emblem: string | null;
+  theme: string;
+  muted: number;
+  large_type: number;
+  updated_at: number;
+}
+
+const PREF_KEYS = new Set(['penName', 'emblem', 'theme', 'muted', 'largeType']);
 
 interface ShareRow extends Row {
   token: string;
@@ -141,6 +156,15 @@ CREATE TABLE IF NOT EXISTS shares (
   ended_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS shares_by_target ON shares (kind, target_id, created_at);
+CREATE TABLE IF NOT EXISTS player_preferences (
+  guest_id TEXT PRIMARY KEY,
+  pen_name TEXT,
+  emblem TEXT,
+  theme TEXT NOT NULL DEFAULT 'system',
+  muted INTEGER NOT NULL DEFAULT 0,
+  large_type INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
 ` + CONTINUITY_SCHEMA;
 
 function shareToken(): string {
@@ -317,6 +341,24 @@ export class ArchiveDO extends DurableObject<Env> {
       let summary = { migratedGames: 0, migratedFavorites: 0 };
       this.ctx.storage.transactionSync(() => {
         summary = applyGuestLink(this.sql, input.guestId, input.accountId, Date.now());
+        const guestPref = this.one<PreferenceRow>('SELECT * FROM player_preferences WHERE guest_id = ?', input.guestId);
+        const acctPref = this.one<PreferenceRow>(
+          'SELECT * FROM player_preferences WHERE guest_id = ?',
+          input.accountId
+        );
+        if (guestPref && !acctPref) {
+          this.sql.exec(
+            `INSERT OR IGNORE INTO player_preferences (guest_id, pen_name, emblem, theme, muted, large_type, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            input.accountId,
+            guestPref.pen_name,
+            guestPref.emblem,
+            guestPref.theme,
+            guestPref.muted,
+            guestPref.large_type,
+            guestPref.updated_at
+          );
+        }
       });
       return summary;
     });
@@ -359,6 +401,121 @@ export class ArchiveDO extends DurableObject<Env> {
         favorited: p.fav !== null,
         shared: this.activeShare('poem', p.id) !== null,
       }));
+    });
+  }
+
+  listRecaps(input: { guestId: string }): Result<RecapSummary[]> {
+    return attempt(() => {
+      const rows = this.all<GameRow & { poem_count: number }>(
+        `SELECT g.*, (SELECT COUNT(*) FROM poems p WHERE p.game_id = g.id) AS poem_count
+           FROM participants pa
+           JOIN readable_games g ON g.id = pa.game_id
+          WHERE pa.guest_id = ?
+          ORDER BY g.completed_at DESC
+          LIMIT ?`,
+        input.guestId,
+        ARCHIVE_WINDOW
+      );
+      return rows.map((g) => ({
+        gameId: g.id,
+        completedAt: g.completed_at,
+        writers: JSON.parse(g.writers_json) as string[],
+        poemCount: Number(g.poem_count),
+        shared: this.activeShare('recap', g.id) !== null,
+      }));
+    });
+  }
+
+  // ───────────────────────── player preferences ─────────────────────────
+
+  private preferenceView(row: PreferenceRow | null): PlayerPreferences {
+    if (!row) {
+      return { penName: null, emblem: null, theme: 'system', muted: false, largeType: false, updatedAt: null };
+    }
+    return {
+      penName: row.pen_name,
+      emblem: isEmblem(row.emblem) ? row.emblem : null,
+      theme: isTheme(row.theme) ? row.theme : 'system',
+      muted: row.muted === 1,
+      largeType: row.large_type === 1,
+      updatedAt: row.updated_at,
+    };
+  }
+
+  getPreferences(input: { guestId: string }): Result<PlayerPreferences> {
+    return attempt(() => {
+      const row = this.one<PreferenceRow>('SELECT * FROM player_preferences WHERE guest_id = ?', input.guestId);
+      return this.preferenceView(row);
+    });
+  }
+
+  setPreferences(input: { guestId: string; patch: Record<string, unknown> }): Result<PlayerPreferences> {
+    return attempt(() => {
+      for (const key of Object.keys(input.patch)) {
+        if (!PREF_KEYS.has(key)) throw new Reject(400, 'bad_request', `Unknown preference: ${key}`);
+      }
+      const existing = this.preferenceView(
+        this.one<PreferenceRow>('SELECT * FROM player_preferences WHERE guest_id = ?', input.guestId)
+      );
+      let penName: string | null = existing.penName;
+      if ('penName' in input.patch) {
+        const raw = input.patch.penName;
+        if (raw === null) penName = null;
+        else if (typeof raw !== 'string')
+          throw new Reject(400, 'bad_request', 'Expected penName to be a string or null');
+        else {
+          const clean = normalizePenName(raw);
+          if (!clean) throw new Reject(422, 'pen_name_required', 'Enter a pen name');
+          if (clean.length > MAX_PEN_NAME_CHARS) {
+            throw new Reject(422, 'pen_name_too_long', `Use ${MAX_PEN_NAME_CHARS} characters or fewer`);
+          }
+          penName = clean;
+        }
+      }
+      let emblem: Emblem | null = existing.emblem;
+      if ('emblem' in input.patch) {
+        const raw = input.patch.emblem;
+        if (raw === null) emblem = null;
+        else if (typeof raw !== 'string')
+          throw new Reject(400, 'bad_request', 'Expected emblem to be a string or null');
+        else if (!isEmblem(raw)) throw new Reject(422, 'invalid_emblem', 'Choose an emblem');
+        else emblem = raw;
+      }
+      let theme: Theme = existing.theme;
+      if ('theme' in input.patch) {
+        const raw = input.patch.theme;
+        if (!isTheme(raw)) throw new Reject(422, 'invalid_theme', 'Choose system, light, or dark');
+        theme = raw;
+      }
+      let muted: boolean = existing.muted;
+      if ('muted' in input.patch) {
+        if (typeof input.patch.muted !== 'boolean') {
+          throw new Reject(422, 'invalid_preference', 'Expected muted to be a boolean');
+        }
+        muted = input.patch.muted;
+      }
+      let largeType: boolean = existing.largeType;
+      if ('largeType' in input.patch) {
+        if (typeof input.patch.largeType !== 'boolean') {
+          throw new Reject(422, 'invalid_preference', 'Expected largeType to be a boolean');
+        }
+        largeType = input.patch.largeType;
+      }
+      const now = Date.now();
+      this.sql.exec(
+        `INSERT INTO player_preferences (guest_id, pen_name, emblem, theme, muted, large_type, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+         ON CONFLICT (guest_id) DO UPDATE SET
+           pen_name = ?2, emblem = ?3, theme = ?4, muted = ?5, large_type = ?6, updated_at = ?7`,
+        input.guestId,
+        penName,
+        emblem,
+        theme,
+        muted ? 1 : 0,
+        largeType ? 1 : 0,
+        now
+      );
+      return { penName, emblem, theme, muted, largeType, updatedAt: now };
     });
   }
 
@@ -571,6 +728,9 @@ export class ArchiveDO extends DurableObject<Env> {
    */
   confirmShare(input: { guestId: string; kind: ShareKind; id: unknown; token: unknown }): Result<ShareAttempt> {
     return attempt(() => {
+      if (typeof input.token !== 'string' || !input.token.trim()) {
+        throw new Reject(400, 'bad_request', 'Expected token');
+      }
       const targetId = this.shareTarget(input.kind, input.id, input.guestId);
       const now = Date.now();
       this.expirePending(now);
@@ -619,6 +779,9 @@ export class ArchiveDO extends DurableObject<Env> {
   /** Cancellation or clipboard failure: this attempt, and only this attempt, stays inactive. */
   cancelShare(input: { guestId: string; token: unknown }): Result<{ cancelled: boolean }> {
     return attempt(() => {
+      if (typeof input.token !== 'string' || !input.token.trim()) {
+        throw new Reject(400, 'bad_request', 'Expected token');
+      }
       const now = Date.now();
       const row =
         typeof input.token === 'string'

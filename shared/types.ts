@@ -1,4 +1,4 @@
-import type { Emblem } from './rules.ts';
+import type { Emblem, Theme } from './rules.ts';
 
 export type Presence = 'present' | 'reconnecting' | 'away';
 export type Phase = 'lobby' | 'writing' | 'reading' | 'complete' | 'closed';
@@ -175,4 +175,35 @@ export interface AccountView {
   stats: ArchiveStats;
   guestLinked: boolean;
   guestId: string | null;
+}
+
+export interface RecapSummary {
+  gameId: string;
+  completedAt: number;
+  writers: string[];
+  poemCount: number;
+  shared: boolean;
+}
+
+export interface PlayerPreferences {
+  penName: string | null;
+  emblem: Emblem | null;
+  theme: Theme;
+  muted: boolean;
+  largeType: boolean;
+  updatedAt: number | null;
+}
+
+export interface GameRulesView {
+  apiVersion: number;
+  rounds: number;
+  roundWords: readonly number[];
+  maxLineChars: number;
+  minPlayers: number;
+  roomCapacity: number;
+  maxPenNameChars: number;
+  codeLength: number;
+  codeAlphabet: string;
+  emblems: { id: Emblem; name: string }[];
+  themes: readonly Theme[];
 }
