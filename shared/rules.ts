@@ -63,13 +63,17 @@ export function normalizeCode(input: string): string {
   return input.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
 }
 
-/** A malformed escape is an invalid invitation on both the client and the Worker. */
-export function roomCodeFromPath(segment: string): string {
+/** A malformed escape invalidates the link on both the client and the Worker. */
+export function decodePathSegment(segment: string): string | null {
   try {
-    return normalizeCode(decodeURIComponent(segment));
+    return decodeURIComponent(segment);
   } catch {
-    return '';
+    return null;
   }
+}
+
+export function roomCodeFromPath(segment: string): string {
+  return normalizeCode(decodePathSegment(segment) ?? '');
 }
 
 export function isRoomCode(code: string): boolean {

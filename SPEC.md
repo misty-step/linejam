@@ -269,6 +269,9 @@ and a Play Linejam link to the start screen (`[D1-6.6]`). A signed-out reader
 sees the poem and its bylines without an empty action footer, rule or extra
 spacing below the verse (`[L1-3.11]`).
 
+A malformed URL escape in a poem or recap ID shows “Page not found” (404)
+without looking up the poem or recap, even when the link includes a share token.
+
 No hidden unpublished text in spectator responses, metadata, images or previews.
 Knowing a room code, poem identifier or inactive share URL is not permission.
 

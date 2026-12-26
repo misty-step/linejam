@@ -5,6 +5,7 @@ import {
   EMBLEMS,
   checkLine,
   countWords,
+  decodePathSegment,
   isEmblem,
   isRoomCode,
   normalizeCode,
@@ -70,8 +71,11 @@ function parseRoute(): Route {
     };
   if ((match = /^\/room\/([^/]+)$/.exec(pathname))) return { name: 'room', code: roomCodeFromPath(match[1]!) };
   if (pathname === '/poems') return { name: 'poems' };
-  if ((match = /^\/poem\/([^/]+)$/.exec(pathname))) return { name: 'poem', id: decodeURIComponent(match[1]!), share };
-  if ((match = /^\/recap\/([^/]+)$/.exec(pathname))) return { name: 'recap', id: decodeURIComponent(match[1]!), share };
+  if ((match = /^\/(poem|recap)\/([^/]+)$/.exec(pathname))) {
+    const id = decodePathSegment(match[2]!);
+    if (id === null) return { name: 'notfound' };
+    return { name: match[1] === 'poem' ? 'poem' : 'recap', id, share };
+  }
   if (pathname === '/account') return { name: 'account' };
   return { name: 'notfound' };
 }

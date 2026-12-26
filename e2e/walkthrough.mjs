@@ -1663,6 +1663,15 @@ async function runConfig(browser, origin, viewportName, modeName) {
       await shot(reader, config, 'account-guest', ledger.screenshots);
     }
 
+    // ── Damaged links ──
+    for (const path of ['/poem/%', '/recap/%FF?share=test']) {
+      const response = await reader.goto(origin + path);
+      check(response.status() === 404, `${config}: ${path} answered ${response.status()}`);
+      await reader.getByRole('heading', { name: 'Page not found' }).waitFor();
+    }
+    check(readerLedger.pageErrors.length === 0, `${config}: reader errors: ${readerLedger.pageErrors.join(' | ')}`);
+    step('malformed poem and recap links show Page not found');
+
     // ── Retired routes ──
     for (const path of ['/changelog', '/releases', '/releases.xml']) {
       const response = await readerContext.request.get(origin + path, { headers: { accept: 'text/html' } });
