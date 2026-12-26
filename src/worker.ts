@@ -1,5 +1,17 @@
 import { allocateRoomCode, parseRoomCode } from 'parlor/packages/core/src/index.ts';
-import { roomCodeFromPath } from '../shared/rules.ts';
+import {
+  CODE_ALPHABET,
+  CODE_LENGTH,
+  MAX_LINE_CHARS,
+  MAX_PEN_NAME_CHARS,
+  MIN_PLAYERS,
+  ROOM_CAPACITY,
+  ROUNDS,
+  ROUND_WORDS,
+  THEMES,
+  emblemCatalog,
+  roomCodeFromPath,
+} from '../shared/rules.ts';
 import {
   accountPrincipal,
   authFor,
@@ -15,7 +27,8 @@ import {
   saveProfile,
   signInCapabilities,
 } from './account.ts';
-import type { ArchiveStats } from '../shared/types.ts';
+import type { ArchiveStats, GameRulesView, PlayerPreferences } from '../shared/types.ts';
+import { buildOpenApiSpec } from './openapi.ts';
 import type { ShareKind } from './archive.ts';
 import {
   guestCookie,
@@ -55,6 +68,22 @@ const SECURITY_HEADERS: Record<string, string> = {
 };
 
 const NO_STATS: ArchiveStats = { games: 0, poems: 0, hearted: 0 };
+
+function gameRules(): GameRulesView {
+  return {
+    apiVersion: 1,
+    rounds: ROUNDS,
+    roundWords: [...ROUND_WORDS],
+    maxLineChars: MAX_LINE_CHARS,
+    minPlayers: MIN_PLAYERS,
+    roomCapacity: ROOM_CAPACITY,
+    maxPenNameChars: MAX_PEN_NAME_CHARS,
+    codeLength: CODE_LENGTH,
+    codeAlphabet: CODE_ALPHABET,
+    emblems: emblemCatalog(),
+    themes: [...THEMES],
+  };
+}
 
 /** Client-rendered pages. Anything else that is not an asset or an API route is a 404. */
 const PAGES = [
@@ -124,13 +153,21 @@ async function telemetry(request: Request, env: Env, ctx: ExecutionContext): Pro
   return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
 }
 
-async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {
+async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext, isV1: boolean): Promise<Response> {
   const now = Date.now();
   const method = request.method;
-  const path = url.pathname.slice('/api'.length);
+  const path = isV1 ? url.pathname.slice('/api/v1'.length) : url.pathname.slice('/api'.length);
   const segments = path.split('/').filter(Boolean);
   const is = (m: string, ...shape: (string | null)[]) =>
     method === m && segments.length === shape.length && shape.every((part, i) => part === null || part === segments[i]);
+
+  if (is('GET', 'openapi.json')) {
+    return json(buildOpenApiSpec(publicOrigin(request, env)), 200, { 'cache-control': 'no-cache' });
+  }
+
+  if (is('GET', 'rules')) {
+    return json(gameRules(), 200, { 'cache-control': 'no-cache' });
+  }
 
   if (is('GET', 'health')) {
     requireSecret(env.GUEST_TOKEN_SECRET);
@@ -157,8 +194,9 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext):
 
   // ── optional passwordless accounts (Better Auth + D1; never on RoomDO hot-paths) ──
   if (segments[0] === 'auth') {
-    const auth = await authFor(request, env);
-    return auth.handler(proxyRequest(request, env));
+    const authRequest = isV1 ? new Request(new URL('/api' + path + url.search, url.origin).href, request) : request;
+    const auth = await authFor(authRequest, env);
+    return auth.handler(proxyRequest(authRequest, env));
   }
 
   const archive = () => env.ARCHIVE.get(env.ARCHIVE.idFromName('archive'));
@@ -262,6 +300,9 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext):
   if (is('POST', 'guest')) {
     const secret = requireSecret(env.GUEST_TOKEN_SECRET);
     const input = await body(request);
+    if (input.fresh !== undefined && typeof input.fresh !== 'boolean') {
+      throw new Reject(400, 'bad_request', 'Expected fresh to be a boolean');
+    }
     const presented = presentedToken(request);
     if (presented && input.fresh !== true) {
       // A presented credential is either honored or refused. It is never
@@ -359,6 +400,9 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext):
       const stub = room(code);
       if (is('GET', 'rooms', null)) {
         const since = url.searchParams.get('v');
+        if (since !== null && !/^-?\d+$/.test(since)) {
+          throw new Reject(400, 'bad_request', 'Expected v to be an integer');
+        }
         const view = unwrap(await stub.state({ guestId, since: since === null ? null : Number(since) }));
         return view === null
           ? new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } })
@@ -401,15 +445,47 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext):
     throw new Reject(404, 'not_found', 'Not found');
   }
 
-  // ── archive, favorites, sharing (signed-in account or guest) ──
+  // ── archive, preferences, recaps, favorites, sharing (signed-in account or guest) ──
   const principal = (await archivePrincipal(true))!;
+  if (is('GET', 'preferences')) {
+    const prefs: PlayerPreferences = unwrap(await archive().getPreferences({ guestId: principal }));
+    if (principal.startsWith('account:') && env.DB && (prefs.penName === null || prefs.emblem === null)) {
+      const profile = await readProfile(env.DB, principal.slice('account:'.length));
+      if (profile) {
+        return json({
+          ...prefs,
+          penName: prefs.penName ?? (profile.penName || null),
+          emblem: prefs.emblem ?? profile.emblem,
+        });
+      }
+    }
+    return json(prefs);
+  }
+  if (is('PUT', 'preferences') || is('PATCH', 'preferences')) {
+    const input = await body(request);
+    const saved = unwrap(await archive().setPreferences({ guestId: principal, patch: input }));
+    if (principal.startsWith('account:') && env.DB && saved.penName !== null) {
+      await saveProfile(env.DB, principal.slice('account:'.length), {
+        penName: saved.penName,
+        emblem: saved.emblem,
+      });
+    }
+    return json(saved);
+  }
   if (is('GET', 'poems')) return send(await archive().list({ guestId: principal }));
+  if (is('GET', 'recaps')) return send(await archive().listRecaps({ guestId: principal }));
   if (is('GET', 'favorites')) return send(await archive().favorites({ guestId: principal }));
   const kind: ShareKind | null = segments[0] === 'poems' ? 'poem' : segments[0] === 'recaps' ? 'recap' : null;
   if (kind && segments[1] && method !== 'GET') {
     const id = decodeURIComponent(segments[1]);
     if (kind === 'poem' && is('POST', 'poems', null, 'favorite')) {
       const input = await body(request);
+      if (input.on !== undefined && input.on !== null && typeof input.on !== 'boolean') {
+        throw new Reject(400, 'bad_request', 'Expected on to be a boolean');
+      }
+      if (input.share !== undefined && input.share !== null && typeof input.share !== 'string') {
+        throw new Reject(400, 'bad_request', 'Expected share to be a string');
+      }
       const on = typeof input.on === 'boolean' ? input.on : null;
       const token = typeof input.share === 'string' ? input.share : null;
       return send(await archive().setFavorite({ guestId: principal, poemId: id, on, shareToken: token }));
@@ -488,8 +564,22 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     try {
+      if (url.pathname === '/openapi.json') {
+        if (request.method !== 'GET' && request.method !== 'HEAD') {
+          return secured(new Response('Method not allowed', { status: 405 }));
+        }
+        const spec = json(buildOpenApiSpec(publicOrigin(request, env)), 200, { 'cache-control': 'no-cache' });
+        return secured(request.method === 'HEAD' ? new Response(null, { status: 200, headers: spec.headers }) : spec);
+      }
       if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
-        return secured(await api(request, env, url, ctx));
+        const isV1 = url.pathname === '/api/v1' || url.pathname.startsWith('/api/v1/');
+        const response = secured(await api(request, env, url, ctx, isV1));
+        if (isV1 && response.status !== 101) {
+          const versioned = new Response(response.body, response);
+          versioned.headers.set('x-linejam-api-version', '1');
+          return versioned;
+        }
+        return response;
       }
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return secured(new Response('Method not allowed', { status: 405 }));

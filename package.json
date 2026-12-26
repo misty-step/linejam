@@ -23,7 +23,8 @@
     "verify": "node scripts/verify.mjs",
     "cli": "node cli/linejam.ts",
     "mcp": "node cli/mcp.ts",
-    "deploy:production": "wrangler d1 migrations apply linejam-auth --remote --env production && wrangler deploy --env production"
+    "deploy:production": "wrangler d1 migrations apply linejam-auth --remote --env production && wrangler deploy --env production",
+    "headless": "node scripts/headless-game.mjs"
   },
   "dependencies": {
     "@better-auth/passkey": "^1.7.31",
