@@ -1,0 +1,5 @@
+name = "Keep old seats and poems through a Worker change"
+trigger = "release"
+action = "On a disposable copy run the existing legacy import fixtures and the headless game. Import twice. Compare accepted lines, favorites, share access and guest continuity with the fixture. Verify LinejamBackend and linejam-backend-v1 remain in the release and the production retention default stays dry-run."
+fence = "Use local wrangler and tests/fixtures/legacy-export only. No live imports, secrets, migrations, retention changes or deploys. Never include CLI stderr or credentials in evidence."
+proof = "Record revision, counts before and after each import, replay outcome and preserved binding and migration tag. Identify the first divergence without player data."

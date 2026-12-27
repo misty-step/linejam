@@ -69,9 +69,9 @@ See [docs/agent-faces.md](docs/agent-faces.md).
 
 ## Project guide
 
-- [PRODUCT.md](PRODUCT.md) — what Linejam is and must do (the Active Folio)
-- [DESIGN.md](DESIGN.md) and [`folio/assets/`](folio/assets) — the locked visual identity
-- [SPEC.md](SPEC.md) — detailed observable acceptance, and the [feature map](features/README.md)
+- [Active Folio](intent/game.md) — numbered promises with acceptance by domain and a [feature map](features/README.md)
+- [Design contract](intent/design/DESIGN.md) and [`folio/assets/`](folio/assets) — Pixel Pass and its checksum lock
+- [Studio packs](automations/packs.toml), [local orders](automations/) and [scheduled visitor walks](automations/simulacra/) — each walk names the promises it checks as `file-stem/number`. A scheduled check still needs evidence.
 - [docs/architecture.md](docs/architecture.md), [docs/operations.md](docs/operations.md), [docs/testing.md](docs/testing.md)
 - [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md)
 

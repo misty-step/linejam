@@ -1249,9 +1249,15 @@ window.addEventListener('storage', (event) => {
   }
 });
 
+const initialRoute = state.route;
 render();
-void loadAccount(state.route.name === 'account').then(() => render());
+// The landing form is already interactive. A late guest check must not
+// reparse the URL, close Join or move the player back to the top.
+if (initialRoute.name === 'landing' && location.hash === '#trailer') {
+  document.getElementById('trailer')?.scrollIntoView();
+}
+void loadAccount(initialRoute.name === 'account').then(() => render());
 void loadGuest().then(() => {
   render();
-  return enter();
+  if (state.route === initialRoute && initialRoute.name !== 'landing') return enter();
 });

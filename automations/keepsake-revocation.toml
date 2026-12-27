@@ -1,0 +1,5 @@
+name = "Poem and recap links expire independently"
+trigger = "0 10 * * thu"
+action = "In a disposable local Worker game try canceled sharing, then publish the poem and recap separately. From a fresh browser follow both links. Revoke one, then the other, and try old links after re-sharing. Check the writers’ archive, heart and print still work."
+fence = "Use only loopback fixtures, a stub share sheet and synthetic text. Never send a link, delete live data, enable retention or change publication outside the fixture."
+proof = "Give the revision and the HTML and JSON status pair for each link at each step, including the independent surviving link and old links after rotation. Omit all URLs, tokens and text."

@@ -1,0 +1,5 @@
+name = "Only the current reader gets the poem"
+trigger = "pre-stage"
+action = "Run pnpm verify on the candidate. At the reading circle compare two isolated writers and a late spectator before open, takeover, finish and replay. Check HTTP, socket, archive and export for premature verse. Confirm the final reader alone unlocks the writers’ recap."
+fence = "Use generated local credentials, throwaway rooms and invented verse only. Preserve every test and intent. Never publish or record credentials, invitation URLs or share tokens."
+proof = "Report the revision, first differing turn and visible controls by seat. Attach redacted video and the local suite result. Distinguish a missing run from a privacy failure."

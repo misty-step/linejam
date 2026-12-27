@@ -46,6 +46,6 @@ xvfb-run -a node e2e/walkthrough.mjs --only phone-dark
 
 ## Do not
 
-- Edit `PRODUCT.md`, `DESIGN.md` or `folio/assets/**` to make a check pass.
+- Edit `intent/**`, `automations/simulacra/**` or `folio/assets/**` to make a check pass.
 - Weaken an assertion in `e2e/walkthrough.mjs` without saying so in the PR.
 - Commit `.dev.vars`, tokens, or share links.

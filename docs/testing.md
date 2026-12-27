@@ -54,5 +54,4 @@ native sheet are outside what this run proves.
 
 ## What a local pass is not
 
-Not a deployment, not the live gate on `linejam.mistystep.io` (`PRODUCT.md`
-`[V-4]`), and not a run of the legacy import against production data.
+Not a deployment, not the live gate on `linejam.mistystep.io` ([V-4](../intent/verification.md)), and not a run of the legacy import against production data.
