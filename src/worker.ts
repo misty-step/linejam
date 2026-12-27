@@ -19,6 +19,7 @@ import {
   clearProfile,
   countPasskeys,
   displayEmail,
+  hasAuthSessionCookie,
   isGuestLinkedTo,
   proxyRequest,
   publicOrigin,
@@ -159,11 +160,11 @@ async function telemetry(request: Request, env: Env, ctx: ExecutionContext): Pro
   if (!(request.headers.get('content-type') ?? '').includes('application/json')) {
     throw new Reject(415, 'bad_request', 'Expected application/json');
   }
-  const raw = await request.text();
-  if (raw.length > BEACON_MAX_BYTES) throw new Reject(413, 'too_large', 'Beacon too large');
+  const bytes = await request.arrayBuffer();
+  if (bytes.byteLength > BEACON_MAX_BYTES) throw new Reject(413, 'too_large', 'Beacon too large');
   let parsed: unknown;
   try {
-    parsed = JSON.parse(raw);
+    parsed = JSON.parse(new TextDecoder().decode(bytes));
   } catch {
     throw new Reject(400, 'bad_request', 'Malformed JSON');
   }
@@ -175,6 +176,16 @@ async function telemetry(request: Request, env: Env, ctx: ExecutionContext): Pro
   if (!beaconAllowed(Date.now())) throw new Reject(429, 'rate_limited', 'Too many error reports');
   ctx.waitUntil(report(env, capture));
   return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+}
+
+async function optionalGuestId(request: Request, env: Env, now: number): Promise<string | null> {
+  const token = presentedToken(request);
+  if (!token || !env.GUEST_TOKEN_SECRET) return null;
+  try {
+    return (await verifyGuestToken(requireSecret(env.GUEST_TOKEN_SECRET), token, now)).guestId;
+  } catch {
+    return null;
+  }
 }
 
 async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext, isV1: boolean): Promise<Response> {
@@ -227,16 +238,6 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext, 
   const room = (code: string) => env.ROOM.get(env.ROOM.idFromName(code));
   const origin = publicOrigin(request, env);
 
-  const optionalGuestId = async (): Promise<string | null> => {
-    const token = presentedToken(request);
-    if (!token || !env.GUEST_TOKEN_SECRET) return null;
-    try {
-      return (await verifyGuestToken(requireSecret(env.GUEST_TOKEN_SECRET), token, now)).guestId;
-    } catch {
-      return null;
-    }
-  };
-
   const ensureLinked = async (userId: string, guestId: string): Promise<boolean> => {
     if (!env.DB) return false;
     if (await isGuestLinkedTo(env.DB, guestId, userId)) return false;
@@ -259,7 +260,7 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext, 
     if (is('GET', 'account')) {
       const signIn = signInCapabilities(env);
       const detail = url.searchParams.get('detail') === '1';
-      let guestId = await optionalGuestId();
+      let guestId = await optionalGuestId(request, env, now);
       // The app asks this on every load, so this is where an active session is renewed.
       const headers = new Headers();
       const session = signIn.enabled ? await readSession(request, env, headers) : null;
@@ -269,7 +270,7 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext, 
       }
       const acct = accountPrincipal(session.id);
       let guestLinked = false;
-      if (!guestId && env.GUEST_TOKEN_SECRET) {
+      if (!guestId && !presentedToken(request) && env.GUEST_TOKEN_SECRET) {
         const secret = requireSecret(env.GUEST_TOKEN_SECRET);
         guestId = crypto.randomUUID();
         const token = await signGuestToken(secret, guestId, now);
@@ -319,7 +320,7 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext, 
       await optionalBody(request);
       const auth = await authFor(request, env);
       const session = await readSession(request, env);
-      const guestId = await optionalGuestId();
+      const guestId = await optionalGuestId(request, env, now);
       if (session && guestId) {
         unwrap(await archive().unlinkGuest({ guestId, accountId: accountPrincipal(session.id) }));
         await removeGuestLink(env.DB!, guestId, session.id);
@@ -375,7 +376,17 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext, 
         origin
       );
     }
-    return json({ status: 'ready', guestId: identity.guestId }, 200, headers);
+    // A guest without an account cookie can restore a local draft immediately,
+    // even if the parallel account check is slow or unavailable.
+    return json(
+      {
+        status: 'ready',
+        guestId: identity.guestId,
+        ...(hasAuthSessionCookie(request) ? { accountPending: true } : {}),
+      },
+      200,
+      headers
+    );
   }
 
   // Archive principal: signed-in account if a Better Auth session cookie is present
@@ -384,7 +395,7 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext, 
   const archivePrincipal = async (required: boolean): Promise<string | null> => {
     const session = await readSession(request, env);
     if (session) {
-      const guestId = await optionalGuestId();
+      const guestId = await optionalGuestId(request, env, now);
       if (guestId) await ensureLinked(session.id, guestId);
       return accountPrincipal(session.id);
     }
@@ -402,7 +413,8 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext, 
   const shareToken = url.searchParams.get('share');
   if (is('GET', 'poems', null) || is('GET', 'recaps', null)) {
     const principal = await archivePrincipal(false);
-    const id = decodeURIComponent(segments[1]!);
+    const id = decodePathSegment(segments[1]!);
+    if (id === null) throw new Reject(404, 'not_found', 'Not found');
     return segments[0] === 'poems'
       ? send(await archive().poem({ guestId: principal, poemId: id, shareToken }))
       : send(await archive().recap({ guestId: principal, gameId: id, shareToken }));
@@ -544,7 +556,8 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext, 
   if (is('GET', 'favorites')) return send(await archive().favorites({ guestId: principal }));
   const kind: ShareKind | null = segments[0] === 'poems' ? 'poem' : segments[0] === 'recaps' ? 'recap' : null;
   if (kind && segments[1] && method !== 'GET') {
-    const id = decodeURIComponent(segments[1]);
+    const id = decodePathSegment(segments[1]);
+    if (id === null) throw new Reject(404, 'not_found', 'Not found');
     if (kind === 'poem' && is('POST', 'poems', null, 'favorite')) {
       const input = await optionalBody(request);
       if (input.on !== undefined && input.on !== null && typeof input.on !== 'boolean') {
@@ -577,15 +590,19 @@ async function api(request: Request, env: Env, url: URL, ctx: ExecutionContext, 
   throw new Reject(404, 'not_found', 'Not found');
 }
 
-async function page(request: Request, env: Env, url: URL): Promise<Response> {
+async function page(request: Request, env: Env, url: URL, ctx: ExecutionContext): Promise<Response> {
   const shell = async (status: number) => {
     const path = new URL(url.pathname === '/' ? '/home.html' : '/index.html', url);
     const asset = await env.ASSETS.fetch(new Request(path, { headers: request.headers }));
     // A conditional request may answer 304; a page with a non-200 status always carries the body.
-    if (status === 200 && asset.status === 304) return asset;
+    if (status === 200 && asset.status === 304) {
+      const headers = new Headers(asset.headers);
+      headers.set('cache-control', 'no-cache');
+      return new Response(null, { status: 304, headers });
+    }
     const full = asset.status === 200 ? asset : await env.ASSETS.fetch(path);
     const headers = new Headers(full.headers);
-    headers.set('cache-control', 'no-cache');
+    headers.set('cache-control', status === 200 ? 'no-cache' : 'no-store');
     if (status !== 200) {
       headers.delete('etag');
       headers.set('x-robots-tag', 'noindex');
@@ -629,13 +646,29 @@ async function page(request: Request, env: Env, url: URL): Promise<Response> {
   if (shared) {
     const id = decodePathSegment(shared[2]!);
     if (id === null) return shell(404);
-    if (share === null) return shell(200);
-    const active = await env.ARCHIVE.get(env.ARCHIVE.idFromName('archive')).shareIsActive({
-      kind: shared[1] as ShareKind,
-      id,
-      token: share,
-    });
-    if (!active) return shell(404);
+    try {
+      const principals: string[] = [];
+      if (share === null) {
+        // A first visit after sign-in can precede guest linking. Check both
+        // verified principals without mutating account data during a page read.
+        const session = await readSession(request, env);
+        if (session) principals.push(accountPrincipal(session.id));
+        const guest = await optionalGuestId(request, env, Date.now());
+        if (guest) principals.push(guest);
+      }
+      const available = await env.ARCHIVE.get(env.ARCHIVE.idFromName('archive')).pageAvailable({
+        kind: shared[1] as ShareKind,
+        id,
+        token: share,
+        principals,
+      });
+      if (!available) return shell(404);
+    } catch (error) {
+      // Keep the shell so the client can retry the read via JSON. A failed
+      // storage lookup says nothing about whether the poem exists.
+      ctx.waitUntil(report(env, exceptionCapture(error, { route: url.pathname, method: request.method, status: 503 })));
+      return shell(503);
+    }
   }
   return shell(200);
 }
@@ -654,6 +687,18 @@ export default {
       if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
         const isV1 = url.pathname === '/api/v1' || url.pathname.startsWith('/api/v1/');
         const response = secured(await api(request, env, url, ctx, isV1));
+        // Some handlers (notably Better Auth) return a failure response directly.
+        if (response.status >= 500) {
+          ctx.waitUntil(
+            report(env, {
+              kind: 'worker_exception',
+              type: 'Error',
+              route: url.pathname,
+              method: request.method,
+              status: response.status,
+            })
+          );
+        }
         if (isV1 && response.status !== 101) {
           const versioned = new Response(response.body, response);
           versioned.headers.set('x-linejam-api-version', '1');
@@ -664,7 +709,7 @@ export default {
       if (request.method !== 'GET' && request.method !== 'HEAD') {
         return secured(new Response('Method not allowed', { status: 405 }));
       }
-      return secured(await page(request, env, url));
+      return secured(await page(request, env, url, ctx));
     } catch (error) {
       // [L1-8.4] Server failures (an unhandled exception here or in a Durable
       // Object, or a 5xx refusal) are forwarded asynchronously; the answer is not delayed.

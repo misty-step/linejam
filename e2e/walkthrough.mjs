@@ -398,6 +398,10 @@ async function auditIdentity(page, mode, ledger, origin) {
 async function auditWelcome(page, config, palette) {
   const cover = await page.evaluate(async () => {
     await document.fonts.ready;
+    // Guest readiness changes New room from disabled to gold. Measure the
+    // exact resting tokens after that transition, even on a fast local load.
+    const create = document.querySelector('.b-deck [data-action="create"]');
+    await Promise.all(create.getAnimations().map((animation) => animation.finished));
     const world = document.querySelector('.landing .b-world').getBoundingClientRect();
     const deck = document.querySelector('.landing .b-deck').getBoundingClientRect();
     const footer = document.querySelector('footer');
@@ -841,6 +845,23 @@ async function runConfig(browser, origin, viewportName, modeName) {
               check(!text.includes(earlier), `${config}: ${who} can see an earlier line: "${earlier}"`);
           }
         }
+      }
+
+      if (round === 0 && viewportName === 'phone') {
+        await host.setViewportSize({ width: 390, height: 500 });
+        const input = host.locator('#line-input');
+        await input.focus();
+        await input.fill('two words');
+        await host.locator('#line-error:has-text("Use 1 word")').waitFor();
+        const pass = host.locator('[data-pass]');
+        const box = await pass.boundingBox();
+        check(
+          (await pass.isDisabled()) && box.y >= 0 && box.y + box.height <= 500,
+          `${config}: keyboard hides Pass or over-count is enabled`
+        );
+        await shot(host, config, 'keyboard', ledger.screenshots);
+        await input.fill('');
+        await host.setViewportSize(viewport);
       }
 
       if (round === 1) {
@@ -2009,7 +2030,7 @@ async function telemetryScenario(browser, origin) {
     });
     await page.evaluate(() => {
       setTimeout(() => {
-        throw new TypeError('probe room K7QM failed for ada@example.com');
+        throw new TypeError('probe room K7QM failed for ada@example.com: Sylvia wrote lanterns high above');
       });
       Promise.reject(new Error('probe rejection /poem/p_0123456789abcdef01234567?share=leak'));
       const img = document.createElement('img');
@@ -2031,6 +2052,17 @@ async function telemetryScenario(browser, origin) {
       JSON.stringify(kinds) === JSON.stringify(['browser_error', 'csp_violation', 'unhandled_rejection']),
       `telemetry: forwarded kinds ${JSON.stringify(kinds)}`
     );
+    const privateText = [
+      'K7QM',
+      'ada@example.com',
+      'secret-share-slug',
+      'share=leak',
+      'p_0123456789abcdef01234567',
+      'Sylvia',
+      'lanterns high above',
+    ];
+    for (const leak of privateText)
+      check(!JSON.stringify(report.beacons).includes(leak), 'telemetry: private data left the browser');
     for (const { path, auth, event, raw } of report.envelopes) {
       check(path === '/api/7/envelope/', `telemetry: envelope sent to ${path}`);
       check(auth.startsWith('Sentry sentry_version=7'), 'telemetry: no Sentry auth header');
@@ -2038,8 +2070,7 @@ async function telemetryScenario(browser, origin) {
         event.environment === 'local' && event.release === report.health.release && event.tags.route === '/poem/:id',
         `telemetry: event tags ${JSON.stringify(event.tags)}`
       );
-      for (const leak of ['K7QM', 'ada@example.com', 'secret-share-slug', 'share=leak', 'p_0123456789abcdef01234567'])
-        check(!raw.includes(leak), `telemetry: "${leak}" left the Worker`);
+      for (const leak of privateText) check(!raw.includes(leak), `telemetry: "${leak}" left the Worker`);
     }
     check(report.beacons.length === 3, `telemetry: ${report.beacons.length} beacons, expected 3`);
     check(
@@ -2102,8 +2133,15 @@ async function accountScenario(browser, rawOrigin) {
     await friend.goto(`${origin}/join?code=${code}`);
     await friend.locator('#pen-name').fill('Ines');
     await friend.locator('[data-emblem="vesper"]').click();
+    const locationState = (page) =>
+      page.evaluate(() => ({ document: performance.timeOrigin, y: scrollY, time: performance.now() }));
+    const beforeJoin = await locationState(friend);
     await friend.locator('[data-form="join"] button[type="submit"]').click();
     await friend.waitForURL(new RegExp(`/room/${code}$`));
+    await friend.locator('.roster').waitFor();
+    const joined = await locationState(friend);
+    report.joinMs = Math.round(joined.time - beforeJoin.time);
+    check(beforeJoin.document === joined.document && joined.y === 0, 'entry: joining reloaded or shifted the lobby');
     await player.locator('[data-action="start"]:not([disabled])').click();
     await player.locator('#line-input').waitFor();
     await friend.locator('#line-input').waitFor();
@@ -2111,9 +2149,15 @@ async function accountScenario(browser, rawOrigin) {
     for (let round = 0; round < 9; round++) {
       await player.locator('#line-input').waitFor();
       await player.locator('#line-input').fill(LINES.host[round]);
+      const beforePass = await locationState(player);
       await player.locator('[data-pass]:not([disabled])').click();
       // The round heading is already visible before the first writer submits.
       await player.locator('.tucked:has-text("Line passed")').waitFor();
+      const passed = await locationState(player);
+      check(
+        beforePass.document === passed.document && beforePass.y === passed.y,
+        'entry: pass changed document or scroll'
+      );
       await friend.locator('#line-input').waitFor();
       await friend.locator('#line-input').fill(LINES.guest[round]);
       await friend.locator('[data-pass]:not([disabled])').click();
@@ -2136,12 +2180,36 @@ async function accountScenario(browser, rawOrigin) {
     await player.locator('[data-action="heart"][aria-pressed="true"]').waitFor();
     report.steps.push('guest completed full game and hearted a poem');
 
+    // Keep an unfinished second game open through the cross-tab identity changes.
+    await player.locator('[data-action="play-again"]').click();
+    const roomTab = await playerContext.newPage();
+    await roomTab.goto(player.url());
+    await roomTab.locator('#line-input').fill('Unfinished');
+    const accountGate = Promise.withResolvers();
+    await roomTab.route(
+      '**/api/account',
+      async (route) => {
+        await accountGate.promise;
+        await route.continue();
+      },
+      { times: 1 }
+    );
+    try {
+      await roomTab.reload();
+      await roomTab.waitForFunction(() => document.querySelector('#line-input')?.value === 'Unfinished', null, {
+        timeout: 5000,
+      });
+    } finally {
+      accountGate.resolve();
+    }
+
     // 2. Navigate to /account from home header and create a passkey-only account.
     await player.goto(origin + '/');
     await player.locator('.quick-account').click();
     await player.waitForURL(/\/account$/);
     await player.getByRole('button', { name: 'Create account with passkey only' }).waitFor();
 
+    await player.bringToFront();
     const cdp = await playerContext.newCDPSession(player);
     await cdp.send('WebAuthn.enable');
     await cdp.send('WebAuthn.addVirtualAuthenticator', {
@@ -2163,6 +2231,15 @@ async function accountScenario(browser, rawOrigin) {
       /^Games\s*1\s*Poems\s*2\s*Hearted\s*1$/i.test(tally.trim()),
       `account: stats did not carry over from guest play: ${JSON.stringify(tally)}`
     );
+
+    await roomTab.waitForFunction(() => document.querySelector('#line-input')?.value === '');
+    await roomTab.reload();
+    await roomTab.locator('#line-input').waitFor();
+    check((await roomTab.locator('#line-input').inputValue()) === '', 'account: inherited a guest draft');
+    await roomTab.locator('#line-input').fill('Private');
+    await roomTab.reload();
+    await roomTab.waitForFunction(() => document.querySelector('#line-input')?.value === 'Private');
+    report.steps.push('same seat, separate drafts on sign-in and refresh');
 
     // 3. Save updated profile and verify persistence + archive continuity.
     await player.locator('#account-pen-name').fill('Sylvia');
@@ -2214,15 +2291,18 @@ async function accountScenario(browser, rawOrigin) {
     await player.goto(origin + '/poems');
     await player.getByText(/No poems/i).waitFor();
     check((await player.locator('.poem-row').count()) === 0, 'account: signed-out browser still saw account poems');
+    await roomTab.waitForFunction(() => document.querySelector('#line-input')?.value === 'Unfinished');
     report.steps.push('signed out with zero poem leak');
 
     // 5. Sign back in with passkey -> profile & poems return immediately.
     await player.goto(origin + '/account');
+    await player.bringToFront();
     await player.getByRole('button', { name: 'Sign in with passkey' }).click();
     await player.getByText('Signed in with passkey').waitFor();
     check((await player.locator('#account-pen-name').inputValue()) === 'Sylvia', 'account: saved pen name lost');
     // A tab that was waiting signed out (as one waiting on an emailed link is) catches up by itself.
     await accountTab.locator('.account-stats').waitFor({ timeout: 5_000 });
+    await roomTab.waitForFunction(() => document.querySelector('#line-input')?.value === 'Private');
     report.steps.push('other open tabs followed sign-out and sign-in without a reload');
     await player.goto(origin + '/poems');
     await player.locator('.poem-row').nth(1).waitFor();
@@ -2240,12 +2320,56 @@ async function accountScenario(browser, rawOrigin) {
   return report;
 }
 
+// Use a clean Chrome context before installing interception (routing disables
+// the browser cache). Record timings, but never make a busy machine a failure.
+async function entryTimings(browser, origin) {
+  const page = await browser.newPage({ viewport: VIEWPORTS.phone, isMobile: true, hasTouch: true });
+  const result = {};
+  try {
+    for (const visit of ['cold', 'warm']) {
+      const response = await page.goto(origin);
+      await page.locator('[data-action="create"]:enabled').waitFor();
+      const sample = await page.evaluate(async () => {
+        const nav = performance.getEntriesByType('navigation')[0];
+        const bundle = document.querySelector('script[type="module"]').src;
+        const parallel = await Promise.all(
+          [bundle, '/api/health', '/api/v1/rules'].map(async (path) => {
+            const start = performance.now();
+            const response = await fetch(path);
+            const ttfbMs = Math.round(performance.now() - start);
+            await response.arrayBuffer();
+            return { ttfbMs, status: response.status, cache: response.headers.get('cache-control') };
+          })
+        );
+        return { ttfbMs: Math.round(nav.responseStart - nav.startTime), parallel };
+      });
+      result[visit] = { ...sample, cache: response.headers()['cache-control'] };
+      const [bundle, health, rules] = sample.parallel;
+      check(
+        sample.parallel.every((r) => r.status === 200),
+        'entry: parallel requests failed'
+      );
+      check(
+        result[visit].cache === 'no-cache' &&
+          bundle.cache.includes('immutable') &&
+          health.cache === 'no-store' &&
+          rules.cache === 'no-cache',
+        `entry: unexpected cache policy ${JSON.stringify(result)}`
+      );
+    }
+    return result;
+  } finally {
+    await page.close();
+  }
+}
+
 // A slow identity read used to close a Join form opened during boot.
 async function earlyJoinScenario(browser, origin) {
   const page = await browser.newPage({ viewport: VIEWPORTS.phone, isMobile: true, hasTouch: true });
   const report = { result: 'fail', documents: 0 };
   const gate = Promise.withResolvers();
   try {
+    report.timings = await entryTimings(browser, origin);
     page.on('request', (request) => {
       if (request.resourceType() === 'document') report.documents++;
     });
@@ -2255,8 +2379,17 @@ async function earlyJoinScenario(browser, origin) {
     });
     await page.goto(origin);
     await page.evaluate(() => window.scrollTo(0, 100));
-    await page.locator('[data-action="join-form"]').click();
+    // A locator click can scroll a moving button into position before
+    // pointerdown. Tap its actual on-screen coordinates like a phone user.
+    const join = page.locator('[data-action="join-form"]');
+    await join.waitFor();
+    const box = await join.boundingBox();
+    report.beforeOpen = await page.evaluate(() => scrollY);
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     const code = page.locator('#room-code');
+    await code.waitFor({ timeout: 3000 });
+    report.afterOpen = await page.evaluate(() => scrollY);
+    check(report.afterOpen === report.beforeOpen, 'entry: opening Join moved the page');
     await code.fill('WXYZ');
     await page.evaluate(() => document.fonts.ready);
     const submit = page.locator('[data-action="join"]');

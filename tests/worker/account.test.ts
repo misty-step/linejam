@@ -263,6 +263,8 @@ describe('optional passwordless player accounts', () => {
     expect(phonePoems.body.map((p) => p.id).sort()).toEqual([...first.poemIds].sort());
     expect(phonePoems.body.find((p) => p.id === first.poemIds[0])!.favorited).toBe(true);
 
+    expect((await phone.send('GET', `/poem/${loved.id}`)).status).toBe(200);
+
     // 5. Phone plays a new game while signed in -> Laptop sees the new poems automatically!
     const second = await playTwoPlayerGame(phone, site.browser('13'), ['Marlowe', 'Sol']);
     const afterSecond = await laptop.json<ArchiveEntry[]>('GET', '/api/poems');
@@ -310,6 +312,19 @@ describe('optional passwordless player accounts', () => {
     const pending = await getMigrations(options);
     expect(pending.toBeCreated).toEqual([]);
     expect(pending.toBeAdded).toEqual([]);
+  });
+
+  it('does not silently replace a refused guest seat during a signed-in account check', async () => {
+    await initD1(bindings.DB!);
+    const site = makeSite();
+    const browser = site.browser();
+    await browser.signInByEmail('returning@example.com');
+    browser.cookies.set('linejam_guest_token', 'invalid');
+    const account = await browser.json<AccountView>('GET', '/api/account');
+    expect(account.body.user).not.toBeNull();
+    expect(account.body.guestId).toBeNull();
+    expect(browser.cookies.get('linejam_guest_token')).toBe('invalid');
+    expect((await browser.json('GET', '/api/guest')).body.status).toBe('invalid');
   });
 
   it('keeps an active player signed in by renewing the session cookie in the browser', async () => {

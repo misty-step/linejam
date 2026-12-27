@@ -358,7 +358,7 @@ export class RoomDO extends DurableObject<Env> {
     try {
       await this.runAlarm();
     } catch (error) {
-      await report(this.env, exceptionCapture(error, { route: 'alarm:room', status: 500 }));
+      this.ctx.waitUntil(report(this.env, exceptionCapture(error, { route: 'alarm:room', status: 500 })));
       throw error;
     }
   }

@@ -30,7 +30,7 @@ describe('[L1-5.2] the Worker serves the UI directly', () => {
     '%s is a page',
     async (path) => {
       const response = await raw(path, 'text/html');
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(path === '/poem/p_x' || path === '/recap/g_x' ? 404 : 200);
       expect(response.headers.get('content-type')).toContain('text/html');
       const csp = response.headers.get('content-security-policy')!;
       expect(csp).toContain("default-src 'self'");

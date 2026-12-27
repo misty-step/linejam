@@ -33,7 +33,17 @@ unexpected 4xx/5xx request, any external request, any horizontal overflow
 (also at 200% text), any phone touch target under 44×44, any input under 16px,
 any token or canonical-asset mismatch.
 
+The 390px runs also focus the composer at 500px height, check the immediate
+one-word warning and measure the full pass button above the simulated keyboard.
+
 Beside the nine runs:
+
+- **early-join** records cold and warm Chrome navigation timings and cache
+  headers, then checks the scroll position across a tap and a late guest check.
+  Its three parallel reads are the app bundle, health and rules, in that order.
+- **account** checks document and scroll continuity during entry and passing.
+  It keeps a second game open through passkey sign-in and sign-out, including
+  draft isolation and guest recovery during a delayed account check.
 
 - **rapid-submit** (`[L1-3.10]`): the guest's round-1 submit is held unsettled
   while the round advances over the socket; an Enter on the round-2 line must
@@ -41,7 +51,8 @@ Beside the nine runs:
 - **telemetry** (`[L1-8]`): a second `wrangler dev` with a loopback
   `SENTRY_DSN`; the browser raises an uncaught error, an unhandled rejection
   and a CSP violation, and the loopback sink must receive exactly those three
-  scrubbed envelopes, tagged with the release `/api/health` reports.
+  scrubbed envelopes. Both the outgoing beacons and envelopes are checked for
+  private data. Events carry the release `/api/health` reports.
 
 Run one with `--only rapid-submit` or `--only telemetry`.
 

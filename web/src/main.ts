@@ -200,23 +200,39 @@ async function busy<T>(key: string, run: () => Promise<T>): Promise<T | undefine
 
 // ───────────────────────── drafts ─────────────────────────
 
-// An unsubmitted draft survives refresh in this browser session and belongs
-// to the verified identity that wrote it — the guest id is part of its key.
+// A room seat survives sign-in, but its unfinished line stays with the
+// person who typed it. Keep the existing key for a verified guest.
+let verifiedGuestOnly = false;
 function draftKey(): string | null {
   const game = state.room?.game;
-  if (!game?.assignment || !state.guest.guestId) return null;
-  return `linejam:draft:${state.guest.guestId}:${game.id}:${game.assignment.lineIndex}`;
+  if (!game?.assignment || !state.guest.guestId || (!verifiedGuestOnly && state.account.status !== 'ready'))
+    return null;
+  const owner = state.account.user ? `:account:${state.account.user.id}` : '';
+  return `linejam:draft:${state.guest.guestId}${owner}:${game.id}:${game.assignment.lineIndex}`;
 }
 
-/** When a new assignment appears, the composer starts from that assignment's saved draft. */
+/** Keep writing interactive while the account check is in flight. */
 function syncCompose(): void {
-  const key = state.route.name === 'room' ? (draftKey() ?? '') : '';
-  if (key === composeKey) return;
-  composeKey = key;
+  const game = state.room?.game;
+  const assignment = game?.assignment;
+  const pending = game && assignment ? `checking:${game.id}:${assignment.lineIndex}` : '';
+  const key = draftKey();
+  const next = key ?? pending;
+  if (next === composeKey) return;
+  const typedDuringCheck = key && composeKey === pending && state.draft;
+  composeKey = next;
+  if (typedDuringCheck) {
+    write(sessionStorage, key, state.draft);
+    return;
+  }
   state.draft = key ? (read(sessionStorage, key) ?? '') : '';
   state.tally = countWords(state.draft);
   state.lineError = null;
-  if (key && matchMedia('(pointer: fine)').matches) {
+  // morph normally preserves the live textarea across updates. An identity
+  // switch on the same assignment must replace its value as well as the tally.
+  const input = document.querySelector<HTMLTextAreaElement>('#line-input');
+  if (input) input.value = state.draft;
+  if (next && matchMedia('(pointer: fine)').matches) {
     queueMicrotask(() => document.getElementById('line-input')?.focus({ preventScroll: true }));
   }
 }
@@ -249,7 +265,11 @@ async function loadShare(key: string, path: string): Promise<void> {
 
 async function loadGuest(): Promise<void> {
   try {
-    const guest = await api<{ status: 'ready' | 'none' | 'invalid'; guestId: string | null }>('GET', '/api/guest');
+    const guest = await api<{ status: 'ready' | 'none' | 'invalid'; guestId: string | null; accountPending?: boolean }>(
+      'GET',
+      '/api/guest'
+    );
+    verifiedGuestOnly = guest.status === 'ready' && !guest.accountPending;
     // A refused credential shows recovery. It never silently becomes a different writer.
     state.guest = { status: guest.status, guestId: guest.guestId };
   } catch {
@@ -325,6 +345,7 @@ const ACCOUNT_KEY = 'linejam:account';
 /** Another tab signed in or out: drop what belonged to the old identity, then ask again. */
 async function followAccount(userId: string | null): Promise<void> {
   if (userId === (state.account.user?.id ?? null)) return;
+  verifiedGuestOnly = false;
   state.account = { ...state.account, status: 'checking', user: null, profile: null };
   state.archive = { status: 'loading', entries: [] };
   state.page = { status: 'loading' };
@@ -777,7 +798,12 @@ const actions: Record<string, (el: HTMLElement) => void | Promise<void>> = {
     state.route.joining = !state.route.joining;
     state.errors = {};
     render();
-    document.getElementById(state.route.joining ? 'room-code' : 'pen-name')?.focus();
+    const field = document.getElementById(state.route.joining ? 'room-code' : 'pen-name');
+    field?.focus({ preventScroll: true });
+    if (field) {
+      const { top, bottom } = field.getBoundingClientRect();
+      if (top < 0 || bottom > innerHeight) field.scrollIntoView({ block: 'nearest' });
+    }
   },
   'to-top'() {
     window.scrollTo(0, 0);
@@ -1173,6 +1199,7 @@ root.addEventListener('input', (event) => {
       break;
     }
     case 'line': {
+      state.draft = el.value;
       const key = draftKey();
       if (key) write(sessionStorage, key, el.value || null);
       const target = state.room?.game?.assignment?.words ?? 0;
