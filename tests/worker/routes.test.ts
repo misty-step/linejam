@@ -57,6 +57,43 @@ describe('[L1-5.2] the Worker serves the UI directly', () => {
   });
 });
 
+describe('entry waterfall', () => {
+  it('preloads the fonts used by the game and only caches content-addressed copies indefinitely', async () => {
+    const home = await raw('/');
+    expect(home.headers.get('cache-control')).toBe('no-cache');
+    const html = await home.text();
+    const paths = [...html.matchAll(/(?:href|src)="(\/[^"]+\.(?:css|js|woff2))"/g)].map((m) => m[1]!);
+    const fonts = paths.filter((p) => p.endsWith('.woff2'));
+    expect(fonts).toHaveLength(2);
+    const css = await (await raw(paths.find((p) => p.startsWith('/fonts.'))!)).text();
+    for (const font of fonts) {
+      expect(html).toContain(`rel="preload" href="${font}" as="font" crossorigin`);
+      expect(css).toContain(font);
+    }
+    const aliases = new Set<string>();
+    for (const path of new Set([...paths, ...css.match(/\/fonts\/[^']+\.woff2/g)!])) {
+      const file = await raw(path);
+      expect(file.status, path).toBe(200);
+      expect(file.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+      expect(file.headers.get('etag')).toBeTruthy();
+      const hash = (await sha256(await file.arrayBuffer())).slice(0, 20);
+      expect(path).toContain('.' + hash + '.');
+      const alias = path.replace('.' + hash, '');
+      const original = await raw(alias);
+      expect(original.status, alias).toBe(200);
+      expect(original.headers.get('cache-control') ?? '').not.toContain('immutable');
+      aliases.add(alias);
+    }
+    for (const name of ['/app.js', '/theme.js', '/fonts.css', '/tokens.css', '/styles.css']) {
+      expect(aliases.has(name), name).toBe(true);
+    }
+    const missing = await raw('/app.00000000000000000000.js');
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get('cache-control') ?? '').not.toContain('immutable');
+    expect((await raw('/api/guest')).headers.get('cache-control')).toBe('no-store');
+  });
+});
+
 describe('public discovery', () => {
   const site = 'https://linejam.mistystep.io';
 

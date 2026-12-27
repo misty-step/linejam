@@ -601,6 +601,16 @@ async function page(request: Request, env: Env, url: URL): Promise<Response> {
     const asset = await env.ASSETS.fetch(request);
     const filmSize = TRAILER_BYTES[url.pathname];
     if (filmSize) return trailerResponse(request, asset, filmSize);
+    // Only successful reads of build-fingerprinted assets are immutable.
+    // Stable aliases, HTML, missing files and private reads keep their own policies.
+    if (
+      (asset.ok || asset.status === 304) &&
+      /^(?:\/(?:fonts\/)?[\w-]+\.[a-f0-9]{20}\.(?:js|css|woff2)|\/chunks\/[\w-]+-[A-Z0-9]{8}\.js)$/.test(url.pathname)
+    ) {
+      const cached = new Response(asset.body, asset);
+      cached.headers.set('cache-control', 'public, max-age=31536000, immutable');
+      return cached;
+    }
     if (asset.status !== 404) return asset;
     // Includes the retired /changelog, /releases and /releases.xml.
     return request.method === 'GET' && (request.headers.get('accept') ?? '').includes('text/html')

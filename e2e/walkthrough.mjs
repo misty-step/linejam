@@ -2240,6 +2240,46 @@ async function accountScenario(browser, rawOrigin) {
   return report;
 }
 
+// A slow identity read used to close a Join form opened during boot.
+async function earlyJoinScenario(browser, origin) {
+  const page = await browser.newPage({ viewport: VIEWPORTS.phone, isMobile: true, hasTouch: true });
+  const report = { result: 'fail', documents: 0 };
+  const gate = Promise.withResolvers();
+  try {
+    page.on('request', (request) => {
+      if (request.resourceType() === 'document') report.documents++;
+    });
+    await page.route('**/api/guest', async (route) => {
+      await gate.promise;
+      await route.continue();
+    });
+    await page.goto(origin);
+    await page.evaluate(() => window.scrollTo(0, 100));
+    await page.locator('[data-action="join-form"]').click();
+    const code = page.locator('#room-code');
+    await code.fill('WXYZ');
+    await page.evaluate(() => document.fonts.ready);
+    const submit = page.locator('[data-action="join"]');
+    check(await submit.isDisabled(), 'early join: guest check should still be pending');
+    report.before = await page.evaluate(() => scrollY);
+    gate.resolve();
+    await page.locator('[data-action="join"]:enabled').waitFor({ timeout: 5000 });
+    report.after = await page.evaluate(() => scrollY);
+    check(report.documents === 1 && report.before === report.after, 'early join: document or scroll changed');
+    check(
+      await code.evaluate((el) => el.value === 'WXYZ' && el === document.activeElement),
+      'early join: lost code or focus'
+    );
+    report.result = 'pass';
+  } catch (error) {
+    report.error = error.message;
+  } finally {
+    gate.resolve();
+    await page.close();
+  }
+  return report;
+}
+
 // ───────────────────────── main ─────────────────────────
 
 rmSync(out, { recursive: true, force: true });
@@ -2261,6 +2301,7 @@ const selected = configs.filter(([v, m]) => !only || only.split(',').includes(`$
 const browser = await chromium.launch({ channel: 'chrome', headless, args: ['--window-size=1500,1000'] });
 const version = browser.version();
 const reports = [];
+let earlyJoin = null;
 let fallback = null;
 let recovery = null;
 let rapidSubmit = null;
@@ -2273,6 +2314,10 @@ try {
     const report = await runConfig(browser, origin, viewportName, modeName);
     console.log(`${report.result === 'pass' ? '✔' : '✘'} ${report.config}${report.error ? ` — ${report.error}` : ''}`);
     reports.push(report);
+  }
+  if (extra('early-join')) {
+    earlyJoin = await earlyJoinScenario(browser, origin);
+    console.log(`early-join: ${earlyJoin.result} ${earlyJoin.error ?? ''}`);
   }
   if (extra('rapid-submit')) {
     console.log('▶ rapid-submit');
@@ -2339,6 +2384,7 @@ const summary = {
     requests: reports.reduce((n, r) => n + r.requests, 0),
     maxOverflowAt200PercentTextPx: Math.max(0, ...reports.flatMap((r) => r.largeText.map((a) => a.overflowAt200))),
   },
+  earlyJoin,
   httpFallback: fallback,
   credentialRecovery: recovery,
   rapidSubmit,
@@ -2350,5 +2396,5 @@ const summary = {
 writeFileSync(join(out, 'walkthrough.json'), JSON.stringify(summary, null, 2) + '\n');
 console.log(`\n${summary.passed}/${summary.runs} runs passed · ${JSON.stringify(summary.totals)}`);
 console.log(`evidence: ${out} (${readdirSync(out).length} files)`);
-const extras = [fallback, recovery, rapidSubmit, telemetry, account].filter(Boolean);
+const extras = [earlyJoin, fallback, recovery, rapidSubmit, telemetry, account].filter(Boolean);
 if (failed.length || reports.length + extras.length === 0 || extras.some((e) => e.result !== 'pass')) process.exit(1);

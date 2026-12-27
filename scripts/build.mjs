@@ -7,7 +7,7 @@
 // A checksum mismatch fails the build. Nothing here is hand-copied.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cp, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
@@ -304,6 +304,32 @@ await build({
   entryPoints: [join(root, 'web/src/theme-boot.ts')],
   outfile: join(out, 'theme.js'),
 });
+
+// Keep the original paths available to old tabs and API clients. Only the
+// byte-addressed copies can skip revalidation. Hash leaves before parents so
+// changing a font also updates its stylesheet and the document's preload.
+const versioned = new Map();
+async function fingerprint(path, bytes) {
+  const name = path.replace(/\.[^.]+$/, (ext) => `.${sha256(bytes).slice(0, 20)}${ext}`);
+  await writeFile(join(out, name), bytes);
+  versioned.set(path, name);
+}
+function versionedLinks(source) {
+  return source.replace(/(["'])\.?(\/[^"'\s]+\.(?:woff2|js|css))\1/g, (match, quote, path) =>
+    versioned.has(path) ? quote + versioned.get(path) + quote : match
+  );
+}
+for (const font of await readdir(join(out, 'fonts'))) {
+  if (font.endsWith('.woff2')) await fingerprint('/fonts/' + font, await readFile(join(out, 'fonts', font)));
+}
+await fingerprint('/fonts.css', versionedLinks(await readFile(join(out, 'fonts.css'), 'utf8')));
+for (const name of ['styles.css', 'tokens.css', 'theme.js', 'app.js']) {
+  await fingerprint('/' + name, await readFile(join(out, name)));
+}
+for (const page of ['home', 'index', 'privacy', 'terms']) {
+  const file = join(out, page + '.html');
+  await writeFile(file, versionedLinks(await readFile(file, 'utf8')));
+}
 
 // ── 7. Release identity: the commit this Worker is built from ([L1-8.5], [L1-8.8]) ──
 // `LINEJAM_RELEASE` names it explicitly (a build without git metadata must);
