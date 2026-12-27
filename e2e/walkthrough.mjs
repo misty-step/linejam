@@ -398,6 +398,10 @@ async function auditIdentity(page, mode, ledger, origin) {
 async function auditWelcome(page, config, palette) {
   const cover = await page.evaluate(async () => {
     await document.fonts.ready;
+    // Guest readiness changes New room from disabled to gold. Measure the
+    // exact resting tokens after that transition, even on a fast local load.
+    const create = document.querySelector('.b-deck [data-action="create"]');
+    await Promise.all(create.getAnimations().map((animation) => animation.finished));
     const world = document.querySelector('.landing .b-world').getBoundingClientRect();
     const deck = document.querySelector('.landing .b-deck').getBoundingClientRect();
     const footer = document.querySelector('footer');
