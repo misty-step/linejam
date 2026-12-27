@@ -3,6 +3,13 @@
 // SDK, no dependency. Every event is scrubbed here, before it leaves the
 // Worker ([L1-8.6], [L1-4.10]). With no DSN bound, forwarding is a no-op
 // ([L1-8.7]); `/api/health` reports `sentryConfigured` so that state is visible.
+import {
+  blockedOrigin,
+  cspDirective,
+  diagnosticRoute,
+  diagnosticFrames,
+  diagnosticType,
+} from '../shared/diagnostics.ts';
 import { CODE_ALPHABET, CODE_LENGTH } from '../shared/rules.ts';
 import type { Env } from './env.ts';
 import { RELEASE } from './generated/release.ts';
@@ -16,7 +23,6 @@ export const BROWSER_KINDS: ReadonlySet<string> = new Set(['browser_error', 'unh
 export interface Capture {
   kind: ErrorKind;
   type: string;
-  message: string;
   stack?: string;
   route?: string;
   method?: string;
@@ -73,7 +79,7 @@ export function sentryConfigured(env: Env): boolean {
 const ROOM_CODE = new RegExp(`(?<![A-Za-z0-9])[${CODE_ALPHABET}]{${CODE_LENGTH}}(?![A-Za-z0-9])`, 'g');
 
 /**
- * Removes everything [L1-8.6] forbids from free text: query strings and
+ * Secondary filter for recognizable identifiers [L1-8.6]: query strings and
  * fragments (share slugs), path identifiers, room codes, guest cookies and
  * bearer tokens, token-shaped strings and email addresses. Bounded length.
  */
@@ -90,26 +96,13 @@ export function scrub(text: string, max = 500): string {
     .slice(0, max);
 }
 
-/** A page or API path as a route template: identifiers and the query never leave. */
-export function route(pathname: string): string {
-  return scrub(pathname.split(/[?#]/)[0] ?? '', 120);
-}
-
-/** V8 stack text → Sentry frames, oldest call first. */
-function frames(stack: string): { function?: string; filename: string; lineno?: number; colno?: number }[] {
-  const out = [];
-  for (const line of stack.split('\n').slice(0, 40)) {
-    const match = /^\s*at (?:(.+?) \()?(.+?)(?::(\d+))?(?::(\d+))?\)?$/.exec(line);
-    if (!match) continue;
-    const [, fn, file, lineno, colno] = match;
-    out.push({
-      ...(fn ? { function: scrub(fn, 120) } : {}),
-      filename: scrub(file!, 200),
-      ...(lineno ? { lineno: Number(lineno) } : {}),
-      ...(colno ? { colno: Number(colno) } : {}),
-    });
-  }
-  return out.reverse();
+function errorType(capture: Capture): string {
+  if (
+    capture.kind === 'worker_exception' &&
+    /^Reject:(?:accounts_unavailable|email_unavailable|service_unconfigured|no_code_available)$/.test(capture.type)
+  )
+    return capture.type;
+  return diagnosticType(capture.type);
 }
 
 function eventId(): string {
@@ -123,13 +116,13 @@ export function sentryEvent(env: Env, capture: Capture): Record<string, unknown>
     environment: environment(env),
     release: RELEASE,
   };
-  const path = capture.route ? route(capture.route) : undefined;
+  const path = capture.route ? diagnosticRoute(capture.route) : undefined;
   if (path) tags.route = path;
-  if (capture.method) tags.method = capture.method.slice(0, 10).toUpperCase();
+  if (capture.method && /^(GET|HEAD|POST|DELETE|PUT|PATCH|OPTIONS)$/.test(capture.method)) tags.method = capture.method;
   if (capture.status) tags.status = String(capture.status);
-  if (capture.directive) tags.directive = scrub(capture.directive, 60);
-  if (capture.blocked) tags.blocked = scrub(capture.blocked, 120);
-  const stack = capture.stack ? frames(capture.stack) : [];
+  if (capture.directive) tags.directive = cspDirective(capture.directive);
+  if (capture.blocked) tags.blocked = scrub(blockedOrigin(capture.blocked), 120);
+  const stack = capture.stack ? diagnosticFrames(capture.stack).reverse() : [];
   return {
     event_id: eventId(),
     timestamp: Date.now() / 1000,
@@ -143,8 +136,11 @@ export function sentryEvent(env: Env, capture: Capture): Record<string, unknown>
     exception: {
       values: [
         {
-          type: scrub(capture.type, 80) || 'Error',
-          value: scrub(capture.message),
+          type: errorType(capture),
+          value:
+            capture.kind === 'csp_violation'
+              ? `${tags.directive ?? 'other'} blocked ${tags.blocked ?? 'other'}`
+              : `${errorType(capture)} in ${path ?? capture.kind}`,
           ...(stack.length ? { stacktrace: { frames: stack } } : {}),
         },
       ],
@@ -168,7 +164,7 @@ export async function report(env: Env, capture: Capture): Promise<void> {
       app: 'linejam',
       event: 'error_captured',
       kind: capture.kind,
-      type: scrub(capture.type, 80),
+      type: errorType(capture),
       ...(capture.status ? { status: capture.status } : {}),
     })
   );
@@ -189,7 +185,11 @@ export async function report(env: Env, capture: Capture): Promise<void> {
     await response.body?.cancel();
   } catch (error) {
     console.error(
-      JSON.stringify({ app: 'linejam', event: 'sentry_forward_failed', name: (error as Error)?.name ?? 'Error' })
+      JSON.stringify({
+        app: 'linejam',
+        event: 'sentry_forward_failed',
+        name: diagnosticType((error as Error)?.name ?? 'Error'),
+      })
     );
   }
 }
@@ -200,7 +200,6 @@ export function exceptionCapture(error: unknown, at: { route?: string; method?: 
   return {
     kind: 'worker_exception',
     type: known?.name ?? typeof error,
-    message: known?.message ?? String(error),
     ...(known?.stack ? { stack: known.stack } : {}),
     ...at,
   };
@@ -241,7 +240,6 @@ export function beaconCapture(input: Record<string, unknown>): Capture | null {
   return {
     kind: kind as ErrorKind,
     type: text(input.type, 100) ?? 'Error',
-    message,
     ...Object.fromEntries(Object.entries(optional).filter(([, value]) => value !== undefined)),
   };
 }

@@ -123,6 +123,7 @@ describe('[L1-8.3] the same-origin browser error beacon', () => {
     expect((await run(beacon('[1]'))).status).toBe(400);
     expect((await run(beacon('{'))).status).toBe(400);
     expect((await run(beacon({ kind: 'browser_error', message: 'x'.repeat(9000) }))).status).toBe(413);
+    expect((await run(beacon({ kind: 'browser_error', message: '詩'.repeat(3000) }))).status).toBe(413);
     expect((await run(beacon({ kind: 'browser_error', message: 'x' }, { 'content-type': 'text/plain' }))).status).toBe(
       415
     );
@@ -168,11 +169,8 @@ describe('[L1-8.4] [L1-8.5] [L1-8.6] forwarding to Sentry', () => {
       tags: { kind: 'browser_error', environment: 'local', release: RELEASE, route: '/poem/:id' },
     });
     expect(event.exception.values[0].type).toBe('TypeError');
-    expect(event.exception.values[0].value).toBe('Cannot read x of /poem/:id in room [code] for [email]');
-    expect(event.exception.values[0].stacktrace.frames.map((f: { filename: string }) => f.filename)).toEqual([
-      'http://linejam.test/room/:id',
-      'http://linejam.test/app.js',
-    ]);
+    expect(event.exception.values[0].value).toBe('TypeError in /poem/:id');
+    expect(event.exception.values[0].stacktrace.frames).toEqual([{ filename: 'app.js', lineno: 1, colno: 200 }]);
     for (const secret of SECRETS) expect(sent.raw).not.toContain(secret);
   });
 
@@ -188,6 +186,27 @@ describe('[L1-8.4] [L1-8.5] [L1-8.6] forwarding to Sentry', () => {
     expect(event.tags.kind).toBe(kind);
     if (kind === 'csp_violation')
       expect(event.tags).toMatchObject({ directive: 'img-src', blocked: 'https://cdn.test' });
+  });
+
+  it('keeps names, free-form verse and short account identifiers out of envelopes and logs', async () => {
+    await run(
+      beacon({
+        kind: 'csp_violation',
+        type: 'Sylvia',
+        message: 'lanterns high above',
+        route: '/account/Sylvia',
+        directive: 'account:abc123',
+        blocked: 'https://cdn.test/Sylvia?query=private',
+        stack:
+          'Sylvia: lanterns high above\n    at Sylvia (https://linejam.test/app.0123456789abcdef0123.js:12:34)\n    at account:abc123:22:4',
+      }),
+      { SENTRY_DSN: DSN }
+    );
+    const sent = sentEnvelope();
+    expect(sent.raw + logged.join('')).not.toMatch(/Sylvia|lanterns|abc123|query=private/);
+    expect(sent.parts[2].exception.values[0].stacktrace.frames).toEqual([
+      { filename: 'app.js', lineno: 12, colno: 34 },
+    ]);
   });
 
   it('forwards an unhandled Durable Object exception behind a 500, without delaying the answer', async () => {
@@ -218,10 +237,31 @@ describe('[L1-8.4] [L1-8.5] [L1-8.6] forwarding to Sentry', () => {
     expect(event.logger).toBe('worker');
     expect(event.exception.values[0]).toMatchObject({
       type: 'RangeError',
-      value: 'storage failed for room [code] share=[token]',
+      value: 'RangeError in /api/rooms/:id',
     });
     expect(sent.raw).not.toContain(token);
     for (const secret of SECRETS) expect(sent.raw).not.toContain(secret);
+  });
+
+  it('keeps the recovery page on an archive outage and reports the failure anonymously', async () => {
+    const unavailable = {
+      idFromName: () => ({}),
+      get: () => ({
+        pageAvailable: () => {
+          throw new Error('Sylvia wrote lanterns high above');
+        },
+      }),
+    };
+    const response = await run(new Request(`${ORIGIN}/poem/private?share=${SHARE}`), {
+      SENTRY_DSN: DSN,
+      ARCHIVE: unavailable as unknown as Env['ARCHIVE'],
+    });
+    expect(response.status).toBe(503);
+    expect(response.headers.get('content-type')).toContain('text/html');
+    expect(await response.text()).toContain('id="app"');
+    const sent = sentEnvelope();
+    expect(sent.parts[2].tags).toMatchObject({ route: '/poem/:id', status: '503' });
+    expect(sent.raw + logged.join('')).not.toMatch(/Sylvia|lanterns|private|share-slug/);
   });
 
   it('forwards a 5xx refusal and never a 4xx one', async () => {

@@ -227,7 +227,7 @@ export class ArchiveDO extends DurableObject<Env> {
    * publication (the pre-recompile `/poem/<id>` form) authorizes a read.
    */
   private shareAuthorizes(kind: ShareKind, targetId: string, token: string | null | undefined): boolean {
-    if (token) {
+    if (token != null) {
       const row = this.one<ShareRow>('SELECT * FROM shares WHERE token = ?', token);
       return row !== null && row.kind === kind && row.target_id === targetId && row.status === 'active';
     }
@@ -238,6 +238,11 @@ export class ArchiveDO extends DurableObject<Env> {
         targetId
       ) !== null
     );
+  }
+
+  // A supplied link must stand on its own, even for a writer.
+  private canRead(kind: ShareKind, id: string, token: string | null | undefined, participant: boolean): boolean {
+    return (token == null && participant) || this.shareAuthorizes(kind, id, token);
   }
 
   private poemRow(poemId: unknown): PoemRow {
@@ -523,11 +528,7 @@ export class ArchiveDO extends DurableObject<Env> {
     return attempt(() => {
       const poem = this.poemRow(input.poemId);
       const participant = this.isParticipant(poem.game_id, input.guestId);
-      // A share link is read as a share link, even by a participant: what the
-      // page shows is exactly what the link authorizes.
-      const allowed = input.shareToken
-        ? this.shareAuthorizes('poem', poem.id, input.shareToken)
-        : participant || this.shareAuthorizes('poem', poem.id, null);
+      const allowed = this.canRead('poem', poem.id, input.shareToken, participant);
       if (!allowed || !this.readable(poem.game_id)) throw new Reject(404, 'poem_not_found', 'Poem not found');
       const active = participant ? this.activeShare('poem', poem.id) : null;
       return {
@@ -550,12 +551,8 @@ export class ArchiveDO extends DurableObject<Env> {
     return attempt(() => {
       const game = this.one<GameRow>('SELECT * FROM readable_games WHERE id = ?', input.gameId);
       const participant = game !== null && this.isParticipant(game.id, input.guestId);
-      const allowed =
-        game !== null &&
-        (input.shareToken
-          ? this.shareAuthorizes('recap', game.id, input.shareToken)
-          : participant || this.shareAuthorizes('recap', game.id, null));
-      if (!game || !allowed) throw new Reject(404, 'recap_not_found', 'Recap not found');
+      if (!game || !this.canRead('recap', game.id, input.shareToken, participant))
+        throw new Reject(404, 'recap_not_found', 'Recap not found');
       const poems = this.all<PoemRow>('SELECT * FROM poems WHERE game_id = ? ORDER BY ord', game.id);
       const active = participant ? this.activeShare('recap', game.id) : null;
       return {
@@ -602,7 +599,7 @@ export class ArchiveDO extends DurableObject<Env> {
       if (!want) {
         if (existing) {
           this.sql.exec('DELETE FROM favorites WHERE guest_id = ? AND poem_id = ?', input.guestId, input.poemId);
-          if (poem) this.noteProtection(poem.id, now);
+          if (poem) this.sql.exec('UPDATE poems SET unprotected_at = ? WHERE id = ?', now, poem.id);
           measure('artifact_action', { action: 'unfavorite' });
         } else if (!poem) {
           throw new Reject(404, 'poem_not_found', 'Poem not found');
@@ -683,7 +680,7 @@ export class ArchiveDO extends DurableObject<Env> {
 
   private expirePending(now: number): void {
     this.sql.exec(
-      "UPDATE shares SET status = 'expired', ended_at = ? WHERE status = 'pending' AND expires_at < ?",
+      "UPDATE shares SET status = 'expired', ended_at = ? WHERE status = 'pending' AND expires_at <= ?",
       now,
       now
     );
@@ -745,12 +742,13 @@ export class ArchiveDO extends DurableObject<Env> {
         return { token: row.token, path: sharePath(input.kind, targetId, row.token), active: true, expiresAt: null };
       }
       if (row.status !== 'pending') throw new Reject(409, 'share_inactive', 'Link expired. Share again');
+      // SQLite serializes inserts in this object. Wall-clock milliseconds can tie.
       const newer = this.one(
-        "SELECT 1 AS x FROM shares WHERE kind = ? AND target_id = ? AND token != ? AND status IN ('pending', 'active') AND open = 0 AND created_at > ?",
+        `SELECT 1 FROM shares WHERE kind = ? AND target_id = ? AND open = 0
+         AND status IN ('pending', 'active') AND rowid > (SELECT rowid FROM shares WHERE token = ?)`,
         input.kind,
         targetId,
-        row.token,
-        row.created_at
+        row.token
       );
       if (newer) {
         this.sql.exec("UPDATE shares SET status = 'cancelled', ended_at = ? WHERE token = ?", now, row.token);
@@ -769,7 +767,6 @@ export class ArchiveDO extends DurableObject<Env> {
           now,
           row.token
         );
-        if (input.kind === 'poem') this.sql.exec('UPDATE poems SET unprotected_at = NULL WHERE id = ?', targetId);
       });
       measure('artifact_action', { action: input.kind === 'poem' ? 'share' : 'recap_share' });
       return { token: row.token, path: sharePath(input.kind, targetId, row.token), active: true, expiresAt: null };
@@ -812,33 +809,21 @@ export class ArchiveDO extends DurableObject<Env> {
         input.kind,
         targetId
       );
-      if (input.kind === 'poem') this.noteProtection(targetId, now);
       measure('artifact_action', { action: input.kind === 'poem' ? 'revoke' : 'recap_revoke' });
       return { active: false as const };
     });
   }
 
-  /** Used by the Worker so a page for an inactive link answers 404 before any HTML is sent. */
-  shareIsActive(input: { kind: ShareKind; id: string; token: string | null }): boolean {
-    this.expirePending(Date.now());
+  /** Decide the HTML status without loading lines, bylines or other private data. */
+  pageAvailable(input: { kind: ShareKind; id: string; token: string | null; principals: string[] }): boolean {
     const gameId =
       input.kind === 'poem' ? this.one<PoemRow>('SELECT game_id FROM poems WHERE id = ?', input.id)?.game_id : input.id;
-    return gameId !== undefined && this.readable(gameId) && this.shareAuthorizes(input.kind, input.id, input.token);
+    if (gameId === undefined || !this.readable(gameId)) return false;
+    const participant = input.principals.some((id) => this.isParticipant(gameId, id));
+    return this.canRead(input.kind, input.id, input.token, participant);
   }
 
   // ───────────────────────── retention ─────────────────────────
-
-  private isProtected(poemId: string): boolean {
-    return (
-      this.one('SELECT 1 AS x FROM favorites WHERE poem_id = ? LIMIT 1', poemId) !== null ||
-      this.activeShare('poem', poemId) !== null
-    );
-  }
-
-  /** When the last favorite or share goes, the 30-day grace period starts. */
-  private noteProtection(poemId: string, now: number): void {
-    if (!this.isProtected(poemId)) this.sql.exec('UPDATE poems SET unprotected_at = ? WHERE id = ?', now, poemId);
-  }
 
   /**
    * Private completed poems are eligible 90 days after completion; a poem that
@@ -850,11 +835,23 @@ export class ArchiveDO extends DurableObject<Env> {
     const now = Date.now();
     this.expirePending(now);
     this.sql.exec("DELETE FROM shares WHERE status IN ('cancelled', 'expired') AND ended_at < ?", now - DAY_MS);
-    const candidates = this.all<PoemRow>(
-      'SELECT * FROM poems WHERE completed_at <= ? AND (unprotected_at IS NULL OR unprotected_at <= ?)',
+    // Revoked rows record the actual end of publication, including old recap
+    // revocations. Retrying DELETE or cancelling a pending copy grants no extra time.
+    const candidates = this.all<{ id: string }>(
+      `SELECT p.id FROM poems p
+       WHERE p.completed_at <= ?1 AND (p.unprotected_at IS NULL OR p.unprotected_at <= ?2)
+         AND NOT EXISTS (SELECT 1 FROM favorites WHERE poem_id = p.id)
+         AND NOT EXISTS (
+           SELECT 1 FROM shares WHERE kind = 'poem' AND target_id = p.id
+             AND (status = 'active' OR (status = 'revoked' AND ended_at > ?2))
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM shares WHERE kind = 'recap' AND target_id = p.game_id
+             AND (status = 'active' OR (status = 'revoked' AND ended_at > ?2))
+         )`,
       now - PRIVATE_RETENTION_MS,
       now - PROTECTION_GRACE_MS
-    ).filter((p) => !this.isProtected(p.id) && this.activeShare('recap', p.game_id) === null);
+    );
     const dryRun = this.env.RETENTION_GC_ENABLED !== '1';
     if (dryRun) return { eligible: candidates.length, deleted: 0, dryRun };
     this.ctx.storage.transactionSync(() => {
@@ -879,7 +876,7 @@ export class ArchiveDO extends DurableObject<Env> {
     try {
       await this.runAlarm();
     } catch (error) {
-      await report(this.env, exceptionCapture(error, { route: 'alarm:archive', status: 500 }));
+      this.ctx.waitUntil(report(this.env, exceptionCapture(error, { route: 'alarm:archive', status: 500 })));
       throw error;
     }
   }

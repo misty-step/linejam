@@ -89,6 +89,21 @@ describe('[L1-4.1] [L1-4.2] private archive', () => {
     expect(owner.body).toMatchObject({ participant: true, share: { active: false, path: null } });
   });
 
+  it('uses the same private read decision for HTML and JSON, including an empty share parameter', async () => {
+    const { players, poemIds, gameId } = await finished();
+    const owner = { token: players[0]!.token };
+    for (const [kind, id] of [
+      ['poem', poemIds[0]],
+      ['recap', gameId],
+    ]) {
+      for (const path of [`/${kind}/${id}`, `/api/${kind}s/${id}`]) {
+        expect((await call('GET', path)).status).toBe(404);
+        expect((await call('GET', path, owner)).status).toBe(200);
+        expect((await call('GET', path + '?share=', owner)).status).toBe(404);
+      }
+    }
+  });
+
   it('keeps all verse inside the room until the last reader explicitly finishes', async () => {
     const { code, players } = await party(2);
     const game = (await playGame(code, players)).game!;
@@ -277,7 +292,7 @@ describe('[L1-4.4]–[L1-4.6] explicit, reversible sharing', () => {
     expect((await call('GET', `/api/poems/${id}?share=${cancelled.token}`)).status).toBe(404);
 
     const slow = (await call<ShareAttempt>('POST', `/api/poems/${id}/share`, { token: players[0]!.token })).body;
-    vi.setSystemTime(Date.now() + SHARE_PENDING_MS + 1);
+    vi.setSystemTime(Date.now() + SHARE_PENDING_MS);
     const late = await call('POST', `/api/poems/${id}/share/confirm`, {
       token: players[0]!.token,
       body: { token: slow.token },
@@ -293,8 +308,9 @@ describe('[L1-4.4]–[L1-4.6] explicit, reversible sharing', () => {
   it('does not let a late or stale completion override or cancel a newer one', async () => {
     const { players, poemIds } = await finished(2);
     const id = poemIds[0]!;
+    vi.useFakeTimers({ toFake: ['Date'] });
     const older = (await call<ShareAttempt>('POST', `/api/poems/${id}/share`, { token: players[0]!.token })).body;
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    // Two attempts can share a millisecond.
     const newer = (await call<ShareAttempt>('POST', `/api/poems/${id}/share`, { token: players[0]!.token })).body;
     // The older attempt completes late: refused while a newer attempt exists.
     const stale = await call('POST', `/api/poems/${id}/share/confirm`, {
@@ -424,6 +440,42 @@ describe('[L1-4.9] bounded retention', () => {
     vi.setSystemTime(Date.now() + 2 * DAY);
     expect(await sweep()).toMatchObject({ eligible: 2, deleted: 2 });
     expect((await call('GET', '/api/poems', { token: (await renewed(owner)).token })).body).toEqual([]);
+  });
+
+  it('counts grace from actual recap revocation, independently of poem links and repeated deletes', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { players, gameId, poemIds } = await finished();
+    const recap = `/api/recaps/${gameId}/share`;
+    const poem = `/api/poems/${poemIds[0]}/share`;
+    const owner = players[0]!;
+    await publish(owner, poemIds[0]!);
+    const pending = await call<ShareAttempt>('POST', recap, { token: owner.token });
+    expect(
+      (
+        await call('POST', recap + '/confirm', {
+          token: owner.token,
+          body: { token: pending.body.token },
+        })
+      ).status
+    ).toBe(200);
+
+    vi.setSystemTime(Date.now() + PRIVATE_RETENTION_MS + DAY);
+    expect((await sweep()).deleted).toBe(0);
+    const revoke = async (path: string) => {
+      expect((await call('DELETE', path, { token: (await renewed(owner)).token })).status).toBe(200);
+    };
+    await revoke(recap);
+    expect((await sweep()).eligible).toBe(0);
+    vi.setSystemTime(Date.now() + PROTECTION_GRACE_MS - DAY);
+    await revoke(recap);
+    expect((await sweep()).eligible).toBe(0);
+    await revoke(poem);
+    vi.setSystemTime(Date.now() + DAY);
+    expect((await sweep()).deleted).toBe(1);
+    expect((await call('GET', `/api/poems/${poemIds[0]}`, await renewed(owner))).status).toBe(200);
+    await revoke(poem);
+    vi.setSystemTime(Date.now() + PROTECTION_GRACE_MS - DAY);
+    expect((await sweep()).deleted).toBe(1);
   });
 
   it('only reports eligibility while deletion is not enabled', async () => {

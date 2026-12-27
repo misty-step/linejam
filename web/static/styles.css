@@ -1587,6 +1587,11 @@ a.btn-primary,
   font-family: var(--font-mono);
   text-transform: uppercase;
 }
+/* Swapping the entry buttons for the code field also removes the trailer.
+   Keep Chrome from anchoring the viewport to a moving control or footer. */
+#app:has(.b-home) {
+  overflow-anchor: none;
+}
 .screen.b-home {
   flex: none;
   min-height: var(--height);
