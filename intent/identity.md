@@ -9,6 +9,6 @@
 7. **Accounts & keepsakes:** Instant guest archive on-device; optional email-link or passkey sign-in to keep poems across devices.
 8. **Version posture:** Honest `v0` SemVer (`v0.x.y`) until explicit graduation.
 9. **What Linejam is NOT:** Not a solo feed, not a mandatory-signup party app.
-10. **Canonical truth:** `IDENTITY.md` governs framing across UI copy, docs, and agent briefs.
+10. **Canonical truth:** `intent/identity.md` governs framing across UI copy, docs, and agent briefs.
 11. **Live surface:** `https://linejam.mistystep.io`
 12. **Repo:** `misty-step/linejam`

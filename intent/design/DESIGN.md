@@ -5,13 +5,34 @@
 - This is the Active Design Folio: the present-tense statement of how Linejam
   looks, reads and moves. Every requirement carries a stable ID (`[D1-n]` for an
   area, `[D1-n.m]` for a testable rule inside it). Visual changes start here.
-- [`PRODUCT.md`](PRODUCT.md) owns behaviour and rules; this document owns visual
+- [The game contract](../game.md) owns behaviour and rules; this document owns visual
   identity, typography, palette, color modes, cast emblems, motion and component
-  craft (`PRODUCT.md` `[L1-7.1]`).
+  craft (`[L1-7.1]`).
 - The canonical files under `folio/assets/` are part of this document. Their
   exact bytes are pinned by
-  [`folio/assets/checksums.json`](folio/assets/checksums.json). Where prose here
+  [`folio/assets/checksums.json`](../../folio/assets/checksums.json). Where prose here
   and a canonical file disagree, the file wins.
+
+## Changing the visual treatment
+
+Pixel Pass supersedes Contemporary Warm Salon / Tactile Stationery and the
+earlier lavender, DynaPuff and Nunito Sans studies. Change this contract,
+Manaburn tokens, artwork and checksums together through a Folio change.
+Keep the [interaction guarantees](../craft.md), action names, stored emblem
+IDs, routes, room rules, accessible alternatives and every acceptance check
+through a swap. Never make a design study a new game mode.
+
+Open the originals before judging the result.
+
+- The selected [Pixel Pass phone](https://linejam.mistystep.io/) is captured
+  in `overmind look thing-06hav9m053sdo5ei`. Compare the gold raised key
+  against the lavender deck below the cyan valley at phone size.
+- In [Marmalade](https://marmalade.mistystep.io/), find Honkish by
+  `overmind look ref-honkish-multiplayer-onboarding-presence-and-signature`
+  ([original](https://benji.org/honkish), study 01). Watch how the border
+  fills around the arriving friend. Judge whether someone glancing at the
+  roster can spot the newcomer with sound off. Keep the three-second guest
+  path free of signature gates, extra steps and competitive cues.
 
 ## [D1-1] Manaburn · Pixel Pass
 

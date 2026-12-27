@@ -23,9 +23,13 @@ Check existing branches, pull requests, and active sessions for overlap. Use a
 focused branch and describe the result and verification evidence in its pull
 request.
 
-Product behavior starts in [`PRODUCT.md`](PRODUCT.md) and visual changes in
-[`DESIGN.md`](DESIGN.md); both, and `folio/assets/**`, change only through a
-Folio change. Update [`SPEC.md`](SPEC.md) in the same PR as a behavior change.
+Product behavior starts in the [Active Folio](intent/game.md) and visual changes
+in the [design contract](intent/design/DESIGN.md). Change promises, their
+acceptance criteria, visitor walks and `folio/assets/**` only through an
+authorized Folio change. Preserve promise numbers and the existing L1, D1,
+US and V identifiers. Give each new number a scheduled witness in
+[`automations/simulacra/`](automations/simulacra/). Keep implementation
+changes separate. Never relax a promise or its walk to pass a check.
 
 ## Checks
 
@@ -47,6 +51,6 @@ full application run.
 - Colors, radii, type stacks and motion come only from
   `folio/assets/tokens.json`. The stylesheet has no literals for them, and a
   test enforces that.
-- Copy passes the Delete Test and the Self-Reference Test (`DESIGN.md`
+- Copy passes the Delete Test and the Self-Reference Test (`intent/design/DESIGN.md`
   `[D1-5]`).
 - No fallbacks that hide a failure. Fail visibly.

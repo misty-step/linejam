@@ -33,7 +33,7 @@ deploy. The build also bakes the release identity (git `HEAD`, or
 marked `-dirty`. After activation, read back
 `GET https://linejam.mistystep.io/api/health`
 (`{"status":"ok","environment":"production","release":"<deployed commit>","version":"vX.Y.Z","sentryConfigured":true}`)
-and walk a real player entry (`PRODUCT.md` `[V-4]`). `sentryConfigured` stays
+and walk a real player entry ([V-4](../intent/verification.md)). `sentryConfigured` stays
 `false` until an operator binds `SENTRY_DSN` with
 `wrangler secret put SENTRY_DSN --env production` (a secret change). `.github/workflows/health-monitor.yml` polls the same
 route.
@@ -96,5 +96,5 @@ Sentry project `linejam` as scrubbed Envelope `POST`s tagged `environment`,
 `unhandled_rejection`, `csp_violation`). Every capture also logs
 `{"event":"error_captured","kind":…}`; delivery problems log
 `sentry_dsn_invalid` or `sentry_forward_failed`. Production alerts route from
-Sentry to Misty Step's auto-triage pipeline (`PRODUCT.md` `[L1-8.9]`); that
+Sentry to Misty Step's auto-triage pipeline ([L1-8.9](../intent/observability.md)); that
 routing lives in Sentry, not in this repository.

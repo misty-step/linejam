@@ -1,11 +1,5 @@
 # Linejam — Night Shift Legibility, Shared-Poem Growth & Mobile Keyboard Craft
 
-## Why
-
-Dark Phaedrus rated Linejam `7.5/10` — praising its living pixel Day/Dusk world, one-screen room start, honest turn state, tactile motion, and keepsake print maker — and identified four high-leverage fixes: Pixelify Sans mangles digits in room codes and round counters, shared poem pages (`/poems/...`) are dead ends with no Play CTA, the soft keyboard viewport likely hides `"Pass it on"`, and over-word-count lines wait until submit click to warn.
-
-## Pure User Outcomes
-
 1. **Crisp monospace digits & room codes:**
    - Render ALL room codes (e.g. `28FY`), round progress strips (`1-2-3-4-5-4-3-2-1`), and numeric counts in the clean monospace face so `2`, `5`, `8`, and `Z` are never ambiguous when read aloud or retyped.
 2. **Shared poems invite visitors to play:**
@@ -17,7 +11,11 @@ Dark Phaedrus rated Linejam `7.5/10` — praising its living pixel Day/Dusk worl
    - Make the theme toggle feedback unmistakable on first tap (clearly indicate current `System` / `Light` / `Dark` state).
    - Remove the empty navy strip under the waiting-card artwork.
 5. **Visual & version hygiene:**
-   - Preserve living pixel Day (Light) and Dusk (Dark) OS `prefers-color-scheme` parity, zero horizontal overflow, `≥44px` tap targets, canonical `IDENTITY.md`, and honest `v0` SemVer (`v0.31.x`).
+   - Preserve living pixel Day (Light) and Dusk (Dark) OS `prefers-color-scheme` parity, zero horizontal overflow, `≥44px` tap targets, canonical [identity](identity.md), and honest `v0` SemVer (`v0.31.x`).
+
+## Background
+
+Dark Phaedrus rated Linejam `7.5/10` — praising its living pixel Day/Dusk world, one-screen room start, honest turn state, tactile motion, and keepsake print maker — and identified four high-leverage fixes: Pixelify Sans mangles digits in room codes and round counters, shared poem pages (`/poems/...`) are dead ends with no Play CTA, the soft keyboard viewport likely hides `"Pass it on"`, and over-word-count lines wait until submit click to warn.
 
 ## Done Means Seen
 
