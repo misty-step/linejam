@@ -27,7 +27,7 @@
     "headless": "node scripts/headless-game.mjs"
   },
   "dependencies": {
-    "@better-auth/passkey": "^1.7.31",
+    "@better-auth/passkey": "^1.7.32",
     "better-auth": "^1.7.31"
   },
   "devDependencies": {
